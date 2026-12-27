@@ -6,8 +6,7 @@
 // bind() in src/cli/gbcli.c and gb_hdr_key_ok in src/libgb/hdr.c.
 
 use crate::axis::Axis;
-use crate::meta::{long_int, numbered, parse_double, parse_int64, Meta, MAX_AXES};
-use crate::meta::typed;
+use crate::meta::{long_int, numbered, parse_double, parse_int64, typed, Meta, Value, MAX_AXES};
 use crate::token;
 use crate::{bail, Result};
 
@@ -32,15 +31,34 @@ fn axis_key(k: &str) -> Option<(&str, usize)> {
     })
 }
 
-/// A value as the history line carries it: a number that is not an
-/// integer as the header would write it, anything else as given. An
-/// integer past int64 is given as its digits, as [`typed`] keeps it in
-/// the header, not through a double.
-pub fn stamp_value(v: &str) -> String {
+/// A value as the history line carries it: as the header carries it,
+/// not as it was typed (rsf-v1.md). For a free key that is the token
+/// the header's writer gives the value [`typed`] makes of it, text
+/// without its quotes, so the two lines of one file agree: `007` as
+/// typed, `+5` as `5`, `1e-3` as `0.001`, `2.0` as `2.0`. An axis's key
+/// is written by the axis's own writer: a number that is not an integer
+/// as [`token::double`] gives it (`d1=2.0` as `2`), anything else as
+/// given.
+pub fn stamp_value(key: &str, v: &str) -> String {
+    if axis_key(key).is_none() {
+        return typed(v).to_string();
+    }
     let t = v.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
     match (parse_int64(v), parse_double(v)) {
         (None, Some(x)) if !long_int(t) => token::double(x),
         _ => v.to_string(),
+    }
+}
+
+/// A label or unit of the value typed for it: one that reads as a number
+/// is stored as C's put stores it, an integer as its digits (`007` as
+/// `7`) and a float as [`token::double`] gives it (`1e3` as `1000`);
+/// anything else is stored as given.
+fn axis_text(v: &Value) -> String {
+    match v {
+        Value::Float(x) => token::double(*x),
+        Value::Bare(s) => s.parse::<i64>().map_or_else(|_| s.clone(), |i| i.to_string()),
+        v => v.to_string(),
     }
 }
 
@@ -118,8 +136,8 @@ impl Put {
                         "n" => a.n = v.as_int().and_then(|n| usize::try_from(n).ok()).unwrap_or(a.n),
                         "d" => a.d = v.as_f64().unwrap_or(a.d),
                         "o" => a.o = v.as_f64().unwrap_or(a.o),
-                        "label" => a.label = Some(v.to_string()),
-                        _ => a.unit = Some(v.to_string()),
+                        "label" => a.label = Some(axis_text(&v)),
+                        _ => a.unit = Some(axis_text(&v)),
                     }
                 }
                 None => out.set(key, v)?,
@@ -132,7 +150,6 @@ impl Put {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::meta::Value;
 
     fn put(kv: &[(&str, &str)]) -> Put {
         Put { keys: kv.iter().map(|(k, v)| (k.to_string(), Some(v.to_string()))).collect() }
@@ -140,19 +157,71 @@ mod tests {
 
     #[test]
     fn values_are_typed_as_the_header_carries_them() {
+        let (bare, text) = (|s: &str| Value::Bare(s.into()), |s: &str| Value::Str(s.into()));
         assert_eq!(typed("7"), Value::Int(7));
         assert_eq!(typed(" +7"), Value::Int(7));
-        assert_eq!(typed("12345678901234567891"), Value::Str("12345678901234567891".into()));
+        assert_eq!(typed("-0"), Value::Int(0));
         assert_eq!(typed("-9223372036854775808"), Value::Int(i64::MIN));
         assert_eq!(typed("1e3"), Value::Float(1000.0));
-        assert_eq!(typed("7 "), Value::Str("7 ".into()));
-        assert_eq!(typed("field"), Value::Str("field".into()));
-        assert_eq!(stamp_value("1e-3"), "0.001");
-        assert_eq!(stamp_value("+5"), "5");
-        assert_eq!(stamp_value("ZZ,RT"), "ZZ,RT");
+        assert_eq!(typed("0.50"), Value::Float(0.5));
+        assert_eq!(typed("7 "), text("7 "));
+        assert_eq!(typed("field"), text("field"));
+        // a zero-padded integer is kept as typed, unless a plus sign or a
+        // leading blank says it is a number to convert
+        assert_eq!(typed("007"), bare("007"));
+        assert_eq!(typed("-007"), bare("-007"));
+        assert_eq!(typed("00"), bare("00"));
+        assert_eq!(typed("+007"), Value::Int(7));
+        assert_eq!(typed(" 007"), Value::Int(7));
+        // past int64, every digit as typed (#601)
+        assert_eq!(typed("12345678901234567891"), bare("12345678901234567891"));
+        assert_eq!(typed(" 12345678901234567891"), text(" 12345678901234567891"));
+        // past a double, text
+        assert_eq!(typed("1e999"), text("1e999"));
+        assert_eq!(stamp_value("x", "1e-3"), "0.001");
+        assert_eq!(stamp_value("x", "+5"), "5");
+        assert_eq!(stamp_value("x", "ZZ,RT"), "ZZ,RT");
         // past int64, the digits in the history line as in the header
-        assert_eq!(stamp_value("12345678901234567891"), "12345678901234567891");
-        assert_eq!(stamp_value("-99999999999999999999"), "-99999999999999999999");
+        assert_eq!(stamp_value("x", "12345678901234567891"), "12345678901234567891");
+        assert_eq!(stamp_value("x", "-99999999999999999999"), "-99999999999999999999");
+    }
+
+    #[test]
+    fn the_header_and_the_history_line_carry_one_token() {
+        use crate::io::rsf::Header;
+        let header = |kv: &[(&str, &str)]| {
+            let mut h = Header::default();
+            h.set_meta(&put(kv).apply(&Meta::of_shape(&[2])).unwrap()).unwrap();
+            String::from_utf8(h.compose(None)).unwrap()
+        };
+        // the value as typed, the header's line, and the history line's token
+        for (given, line, stamp) in [
+            ("007", "x=007", "007"),
+            ("+5", "x=5", "5"),
+            (" 7", "x=7", "7"),
+            ("0.50", "x=0.5", "0.5"),
+            ("2.0", "x=2.0", "2.0"),
+            ("2", "x=2", "2"),
+            ("1e20", "x=100000000000000000000.0", "100000000000000000000.0"),
+            ("-0.0", "x=-0.0", "-0.0"),
+            ("1e999", "x=\"1e999\"", "1e999"),
+            ("12345678901234567891", "x=12345678901234567891", "12345678901234567891"),
+            ("inf", "x=inf", "inf"),
+            ("7 ", "x=\"7 \"", "7 "),
+            ("field", "x=\"field\"", "field"),
+        ] {
+            let text = header(&[("x", given)]);
+            assert!(text.lines().any(|l| l == line), "--x={given}: {line} in {text}");
+            assert_eq!(stamp_value("x", given), stamp, "--x={given}");
+        }
+        // an axis's d and o are written by the axis's own writer, and the
+        // history line says what it wrote
+        let text = header(&[("d1", "2.0"), ("o1", "1e-3")]);
+        assert!(text.lines().any(|l| l == "d1=2") && text.lines().any(|l| l == "o1=0.001"), "{text}");
+        assert_eq!((stamp_value("d1", "2.0"), stamp_value("o1", "1e-3")), ("2".to_string(), "0.001".to_string()));
+        // a label or unit that reads as a number is stored as C's put stores it
+        let out = put(&[("label1", "007"), ("unit1", "1e3")]).apply(&Meta::of_shape(&[2])).unwrap();
+        assert_eq!((out.axes[0].label.as_deref(), out.axes[0].unit.as_deref()), (Some("7"), Some("1000")));
     }
 
     #[test]

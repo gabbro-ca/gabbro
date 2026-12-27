@@ -9,10 +9,13 @@
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
 
+import copy
 import os
+import pickle
 import re
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +30,8 @@ GB = os.environ.get(
 pytestmark = pytest.mark.skipif(not Path(GB).is_file(), reason=f"no gb binary at {GB} (cargo build --release)")
 
 AXES = (Axis(500, 0.004, 0.1, "Time", "s"), Axis(40, 25.0, 100.0, "Offset", "m"), Axis(3, 1.0, 1.0, "Shot", None))
+# text, an int and a float that holds a whole number
+KEYS = {"survey": "test", "line": 7, "gain": 2.0}
 
 
 @pytest.fixture
@@ -39,7 +44,7 @@ def work(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "appdata"))
     monkeypatch.chdir(tmp_path)
     rng = np.random.default_rng(1)
-    c = Cube(rng.standard_normal((3, 40, 500)).astype("f4"), AXES, {"survey": "test"}, ["# made by the test"])
+    c = Cube(rng.standard_normal((3, 40, 500)).astype("f4"), AXES, KEYS, ["# made by the test"])
     c.write("in.rsf")
     return tmp_path
 
@@ -48,11 +53,17 @@ def gb(*args):
     subprocess.run([GB, *args], check=True, capture_output=True)
 
 
+def typed(keys):
+    """Free keys with the type of each value: 2.0 == 2 in python, so two
+    dicts compare equal when an int has become a float or the reverse."""
+    return {k: (type(v), v) for k, v in keys.items()}
+
+
 def same(cube, path):
     """`cube` holds what gb wrote to `path`: axes, free keys, samples."""
     ref = gr.open(path)
     assert cube.axes == ref.axes
-    assert cube.keys == ref.keys
+    assert typed(cube.keys) == typed(ref.keys)
     want = np.asarray(ref.data)
     got = cube.data.astype(want.dtype) if cube.dtype == np.complex128 else cube.data
     assert got.dtype == want.dtype
@@ -61,7 +72,7 @@ def same(cube, path):
 
 def test_open_reads_what_was_written(work):
     c = gr.open("in.rsf")
-    assert c.axes == AXES and c.keys == {"survey": "test"}
+    assert c.axes == AXES and typed(c.keys) == typed(KEYS)
     assert c.history[0] == "# made by the test"
     assert isinstance(c.data, np.memmap) and not c.data.flags.writeable
     # packed, as a gb tool writes it, and GB_DATAPATH not read
@@ -201,11 +212,119 @@ def test_axes_must_match_the_data():
         gr.fft1(Cube(np.zeros((3, 4), "f4"), (Axis(4, 0.0), Axis(3))))
 
 
+# the free keys of a header written by hand: a bare number and the same
+# digits in quotes, a bare word and the same word in quotes, and bare
+# tokens that are no number in the writer's spelling
+LINES = ["z=42", 'num="42"', "flag=y", 'q="y"', "ver=1.10", "x=2.0", "id=007", "t0=1362117600.123456789", "w=inf", 'name="AB 01"']
+HEAD = "n1=3\nn2=2\n" + "\n".join(LINES) + '\nesize=4\ndata_format="native_float"\nin="stdin"\n'
+SEP = b"\x0c\x0c\x04"
+
+
+def by_hand(path, head=HEAD):
+    """An RSF file of 3 by 2 float samples under `head`, packed."""
+    Path(path).write_bytes(head.encode() + SEP + np.arange(6, dtype="f4").tobytes())
+
+
+def written(path):
+    """The free keys' lines of the RSF file at `path`, in order."""
+    text = Path(path).read_bytes().split(SEP)[0].decode()
+    return [line for line in text.split("\n") if line.split("=")[0] in {ln.split("=")[0] for ln in LINES} | {"added"}]
+
+
+class FileObject:
+    """What the port reads of a `gabbro.io.rsf` file object: its axes,
+    its header's bindings with every value as text, the header text it
+    parsed, its history, its path and its samples."""
+
+    def __init__(self, path, text=True):
+        head, _, data = Path(path).read_bytes().partition(SEP)
+        self.path = Path(path)
+        if text:
+            self._text = head.decode()
+        self.header = {k: v.strip('"') for k, v in (ln.split("=", 1) for ln in head.decode().split("\n") if ln)}
+        self.axes = (Axis(3), Axis(2))
+        self.history = []
+        self._data = np.frombuffer(data, "f4").reshape(2, 3)
+
+    def __array__(self, dtype=None, copy=None):
+        return self._data
+
+
+def as_its_path(obj, path):
+    """`obj` gives the keys the file at `path` gives, each of the same
+    type, and a tool writes them as the header had them."""
+    c = gr.transp(obj, plane=12)
+    assert typed(c.keys) == typed(gr.transp(path, plane=12).keys)
+    # typing each value by its text would make the quoted 42 an int
+    assert type(c.keys["z"]) is int and type(c.keys["num"]) is str and type(c.keys["x"]) is float
+    c.write("out.rsf")
+    assert written("out.rsf") == LINES
+
+
+def test_a_file_object_gives_the_keys_its_path_gives(work):
+    by_hand("o.rsf")
+    as_its_path(FileObject("o.rsf"), "o.rsf")
+
+
 def test_gabbro_io_rsf_files_are_cubes(work):
     rsf = pytest.importorskip("gabbro.io.rsf")
     f = rsf.open("in.rsf")
     gb("fft1", "in.rsf", "ref.rsf")
-    same(gr.fft1(f), "ref.rsf")
+    spec = gr.fft1(f)
+    same(spec, "ref.rsf")
+    # one file gives the same keys passed as this object or as its path
+    assert typed(spec.keys) == typed(gr.fft1("in.rsf").keys)
+    assert type(spec.keys["line"]) is int and type(spec.keys["gain"]) is float
+    by_hand("o.rsf")
+    as_its_path(rsf.open("o.rsf"), "o.rsf")
+
+
+def test_a_file_object_keeps_its_keys_whatever_becomes_of_its_file(work):
+    by_hand("o.rsf")
+    obj = FileObject("o.rsf")
+    want = typed(gr.transp(obj, plane=12).keys)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # nothing is lost, so nothing is said
+        # the file rewritten with the quotes the other way round
+        swapped = HEAD.replace("z=42", 'z="42"').replace('num="42"', "num=42").replace("flag=y", 'flag="y"').replace('q="y"', "q=y")
+        by_hand("o.rsf", swapped)
+        assert typed(gr.transp(obj, plane=12).keys) == want
+        # another file of that name where the call is made
+        os.mkdir("elsewhere")
+        by_hand("elsewhere/o.rsf", swapped)
+        os.chdir("elsewhere")
+        assert typed(gr.transp(obj, plane=12).keys) == want
+        os.chdir("..")
+        # the file gone
+        os.remove("o.rsf")
+        assert typed(gr.transp(obj, plane=12).keys) == want
+    # a key set on the object since it was read is the text it was set to
+    obj.header["z"] = "43"
+    obj.header["new"] = "5"
+    keys = gr.transp(obj, plane=12).keys
+    assert (keys["z"], keys["new"], keys["x"]) == ("43", "5", 2.0)
+
+
+def test_a_file_object_without_its_header_text_gives_text_keys_and_says_so(work):
+    by_hand("o.rsf")
+    obj = FileObject("o.rsf", text=False)
+    text = {ln.split("=")[0]: ln.split("=", 1)[1].strip('"') for ln in LINES}
+    # the same keys with the file there and with it gone, and one warning a call
+    for gone in (False, True):
+        if gone:
+            os.remove("o.rsf")
+        with pytest.warns(UserWarning, match=r"o\.rsf.*as text") as said:
+            keys = gr.transp(obj, plane=12).keys
+        assert len(said) == 1 and typed(keys) == typed(text)
+        # the warning is at the line that made the call, not inside the package
+        assert said[0].filename == __file__
+    with pytest.warns(UserWarning, match="as text") as said:
+        gr.chain(obj, "transp --plane=12")
+    assert [w.filename for w in said] == [__file__]
+    # an object that names no file is named by its type
+    del obj.path
+    with pytest.warns(UserWarning, match="FileObject.*as text"):
+        assert typed(gr.transp(obj, plane=12).keys) == typed(text)
 
 
 def test_cube_and_axis_are_the_rust_types():
@@ -218,8 +337,6 @@ def test_cube_and_axis_are_the_rust_types():
 
 
 def test_pickle_round_trip(work):
-    import pickle
-
     c = gr.fft1("in.rsf")
     back = pickle.loads(pickle.dumps(c))
     assert back.axes == c.axes and back.keys == c.keys and back.history == c.history
@@ -239,10 +356,47 @@ def test_replace_and_copies():
         odd.write("odd.rsf")
 
 
+def test_replace_and_pickle_keep_a_bare_token_bare(work):
+    by_hand("o.rsf")
+    c = gr.open("o.rsf")
+    # one key added: the others are written as the header had them
+    c.replace(keys={**c.keys, "added": 1}).write("r.rsf")
+    assert written("r.rsf") == LINES + ["added=1"]
+    for name, back in [("p.rsf", pickle.loads(pickle.dumps(c))), ("d.rsf", copy.deepcopy(c)), ("s.rsf", copy.copy(c))]:
+        assert typed(back.keys) == typed(c.keys)
+        back.write(name)
+        assert written(name) == LINES, name
+    # a key given another text is text a caller set, and so is one the cube did not hold
+    c.replace(keys={**c.keys, "flag": "n", "added": "y"}).write("t.rsf")
+    assert written("t.rsf") == [ln if ln != "flag=y" else 'flag="n"' for ln in LINES] + ['added="y"']
+    # a new cube made from the dict has only the dict: a str is text
+    Cube(c.data, c.axes, c.keys).write("n.rsf")
+    assert written("n.rsf") == [ln if ln[-1] == '"' or ln in ("z=42", "x=2.0") else "{}=\"{}\"".format(*ln.split("=")) for ln in LINES]
+
+
 def test_keys_set_in_python_are_written_like_gb_writes_them(work):
-    Cube(np.zeros((2, 3), "f4"), keys={"line": 7, "survey": "north"}).write("k.rsf")
+    keys = {"line": 7, "gain": 2.0, "scale": 0.5, "survey": "north"}
+    Cube(np.zeros((2, 3), "f4"), keys=keys).write("k.rsf")
     text = Path("k.rsf").read_bytes().split(b"\x0c\x0c\x04")[0].decode()
-    assert "line=7\n" in text and 'survey="north"' in text
+    # a float that holds a whole number is written with .0, so it reads back a float
+    assert "line=7\n" in text and "gain=2.0\n" in text and "scale=0.5\n" in text and 'survey="north"' in text
+    assert typed(gr.open("k.rsf").keys) == typed(keys)
+
+
+def test_a_header_goes_through_python_as_it_came(work):
+    # numbers in the writer's spelling, bare tokens that are not, and quoted text
+    lines = ["z=42", "x=2.0", "dt=0.004", "ver=1.10", "t0=1362117600.123456789", "id=007", "q=inf", "flag=y", 'name="AB 01"', 'num="42"']
+    head = "n1=3\nn2=2\n" + "\n".join(lines) + '\nesize=4\ndata_format="native_float"\nin="stdin"\n'
+    Path("h.rsf").write_bytes(head.encode() + b"\x0c\x0c\x04" + bytes(24))
+    c = gr.open("h.rsf")
+    # a bare token that is not a number in the writer's spelling is a str
+    want = {"z": 42, "x": 2.0, "dt": 0.004, "ver": "1.10", "t0": "1362117600.123456789", "id": "007", "q": "inf", "flag": "y"}
+    assert typed(c.keys) == typed({**want, "name": "AB 01", "num": "42"})
+    # as the cube was read, and through a tool
+    for path, cube in [("a.rsf", c), ("b.rsf", gr.transp(c, plane=12))]:
+        cube.write(path)
+        text = Path(path).read_bytes().split(b"\x0c\x0c\x04")[0].decode()
+        assert [line for line in text.split("\n") if line in lines] == lines, path
 
 
 CHAIN = ["bandpass --flo=5 --fhi=60", "window --n=1=256 --j=2=2", "fft1"]

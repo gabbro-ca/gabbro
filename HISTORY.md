@@ -131,10 +131,23 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c16eef67f` (2026-12-26) rust: the README names the hex and Latin-1 cases and follows the Python changes
+- `c9d3498d6` (2026-12-26) rust: the warning on a file object without its header text is put on the caller's line
+- `35a0842d6` (2026-12-26) rust: the comments on the bare case name gb put as its other maker
+- `ff3092d7f` (2026-12-26) rust: Cube.replace and a pickled cube keep a bare token bare
+- `3bb898801` (2026-12-26) rust: an axis number in coord_<name>_axis is rewritten only when its axis moves
+- `91eccca02` (2026-12-26) rust: a file object's keys are typed from the header text it carries, not from the file at its path
+- `45d9456d2` (2026-12-26) docs: the chunk store spec says whose spelling a JSON number follows, and what crosses to main's writers
 - `d50f577d7` (2026-12-26) rust: AGENTS.md says what CI runs, what gb repro promises and the two binding rules
 - `bdc54d385` (2026-12-26) rust: CLAUDE.md is not kept in the tree
 - `a6071489` (2026-12-26) Merge rust-agents: rust: cargo fmt, a rustfmt check in CI, and AGENTS.md for the port (#699)
+- `e898c8e11` (2026-12-26) rust: the README states the rule for free keys and where it leaves the C tools
+- `f8fe47485` (2026-12-26) docs: the chunk store spec says which keys of an RSF header are JSON numbers
+- `d1f7c0918` (2026-12-26) rust: a file handed over as a gabbro.io.rsf object gives the keys its path gives
+- `9b2877b39` (2026-12-26) rust: gb put keeps a zero-padded integer as typed
 - `941906cf2` (2026-12-26) rust: tests pin the output bytes of dip, pwd and pwsmooth
+- `36a9b0c0c` (2026-12-26) rust: a free key's float is written positionally, a whole number with .0, by one function
+- `807bed9de` (2026-12-26) rust: a bare free key that is not a number as the writer spells it is kept as read
 - `a9ae5def9` (2026-12-26) rust: the README and lanes.rs say what the fixed-order sums changed, and a leftover of the feature goes
 - `955e2360f` (2026-12-26) rust: tests hold the version's lanes suffix and that a plain multiply-add is not fused
 - `0d8f499d1` (2026-12-26) rust: the README, firstmotion's help and four comments say what the Positive type changed

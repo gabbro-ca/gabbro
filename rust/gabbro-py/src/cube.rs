@@ -8,12 +8,12 @@
 
 use std::path::{Path, PathBuf};
 
-use gabbro_core::io::rsf::is_reserved;
+use gabbro_core::io::rsf::{free_keys, is_reserved};
 use gabbro_core::meta::history_line_ok;
 use gabbro_core::io::zarr::{attribute_json, chunk_shape, meta_of_json};
 use gabbro_core::{Axis, Kv, Meta, Value};
 use numpy::{PyArray1, PyUntypedArray};
-use pyo3::exceptions::{PyImportError, PyTypeError, PyValueError};
+use pyo3::exceptions::{PyImportError, PyTypeError, PyUserWarning, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple, PyType};
 
@@ -338,7 +338,7 @@ impl Cube {
             match &kv.val {
                 Value::Int(i) => d.set_item(&kv.key, i)?,
                 Value::Float(f) => d.set_item(&kv.key, f)?,
-                Value::Str(t) => d.set_item(&kv.key, t)?,
+                Value::Str(t) | Value::Bare(t) => d.set_item(&kv.key, t)?,
             }
         }
         Ok(d)
@@ -461,7 +461,10 @@ impl Cube {
         Ok(format!("<Cube {} axes=({})>", self.data.bind(py).getattr("dtype")?, ax.join(", ")))
     }
 
-    /// A cube with some parts replaced and the rest kept.
+    /// A cube with some parts replaced and the rest kept. `keys` gives
+    /// the whole new set; a str in it that is the text of a bare token
+    /// this cube holds under that key stays that bare token, so the keys
+    /// of `c.keys` handed back with one added are written as they were.
     #[pyo3(signature = (*, data=None, axes=None, keys=None, history=None))]
     fn replace(
         &self,
@@ -476,7 +479,7 @@ impl Cube {
                 Some(a) => a.iter().map(axis_from).collect::<PyResult<_>>()?,
                 None => self.meta.axes.clone(),
             },
-            keys: if keys.is_some() { keys_from(keys)? } else { self.meta.keys.clone() },
+            keys: if keys.is_some() { own_bare(keys_from(keys)?, &self.meta) } else { self.meta.keys.clone() },
             history: history.unwrap_or_else(|| self.meta.history.clone()),
         };
         Cube::make(data.unwrap_or(self.data.bind(py)), meta)
@@ -502,12 +505,97 @@ impl Cube {
         write_rsf(py, self.data.bind(py), &self.meta, &path, crate::pipeline::layout(reldatapath, absdatapath)?)
     }
 
-    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<(Bound<'py, PyType>, Bound<'py, PyTuple>)> {
+    /// The cube as pickle and copy rebuild it: the constructor's
+    /// arguments, then the names of the keys that are bare tokens, which
+    /// the `keys` dict holds as str like any text (None when there are
+    /// none, and `__setstate__` is then not called).
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
         let py = slf.py();
         let c = slf.borrow();
         let args = (c.data.clone_ref(py), c.axes(py)?, c.keys(py)?, c.history()).into_pyobject(py)?;
-        Ok((slf.get_type(), args))
+        let bare: Vec<String> =
+            c.meta.keys.iter().filter(|kv| matches!(kv.val, Value::Bare(_))).map(|kv| kv.key.clone()).collect();
+        (slf.get_type(), args, (!bare.is_empty()).then_some(bare)).into_pyobject(py)
     }
+
+    /// The second half of `__reduce__`: the keys named are bare tokens
+    /// again. One that is not text, or not there, is left as it is.
+    fn __setstate__(&mut self, bare: Vec<String>) {
+        for kv in self.meta.keys.iter_mut().filter(|kv| bare.contains(&kv.key)) {
+            if let Value::Str(s) = &kv.val {
+                kv.val = Value::Bare(s.clone());
+            }
+        }
+    }
+}
+
+/// `keys` as a caller gave them, with this cube's own bare tokens kept: a
+/// str that is the text of a bare token `own` holds under the same key is
+/// that token, not text to quote. Python has one str for both, so this is
+/// how a key that was not changed goes on being written as it came.
+fn own_bare(mut keys: Vec<Kv>, own: &Meta) -> Vec<Kv> {
+    for kv in &mut keys {
+        if let (Value::Str(new), Some(old @ Value::Bare(was))) = (&kv.val, own.get(&kv.key))
+            && new == was
+        {
+            kv.val = old.clone();
+        }
+    }
+    keys
+}
+
+/// The free keys of a file object (a `gabbro.io.rsf` file, or one shaped
+/// like it). Its `header` holds every value as text, a bare 42 and a
+/// quoted "42" alike; what tells them apart is the header text the object
+/// parsed, which it carries as `_text`. The keys are typed from that
+/// text, as a reader types them, so the object gives the keys its file
+/// gave when it was read: nothing is read from its path, and what is
+/// there when the call is made (the file rewritten, moved or gone, or
+/// another of that name in another directory) changes nothing. A key
+/// whose text in `header` is not the text the object read, one set on it
+/// since, is the text the object gives. An object that carries no header
+/// text gives every key as text, the same on every call, and the caller
+/// is told so once a call, in a warning on the caller's line that names
+/// the file.
+fn object_keys(x: &Bound<'_, PyAny>, header: &Bound<'_, PyDict>) -> PyResult<Vec<Kv>> {
+    let text = x.getattr("_text").ok().and_then(|t| t.extract::<String>().ok());
+    let read = text.and_then(|t| free_keys(t.as_bytes()).ok());
+    let mut keys = Vec::new();
+    for (k, v) in header.iter() {
+        let k: String = k.extract()?;
+        if !is_reserved(&k) {
+            let text = v.str()?.to_string();
+            let own = read.iter().flatten().find(|kv| kv.key == k && kv.val.to_string() == text);
+            let val = own.map_or(Value::Str(text), |kv| kv.val.clone());
+            keys.push(Kv { key: k, val });
+        }
+    }
+    if read.is_none() && !keys.is_empty() {
+        let name = match x.getattr("path") {
+            Ok(p) => p.str()?.to_string(),
+            Err(_) => format!("a {} object", x.get_type().name()?),
+        };
+        let said = format!(
+            "{name}: this file object carries no header text (its _text), so nothing says which of its keys were \
+             bare and which were in quotes; each is taken as text and is written in quotes. Pass the file's path \
+             instead to keep every key as its header spells it."
+        );
+        let said = std::ffi::CString::new(said).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        // the python frame that called in is the caller's own line
+        // (gabbro_rs.chain) or the package's wrapper of a tool
+        // (gabbro_rs.fft1 and the rest), one frame below the caller's: the
+        // warning is put on the caller's line either way
+        let py = x.py();
+        let wrapped = py
+            .import("sys")
+            .and_then(|sys| sys.call_method1("_getframe", (0,)))
+            .and_then(|frame| frame.getattr("f_globals"))
+            .and_then(|globals| globals.get_item("__name__"))
+            .and_then(|name| name.extract::<String>())
+            .is_ok_and(|name| name == "gabbro_rs");
+        PyErr::warn(py, &py.get_type::<PyUserWarning>(), &said, if wrapped { 2 } else { 1 })?;
+    }
+    Ok(keys)
 }
 
 /// `x` as a cube's data and header when it carries axes (a Cube, an RSF
@@ -524,15 +612,13 @@ pub(crate) fn to_cube<'py>(py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<O
     if x.hasattr("axes")? && x.hasattr("__array__")? && x.cast::<PyUntypedArray>().is_err() {
         // gabbro.io.rsf.RsfFile: its axes, header and history
         let axes = x.getattr("axes")?.try_iter()?.map(|a| axis_from(&a?)).collect::<PyResult<_>>()?;
-        let mut keys = Vec::new();
-        if let Ok(h) = x.getattr("header") && let Ok(d) = h.cast::<PyDict>() {
-            for (k, v) in d.iter() {
-                let k: String = k.extract()?;
-                if !is_reserved(&k) {
-                    keys.push(Kv::new(k, v.str()?.to_string()));
-                }
-            }
-        }
+        let keys = match x.getattr("header") {
+            Ok(h) => match h.cast::<PyDict>() {
+                Ok(d) => object_keys(x, d)?,
+                Err(_) => Vec::new(),
+            },
+            Err(_) => Vec::new(),
+        };
         let mut history = x.getattr("history").ok();
         if let Some(h) = &history && h.is_callable() {
             history = Some(h.call0()?);

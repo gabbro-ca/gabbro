@@ -10,14 +10,21 @@
 use crate::axis::Axis;
 use crate::{bail, Result};
 
-/// The value of a free key: a number a tool or caller set, or text. A
-/// key read from text (an RSF header) is text, and `as_int`/`as_f64`
-/// read a number out of it.
+/// The value of a free key. A number is an `Int` or a `Float`: one a
+/// tool or caller set, or one an RSF header carries bare in the writer's
+/// own spelling (`42`, `0.5`, `2.0`). Text is a `Str`, written in quotes:
+/// what a caller set, and what a header carries in quotes. Any other bare
+/// token of a header (`0.50`, `1e5`, `007`, `inf`, `y`) is a `Bare`, the
+/// token as read, and so is an integer typed to `gb put` with leading
+/// zeros or past int64 ([`typed`]): it is written bare, character for
+/// character, and is a string to a store and to Python. `as_int` and
+/// `as_f64` read a number out of either kind of text.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Int(i64),
     Float(f64),
     Str(String),
+    Bare(String),
 }
 
 impl Value {
@@ -27,37 +34,39 @@ impl Value {
         match self {
             Value::Int(i) => Some(*i),
             Value::Float(_) => None,
-            Value::Str(s) => parse_int64(s),
+            Value::Str(s) | Value::Bare(s) => parse_int64(s),
         }
     }
 
     /// The number this value holds: an Int or Float, or text that reads
-    /// as one.
+    /// as one (`1e5`, `inf`).
     pub fn as_f64(&self) -> Option<f64> {
         match self {
             Value::Int(i) => Some(*i as f64),
             Value::Float(f) => Some(*f),
-            Value::Str(s) => parse_double(s),
+            Value::Str(s) | Value::Bare(s) => parse_double(s),
         }
     }
 
-    /// The text, when this value is text.
+    /// The text, when this value is text or a bare token kept as read.
     pub fn as_str(&self) -> Option<&str> {
         match self {
-            Value::Str(s) => Some(s),
+            Value::Str(s) | Value::Bare(s) => Some(s),
             _ => None,
         }
     }
 }
 
-/// A value as text: an integer's digits, a float's shortest token that
-/// reads back, or the text itself.
+/// A value as a header carries it, text without its quotes: an integer's
+/// digits, a float's token ([`crate::token::key_double`]), or the text
+/// itself. The RSF writer, `gb put`'s history line, `gb window --rows`
+/// and `gb in` all take the token from here, so they agree.
 impl std::fmt::Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Value::Int(i) => write!(f, "{i}"),
-            Value::Float(x) => f.write_str(&crate::token::double(*x)),
-            Value::Str(s) => f.write_str(s),
+            Value::Float(x) => f.write_str(&crate::token::key_double(*x)),
+            Value::Str(s) | Value::Bare(s) => f.write_str(s),
         }
     }
 }
@@ -135,7 +144,7 @@ impl Meta {
     /// one line.
     pub fn set(&mut self, key: &str, val: impl Into<Value>) -> Result<()> {
         let val = val.into();
-        if let Value::Str(s) = &val
+        if let Value::Str(s) | Value::Bare(s) = &val
             && s.contains('\n')
         {
             bail!("the value of '{key}' holds a newline");
@@ -173,7 +182,8 @@ impl Meta {
     /// Move the free keys bound to an axis by number as the axes move
     /// (rsf-v1.md, issue #367): input axis `i` becomes output axis
     /// `to[i-1]`, or goes when that is 0. `epoch<i>` and `coord<i>` are
-    /// renamed, the value of `coord_<name>_axis` renumbered, and
+    /// renamed, the value of `coord_<name>_axis` renumbered when its axis
+    /// takes another number (else it stays as it is spelled), and
     /// `coord_<name>` dropped only with its axis. A key naming no axis of
     /// `to` stays as it is, and the keys keep their order.
     pub fn move_axis_keys(&mut self, to: &[usize]) {
@@ -197,6 +207,9 @@ impl Meta {
                 if let Some(ax) = axis(&kv.val) {
                     match to[ax - 1] {
                         0 => continue,
+                        // the axis keeps its number: the value stays as
+                        // it is spelled (a bare 02 is not rewritten)
+                        new if new == ax => {}
                         new => kv.val = if matches!(kv.val, Value::Str(_)) { Value::Str(new.to_string()) } else { Value::Int(new as i64) },
                     }
                 }
@@ -225,20 +238,26 @@ pub fn history_line_ok(line: &str) -> bool {
     !line.contains('\n')
 }
 
-/// A value as the header is to carry it: an integer when the whole text
-/// reads as one that an int64 holds (a sign and leading blanks allowed),
-/// else a number when it reads as one, else the text. An integer past
-/// int64 is kept as its text, since a double would drop its digits past
-/// the 17th (a long ID would not come back as given), and a magnitude
-/// past a double's range (1e999) as its text, as [`parse_double`] refuses
-/// it. `gb put` reads its values this way.
+/// A value as `gb put` binds it to a free key. A number a user types is
+/// converted on the way to the header (ADR 0006): an integer when the
+/// whole text reads as one that an int64 holds (a sign and leading blanks
+/// allowed, so `+5` is 5), else a float when it reads as one (`0.50` is
+/// 0.5), else the text. Three kinds of value are kept as typed:
+/// - an integer written with leading zeros (`007`, `-007`), as a bare
+///   token, so a zero-padded ID keeps its zeros and the header agrees
+///   with the history line (C's put stores 7);
+/// - an integer past int64, as a bare token, since a double would drop
+///   its digits past the 17th (#601);
+/// - a magnitude past a double's range (`1e999`), as text, since
+///   [`parse_double`] refuses it (C's put stores inf).
 pub fn typed(v: &str) -> Value {
     let t = v.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
     if let Ok(i) = t.parse::<i64>() {
-        return Value::Int(i);
+        return if zero_padded(v) { Value::Bare(v.to_string()) } else { Value::Int(i) };
     }
     if long_int(t) {
-        return Value::Str(v.to_string());
+        // after a blank it is text: a bare token holds no blank
+        return if t == v { Value::Bare(v.to_string()) } else { Value::Str(v.to_string()) };
     }
     // trailing blanks make it text, as they do an integer
     match parse_double(t).filter(|_| !t.ends_with(|c: char| c.is_ascii_whitespace())) {
@@ -247,8 +266,16 @@ pub fn typed(v: &str) -> Value {
     }
 }
 
+/// An integer as typed with leading zeros: an optional minus sign, then
+/// two or more digits of which the first is 0. One with a plus sign or
+/// after a blank is a number like any other.
+fn zero_padded(s: &str) -> bool {
+    let body = s.strip_prefix('-').unwrap_or(s);
+    body.len() > 1 && body.starts_with('0') && body.bytes().all(|b| b.is_ascii_digit())
+}
+
 /// An integer past int64 as typed: an optional sign and decimal digits,
-/// nothing else, too many for an i64. Kept as its text, since a double
+/// nothing else, too many for an i64. Kept as typed, since a double
 /// would drop its digits past the 17th, and written bare (#601).
 pub fn long_int(s: &str) -> bool {
     let body = s.strip_prefix(['+', '-']).unwrap_or(s);
@@ -331,6 +358,24 @@ mod tests {
     }
 
     #[test]
+    fn an_axis_number_is_rewritten_only_when_its_axis_moves() {
+        // axis 2 named by a bare 02, by a quoted "2" and by a number
+        let keys = vec![
+            Kv { key: "coord_a_axis".into(), val: Value::Bare("02".into()) },
+            Kv::new("coord_b_axis", "2"),
+            Kv::new("coord_c_axis", 2i64),
+        ];
+        let mut m = Meta { keys: keys.clone(), ..Meta::default() };
+        // axes 3 and 4 swap and axis 2 keeps its number: nothing to rewrite
+        m.move_axis_keys(&[1, 2, 4, 3]);
+        assert_eq!(m.keys, keys);
+        // axis 2 becomes axis 1: text stays text, anything else is the number
+        m.move_axis_keys(&[2, 1]);
+        let vals: Vec<Value> = m.keys.into_iter().map(|kv| kv.val).collect();
+        assert_eq!(vals, [Value::Int(1), Value::Str("1".into()), Value::Int(1)]);
+    }
+
+    #[test]
     fn only_key_and_a_number_names_a_row() {
         assert_eq!(row_key("key1"), Some(1));
         assert_eq!(row_key("key12"), Some(12));
@@ -375,6 +420,15 @@ mod tests {
         assert_eq!(Value::from("+3").as_int(), None);
         assert_eq!(Value::Float(0.5).as_int(), None);
         assert_eq!(Value::Int(7).as_str(), None);
+        // a bare token kept as read gives its number, and is its text
+        let bare = |s: &str| Value::Bare(s.into());
+        assert_eq!(bare("007").as_int(), Some(7));
+        assert_eq!(bare("1e5").as_f64(), Some(1e5));
+        assert_eq!(bare("inf").as_f64(), Some(f64::INFINITY));
+        assert_eq!(bare("y").as_f64(), None);
+        assert_eq!((bare("0.50").as_str(), bare("0.50").to_string()), (Some("0.50"), "0.50".to_string()));
+        // a float is shown as a header writes it, a whole number with .0
+        assert_eq!((Value::Float(2.0).to_string(), Value::Float(0.5).to_string(), Value::Int(2).to_string()), ("2.0".into(), "0.5".into(), "2".into()));
     }
 
     #[test]

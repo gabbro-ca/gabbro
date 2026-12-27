@@ -4437,6 +4437,29 @@ mod tests {
     }
 
     #[test]
+    fn rows_are_named_as_the_header_spells_them() {
+        let text = "n1=4\nn2=2\nkey1=0.50\nkey2=1.0\nkey3=7\nkey4=007\n";
+        let m = crate::io::rsf::Header::read(text.as_bytes()).unwrap().meta();
+        let rows = |m: &Meta, name: &str| window(Vec::new(), Some(vec![name.to_string()]), false).start(m, Dtype::F32);
+        for name in ["0.50", "1.0", "7", "007"] {
+            let st = rows(&m, name).unwrap_or_else(|e| panic!("--rows={name}: {e}"));
+            // the one row kept is key1 now, named as it was
+            assert_eq!(st.meta.counts(), [1, 2], "--rows={name}");
+            assert_eq!(st.meta.get("key1").map(Value::to_string).as_deref(), Some(name));
+        }
+        // another spelling of the number names no row, as in C
+        for name in ["0.5", "1", "7.0", "07"] {
+            let e = rows(&m, name).err().map(|e| e.to_string()).unwrap_or_default();
+            assert_eq!(e, format!("--rows names \"{name}\" but no key1=..key4= holds it"));
+        }
+        // a float a store or a caller holds is named as a header would write it
+        let mut m = Meta::of_shape(&[2, 2]);
+        m.set("key1", 1.0).unwrap();
+        m.set("key2", 0.5).unwrap();
+        assert!(rows(&m, "1.0").is_ok() && rows(&m, "0.5").is_ok() && rows(&m, "1").is_err());
+    }
+
+    #[test]
     fn bandpass_says_what_to_do_with_a_complex_input() {
         let step = bandpass(Bandpass { flo: Some(pos(0.1)), ..Bandpass::default() }).unwrap();
         let m = Meta { axes: vec![Axis::new(64, 1.0, 0.0)], ..Meta::default() };
