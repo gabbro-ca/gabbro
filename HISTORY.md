@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `36a9b0c0c` (2026-12-26) rust: a free key's float is written positionally, a whole number with .0, by one function
 - `807bed9de` (2026-12-26) rust: a bare free key that is not a number as the writer spells it is kept as read
 - `341efa49` (2026-12-26) Merge rust-iter: rust: the plane-wave kernels walk their traces as slices (#698)
 - `786aa8fb` (2026-12-26) Merge rust-positive: rust: a Positive type for intervals, checked by clap and Axis::interval (#697)
