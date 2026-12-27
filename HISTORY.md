@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `786aa8fb` (2026-12-26) Merge rust-positive: rust: a Positive type for intervals, checked by clap and Axis::interval (#697)
 - `9bb9431a` (2026-12-26) Merge rust-noalg: rust: the algebraic feature goes, convolve and correlate on lanes (#696)
 - `c3035e41` (2026-12-26) Merge rust-lanes: rust: deco's sums in fixed lanes, the same bytes on every cpu (#695)
 - `3519b843` (2026-12-26) Merge rust-header-numbers: rust: a bare RSF header number reads back as a number (#684)
