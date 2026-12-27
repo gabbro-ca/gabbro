@@ -10,6 +10,7 @@
 use std::f64::consts::PI;
 use std::num::NonZeroUsize;
 
+use multiversion::multiversion;
 use rayon::prelude::*;
 
 use crate::axis::{snap, Axis};
@@ -19,6 +20,22 @@ use crate::token;
 
 /// The refusal of a --pmax that is missing or not positive.
 pub const PMAX: &str = "--pmax must be given and positive, the slowness half-width in s/m";
+
+/// `beam[k] += band[k] z step^k`, the phasor turned a bin at a time, each
+/// product fused into its sum (`mul_add`, rounded once), so the bits are
+/// the same on every cpu (a free function, for multiversion, which takes
+/// an FMA where the cpu has one: without it `mul_add` is a libm call).
+#[multiversion(targets = "simd")]
+fn steer(beam: &mut [Complex<f64>], band: &[Complex<f64>], mut z: Complex<f64>, step: Complex<f64>) {
+    for (b, &s) in beam.iter_mut().zip(band) {
+        b.re = (-s.im).mul_add(z.im, s.re.mul_add(z.re, b.re));
+        b.im = s.im.mul_add(z.re, s.re.mul_add(z.im, b.im));
+        z = Complex::new(
+            z.re.mul_add(step.re, -(z.im * step.im)),
+            z.re.mul_add(step.im, z.im * step.re),
+        );
+    }
+}
 
 /// A beam steer as asked for: the grid's half-width `pmax` in s/m and its
 /// `np` points per slowness axis (odd, so zero is on it), the band from
@@ -200,20 +217,9 @@ impl Steer {
                         // the phasor at the band's first bin and its step
                         // per bin, so no sine runs inside the bin loop
                         let tau = px * dx + py * dy;
-                        let mut z = Complex::from_polar(1.0, 2.0 * PI * kmin as f64 * self.df * tau);
+                        let z = Complex::from_polar(1.0, 2.0 * PI * kmin as f64 * self.df * tau);
                         let step = Complex::from_polar(1.0, 2.0 * PI * self.df * tau);
-                        for (b, &s) in beam.iter_mut().zip(band) {
-                            // Real's fadd, fsub and fmul: every rounding in
-                            // order by default, and in a build with the
-                            // algebraic feature the compiler may fuse these
-                            // where the target has an fma (as C's contract)
-                            b.re = b.re.fadd(s.re.fmul(z.re).fsub(s.im.fmul(z.im)));
-                            b.im = b.im.fadd(s.re.fmul(z.im).fadd(s.im.fmul(z.re)));
-                            z = Complex::new(
-                                z.re.fmul(step.re).fsub(z.im.fmul(step.im)),
-                                z.re.fmul(step.im).fadd(z.im.fmul(step.re)),
-                            );
-                        }
+                        steer(beam, band, z, step);
                     }
                     *o += beam.iter().map(|b| b.norm_sqr()).sum::<f64>() / (n2 * n2) / energy;
                 }
@@ -319,14 +325,14 @@ mod tests {
     }
 
     #[test]
-    fn the_beam_sum_keeps_every_rounding_in_order_unless_the_build_is_algebraic() {
+    fn the_beam_sum_fuses_each_product_into_its_sum() {
         // receivers off both axes and a band of many bins
         let (n1, dt) = (64, 0.004);
         let xy = [[0.0, 0.0], [150.0, 20.0], [-40.0, 90.0], [70.0, -110.0]];
         let win: Vec<f64> = xy.iter().flat_map(|&[x, y]| ricker(n1, dt, 25.0, 0.1, 3e-4 * x - 1e-4 * y)).collect();
         let s = steer(1e-3, 5).plan(n1, dt, &xy).unwrap();
         let got = s.panels(&win);
-        // the same sum by the plain operators, which never fuse or reorder
+        // the same sum written out, each product fused into its sum
         let mut spec = vec![Complex::new(0.0, 0.0); s.rel.len() * s.nk];
         let mut w = s.fft.scratch();
         for (band, trace) in spec.chunks_mut(s.nk).zip(win.chunks(n1)) {
@@ -347,22 +353,18 @@ mod tests {
                     let mut z = Complex::from_polar(1.0, 2.0 * PI * s.kmin as f64 * s.df * tau);
                     let step = Complex::from_polar(1.0, 2.0 * PI * s.df * tau);
                     for (b, &v) in beam.iter_mut().zip(band) {
-                        b.re += v.re * z.re - v.im * z.im;
-                        b.im += v.re * z.im + v.im * z.re;
-                        z = Complex::new(z.re * step.re - z.im * step.im, z.re * step.im + z.im * step.re);
+                        b.re = (-v.im).mul_add(z.im, v.re.mul_add(z.re, b.re));
+                        b.im = v.im.mul_add(z.re, v.re.mul_add(z.im, b.im));
+                        z = Complex::new(
+                            z.re.mul_add(step.re, -(z.im * step.im)),
+                            z.re.mul_add(step.im, z.im * step.re),
+                        );
                     }
                 }
                 want.push(beam.iter().map(|b| b.norm_sqr()).sum::<f64>() / (n2 * n2) / energy);
             }
         }
-        if cfg!(feature = "algebraic") {
-            // the algebraic sums may fuse and reorder, which moves the last bits
-            for (g, w) in got.iter().zip(&want) {
-                assert!((g - w).abs() <= 1e-12 * w.abs().max(1.0), "{got:?} {want:?}");
-            }
-        } else {
-            assert_eq!(got, want);
-        }
+        assert_eq!(got, want);
     }
 
     #[test]

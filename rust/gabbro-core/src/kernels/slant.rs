@@ -91,7 +91,7 @@ pub fn forward<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: f64, out: 
             let (lo, hi) = reach(sh, n1);
             for (i, a) in acc.iter_mut().enumerate().take(hi).skip(lo) {
                 let (m, f) = crossing(i as f64 + sh);
-                *a = a.fadd((1.0 - f).fmul(tr[m]).fadd(f.fmul(tr[m + 1])));
+                *a += (1.0 - f) * tr[m] + f * tr[m + 1];
             }
         }
         for (o, &a) in dst.iter_mut().zip(&acc) {
