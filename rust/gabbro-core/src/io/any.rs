@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use same_file::Handle;
 
 use super::arrow::{ArrowIn, ArrowOut, MAGIC};
-use super::stream::{refuse_terminal, same_file, std_is_file, stream_path, Std};
+use super::stream::{descriptor, duplicate, file_path, refuse_terminal, same_file, std_is_file, stream_path, Std};
 use super::zarr::{ZarrIn, ZarrOut};
 use super::rsf::{check_encoding, check_writable, Encoding};
 use super::{Block, Dtype, RsfIn, Layout, RsfOut, Sink, Source};
@@ -206,7 +206,9 @@ impl Writer {
     /// it would overwrite one of `inputs`. Without a container, a named
     /// output is a store, an arrow stream (`.arrows`) or RSF (`.rsf`), and
     /// stdout is an arrow stream unless an RSF layout or form, or
-    /// `--format=rsf`, asks for RSF. Only RSF has
+    /// `--format=rsf`, asks for RSF. A path that names one of this
+    /// process's descriptors (`/dev/stdout`, `/dev/fd/3`) is written
+    /// through it. Only RSF has
     /// layouts and forms (`form`, how its samples are spelled), and a store
     /// can't go to stdout. RSF also refuses a cube it can't hold (see
     /// [`check_writable`]) or samples its form can't spell (see
@@ -228,20 +230,43 @@ impl Writer {
             }
             Ok(())
         };
+        // an output named as one of this process's own descriptors
+        // (-o /dev/stdout, /dev/fd/3) is written through that descriptor,
+        // in the format its name gave it, and the name is never opened:
+        // on Linux that open is a new one of the file behind it, which
+        // making the output would empty. descriptor 1 is standard output
+        // itself by another name, and any other is duplicated
+        let own = path.and_then(descriptor);
+        let held = match (path, own) {
+            (Some(p), Some(0)) => bail!("'{}' is standard input, which a tool reads; name another output", p.display()),
+            (Some(p), Some(n)) if n != 1 => Some(duplicate(n, p)?),
+            _ => None,
+        };
+        let path = path.filter(|_| own != Some(1));
+        if let Some(r) = held.as_ref().and_then(file_path) {
+            refuse_input(&r)?;
+        }
         match (kind, path) {
             (Container::Rsf, _) => {
                 check_writable(meta, dtype)?;
                 check_encoding(dtype, form)?;
-                Ok(Writer::Rsf(RsfOut::create_guarded(path, layout, form, inputs)?))
+                Ok(Writer::Rsf(match held {
+                    Some(f) => RsfOut::onto(f, &layout, form)?,
+                    None => RsfOut::create_guarded(path, layout, form, inputs)?,
+                }))
             }
             (Container::Zarr, Some(p)) => Ok(Writer::Zarr(ZarrOut::create(p, inputs)?)),
             (Container::Zarr, None) => {
                 bail!("a zarr store is a directory, so it can't go to standard output; name the output")
             }
-            (Container::Arrow, Some(p)) => {
-                refuse_input(p)?;
-                Ok(Writer::Arrow(ArrowOut::create(p)?))
-            }
+            (Container::Arrow, Some(p)) => match held {
+                // left as the run leaves it, as standard output is
+                Some(f) => Ok(Writer::Arrow(ArrowOut::new(Box::new(BufWriter::with_capacity(1 << 20, f))))),
+                None => {
+                    refuse_input(p)?;
+                    Ok(Writer::Arrow(ArrowOut::create(p)?))
+                }
+            },
             (Container::Arrow, None) => {
                 refuse_terminal()?;
                 if let Some(r) = Handle::stdout().ok().as_ref().and_then(|h| stream_path(Std::Out, h)) {
@@ -333,5 +358,65 @@ impl Sink for Writer {
             Writer::Zarr(z) => z.write_block(b),
             Writer::Arrow(a) => a.write_block(b),
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::fs;
+    use std::os::fd::AsRawFd;
+
+    use super::*;
+
+    #[test]
+    fn an_output_named_as_a_descriptor_is_written_through_it_and_empties_nothing() {
+        let d = std::env::temp_dir().join(format!("gabbro-any-{}-descriptor", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let m = Meta::of_shape(&[4, 3]);
+        let data = [1.0f32; 12];
+        let make = |via: &Path, kind: Container, inputs: &[PathBuf]| {
+            Writer::create_as(Some(via), &m, Dtype::F32, Some(kind), Layout::Auto, Encoding::Native, inputs)
+        };
+        for (kind, name) in [(Container::Rsf, "rsf"), (Container::Arrow, "arrow")] {
+            // the file as a shell's `3>> log` holds it, named as
+            // `-o /dev/fd/3` names it
+            let log = d.join(format!("{name}.log"));
+            fs::write(&log, b"precious\n").unwrap();
+            let shell = fs::OpenOptions::new().append(true).open(&log).unwrap();
+            let via = PathBuf::from(format!("/dev/fd/{}", shell.as_raw_fd()));
+            // the name is not opened again, so making the output empties
+            // nothing (on Linux an open of it is a new one of the file)
+            let mut out = make(&via, kind, &[]).unwrap();
+            assert_eq!(fs::read(&log).unwrap(), b"precious\n", "{name}: as the output is made");
+            // a good run goes after what the file held
+            out.start(&m, Dtype::F32).unwrap();
+            out.write(bytemuck::cast_slice(&data)).unwrap();
+            out.finish().unwrap();
+            let whole = fs::read(&log).unwrap();
+            assert!(whole.starts_with(b"precious\n") && whole.len() > 9 + 48, "{name}: {} bytes", whole.len());
+            // a failed run leaves what one to standard output leaves: RSF
+            // cuts the file back to what it held, and an arrow stream is
+            // left as the run leaves it
+            let mut out = make(&via, kind, &[]).unwrap();
+            out.start(&m, Dtype::F32).unwrap();
+            out.write(bytemuck::cast_slice(&data[..4])).unwrap();
+            drop(out);
+            let after = fs::read(&log).unwrap();
+            match kind {
+                Container::Rsf => assert_eq!(after.len(), whole.len(), "{name}: cut back to what the file held"),
+                _ => assert!(after.starts_with(&whole), "{name}: what the file held is still there"),
+            }
+            // the file behind the descriptor is no input of the run
+            let e = make(&via, kind, std::slice::from_ref(&log)).err().expect("an input is refused");
+            assert!(e.message().contains("is also an input"), "{name}: {}", e.message());
+            assert_eq!(fs::read(&log).unwrap(), after, "{name}: a refusal writes nothing");
+        }
+        // a number no descriptor has, and standard input, which is read
+        let e = make(Path::new("/dev/fd/9999"), Container::Rsf, &[]).err().expect("refused");
+        assert!(e.message().contains("descriptor 9999 is not open"), "{}", e.message());
+        let e = make(Path::new("/dev/stdin"), Container::Arrow, &[]).err().expect("refused");
+        assert!(e.message().contains("standard input"), "{}", e.message());
+        let _ = fs::remove_dir_all(&d);
     }
 }

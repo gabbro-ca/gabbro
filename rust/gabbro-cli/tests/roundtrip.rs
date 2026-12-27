@@ -640,6 +640,71 @@ fn a_failure_onto_a_redirected_stdout_keeps_what_the_file_held() {
     }
 }
 
+/// An output named as one of gb's own descriptors (`-o /dev/stdout`,
+/// `-o /dev/fd/3`) is written through that descriptor and its name is
+/// never opened, so nothing the file held is emptied, in any format: a
+/// run that fails and one that does not leave what the same run leaves
+/// on standard output itself.
+#[cfg(unix)]
+#[test]
+fn an_output_named_as_a_descriptor_is_written_through_it_and_empties_nothing() {
+    let dir = workdir("descriptor-out");
+    // 3000 traces of 1000 samples are more than one block of a pipeline:
+    // cut at nine tenths the run fails after it wrote traces, and cut at a
+    // hundredth before it wrote any
+    ok(gb(&dir, &["spike", "--n=1=1000", "--n=2=3000", "--format=arrow", "-o", "good.arrows"]).output().unwrap());
+    let good = fs::read(dir.join("good.arrows")).unwrap();
+    fs::write(dir.join("late.arrows"), &good[..good.len() / 10 * 9]).unwrap();
+    fs::write(dir.join("early.arrows"), &good[..good.len() / 100]).unwrap();
+    std::os::unix::fs::symlink("/dev/stdout", dir.join("link")).unwrap();
+    let held = b"precious\n";
+    // whether `gb cp input` ran, and what app.log holds after it, appended
+    // to `precious`: through standard output itself (no name), a name for
+    // it, or descriptor 3
+    let after = |name: &str, format: &str, input: &str| -> (bool, Vec<u8>) {
+        let log = dir.join("app.log");
+        fs::write(&log, held).unwrap();
+        let mut args = vec!["cp", input];
+        args.extend((!format.is_empty()).then_some(format));
+        let o = if name == "/dev/fd/3" {
+            let sh = ["-c", "exec \"$0\" \"$@\" 3>> app.log", GB];
+            gb_as("sh", &dir, &[&sh[..], &args, &["-o", name]].concat()).output().unwrap()
+        } else {
+            let to = fs::OpenOptions::new().append(true).open(&log).unwrap();
+            args.extend((!name.is_empty()).then_some(["-o", name]).into_iter().flatten());
+            gb(&dir, &args).stdout(to).output().unwrap()
+        };
+        (o.status.success(), fs::read(&log).unwrap())
+    };
+    let same = |a: &(bool, Vec<u8>), b: &(bool, Vec<u8>), what: &str| {
+        assert!(a == b, "{what}: ran {} and left {} bytes, where standard output ran {} and left {}", a.0, a.1.len(), b.0, b.1.len());
+    };
+    let mut names = vec!["/dev/stdout", "/dev/fd/1", "link", "/dev/fd/3"];
+    if cfg!(target_os = "linux") {
+        names.push("/proc/self/fd/1");
+    }
+    for format in ["--format=rsf", "--format=arrow"] {
+        // standard output itself, which the names are held to
+        let (early, late, whole) = (after("", format, "early.arrows"), after("", format, "late.arrows"), after("", format, "good.arrows"));
+        assert!(!early.0 && !late.0 && whole.0, "{format}");
+        assert_eq!(early.1, held, "{format}: a run that fails before it writes leaves the file as it was");
+        assert!(whole.1.starts_with(held) && whole.1.len() > 12_000_000, "{format}: {} bytes", whole.1.len());
+        if format == "--format=rsf" {
+            assert_eq!(late.1, held, "an RSF run that fails part way cuts the file back to what it held");
+        } else {
+            assert!(late.1.starts_with(held) && late.1.len() > 8_000_000, "an arrow run that fails part way: {} bytes", late.1.len());
+        }
+        for name in &names {
+            same(&after(name, format, "early.arrows"), &early, &format!("{format} -o {name}, failing early"));
+            same(&after(name, format, "late.arrows"), &late, &format!("{format} -o {name}, failing late"));
+            same(&after(name, format, "good.arrows"), &whole, &format!("{format} -o {name}"));
+        }
+    }
+    // with no format an existing name that is no directory is RSF
+    assert_eq!(after("/dev/stdout", "", "late.arrows").1, held);
+    assert_eq!(after("/dev/fd/3", "", "late.arrows").1, held);
+}
+
 #[test]
 fn smooth_and_bandpass_round_trip_through_files() {
     // the float tools through split files: smoothing a constant keeps it,
