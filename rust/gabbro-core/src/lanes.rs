@@ -6,13 +6,20 @@
 
 //! A hot sum written as one running total is one long chain of adds, so
 //! it neither vectorizes nor hides the add's latency, and letting the
-//! compiler reorder it (`algebraic_add` and its kin) makes its last bits follow the cpu
-//! and the build. [`dot`] keeps [`LANES`] running sums instead: product k
-//! goes to sum `k % LANES`, each product is fused into its sum
-//! (`mul_add`, rounded once, as IEEE 754 defines it), the sums are folded
-//! pairwise in a fixed order, and the tail past the last whole group is
-//! fused into the total in order. Every step is defined to the bit, so a
-//! vector unit of any width, or none, gives the same bytes.
+//! compiler reorder it (`algebraic_add` and its kin) makes its last bits
+//! follow the cpu and the build. [`dot`] keeps [`LANES`] running sums
+//! instead: product k goes to sum `k % LANES`, each product is fused into
+//! its sum (`mul_add`, rounded once, as IEEE 754 defines it), the sums
+//! are folded pairwise in a fixed order, and the tail past the last whole
+//! group is fused into the total in order. Every step is defined to the
+//! bit, so a vector unit of any width, or none, gives the same bytes.
+//!
+//! The same bytes, that is, for finite samples. IEEE 754 leaves the sign
+//! and the payload of a NaN that an operation makes or hands on to the
+//! cpu and the libm, so a trace that holds a NaN or an infinity can come
+//! out with other NaN bytes on another machine. And a sum of one term
+//! keeps its product's sign where the product underflows: -0 for a
+//! negative one, where `0.0 + product` gave +0.
 //!
 //! The count is fixed when the core is built (`GABBRO_SUM_LANES`, 16 by
 //! default; see `build.rs`), since it is part of the result. Sixteen
