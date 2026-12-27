@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bb1cf1031` (2026-12-26) rust: a compressed zarr store whose row of chunks is past --mem is refused as it opens
 - `bb4c44986` (2026-12-26) rust: a failed arrow run cleans up the file it opened, not whatever has its name by then
 - `f68e44d73` (2026-12-26) rust: a failed arrow run leaves a file reached through /dev or /proc as it was
 - `37a83ed4` (2026-12-24) Merge rust into rust-zarr-arrow-guards: rust at 9f832d53 (#694, #693); HISTORY keeps both sides
