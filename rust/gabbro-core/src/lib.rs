@@ -21,6 +21,7 @@ pub mod axis;
 pub mod error;
 pub mod io;
 pub mod kernels;
+pub mod lanes;
 pub mod mem;
 pub mod meta;
 pub mod pipeline;
@@ -33,5 +34,7 @@ pub use io::{default_scratch, Dtype, Encoding, Layout, Precision, RsfIn, RsfOut}
 pub use meta::{Kv, Meta, Value, MAX_AXES};
 pub use real::Real;
 
-/// The version stamped into history lines.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The version stamped into history lines and `--version`: the crate's,
+/// with `+lanes<n>` when the build changed the lanes of the fixed-order
+/// sums (`GABBRO_SUM_LANES`, see [`lanes`]), whose last bits it changes.
+pub const VERSION: &str = env!("GABBRO_VERSION");
