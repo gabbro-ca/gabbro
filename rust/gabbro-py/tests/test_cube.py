@@ -316,6 +316,11 @@ def test_a_file_object_without_its_header_text_gives_text_keys_and_says_so(work)
         with pytest.warns(UserWarning, match=r"o\.rsf.*as text") as said:
             keys = gr.transp(obj, plane=12).keys
         assert len(said) == 1 and typed(keys) == typed(text)
+        # the warning is at the line that made the call, not inside the package
+        assert said[0].filename == __file__
+    with pytest.warns(UserWarning, match="as text") as said:
+        gr.chain(obj, "transp --plane=12")
+    assert [w.filename for w in said] == [__file__]
     # an object that names no file is named by its type
     del obj.path
     with pytest.warns(UserWarning, match="FileObject.*as text"):

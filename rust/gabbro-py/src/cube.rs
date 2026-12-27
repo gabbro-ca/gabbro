@@ -555,7 +555,8 @@ fn own_bare(mut keys: Vec<Kv>, own: &Meta) -> Vec<Kv> {
 /// whose text in `header` is not the text the object read, one set on it
 /// since, is the text the object gives. An object that carries no header
 /// text gives every key as text, the same on every call, and the caller
-/// is told so once, in a warning that names the file.
+/// is told so once a call, in a warning on the caller's line that names
+/// the file.
 fn object_keys(x: &Bound<'_, PyAny>, header: &Bound<'_, PyDict>) -> PyResult<Vec<Kv>> {
     let text = x.getattr("_text").ok().and_then(|t| t.extract::<String>().ok());
     let read = text.and_then(|t| free_keys(t.as_bytes()).ok());
@@ -580,7 +581,19 @@ fn object_keys(x: &Bound<'_, PyAny>, header: &Bound<'_, PyDict>) -> PyResult<Vec
              instead to keep every key as its header spells it."
         );
         let said = std::ffi::CString::new(said).map_err(|e| PyValueError::new_err(e.to_string()))?;
-        PyErr::warn(x.py(), &x.py().get_type::<PyUserWarning>(), &said, 1)?;
+        // the python frame that called in is the caller's own line
+        // (gabbro_rs.chain) or the package's wrapper of a tool
+        // (gabbro_rs.fft1 and the rest), one frame below the caller's: the
+        // warning is put on the caller's line either way
+        let py = x.py();
+        let wrapped = py
+            .import("sys")
+            .and_then(|sys| sys.call_method1("_getframe", (0,)))
+            .and_then(|frame| frame.getattr("f_globals"))
+            .and_then(|globals| globals.get_item("__name__"))
+            .and_then(|name| name.extract::<String>())
+            .is_ok_and(|name| name == "gabbro_rs");
+        PyErr::warn(py, &py.get_type::<PyUserWarning>(), &said, if wrapped { 2 } else { 1 })?;
     }
     Ok(keys)
 }
