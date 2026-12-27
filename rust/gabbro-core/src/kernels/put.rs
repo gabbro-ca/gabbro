@@ -142,7 +142,7 @@ mod tests {
     fn values_are_typed_as_the_header_carries_them() {
         assert_eq!(typed("7"), Value::Int(7));
         assert_eq!(typed(" +7"), Value::Int(7));
-        assert_eq!(typed("12345678901234567891"), Value::Str("12345678901234567891".into()));
+        assert_eq!(typed("12345678901234567891"), Value::Bare("12345678901234567891".into()));
         assert_eq!(typed("-9223372036854775808"), Value::Int(i64::MIN));
         assert_eq!(typed("1e3"), Value::Float(1000.0));
         assert_eq!(typed("7 "), Value::Str("7 ".into()));

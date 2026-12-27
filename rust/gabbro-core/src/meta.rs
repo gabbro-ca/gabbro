@@ -10,14 +10,20 @@
 use crate::axis::Axis;
 use crate::{bail, Result};
 
-/// The value of a free key: a number a tool or caller set, or text. A
-/// key read from text (an RSF header) is text, and `as_int`/`as_f64`
-/// read a number out of it.
+/// The value of a free key. A number is an `Int` or a `Float`: one a
+/// tool or caller set, or one an RSF header carries bare in the writer's
+/// own spelling (`42`, `0.5`). Text is a `Str`, written in quotes:
+/// what a caller set, and what a header carries in quotes. Any other bare
+/// token of a header (`0.50`, `1e5`, `007`, `inf`, `y`) is a `Bare`, the
+/// token as read: it is written back bare, character for character, and
+/// is a string to a store and to Python. `as_int` and `as_f64` read a
+/// number out of either kind of text.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Int(i64),
     Float(f64),
     Str(String),
+    Bare(String),
 }
 
 impl Value {
@@ -27,24 +33,24 @@ impl Value {
         match self {
             Value::Int(i) => Some(*i),
             Value::Float(_) => None,
-            Value::Str(s) => parse_int64(s),
+            Value::Str(s) | Value::Bare(s) => parse_int64(s),
         }
     }
 
     /// The number this value holds: an Int or Float, or text that reads
-    /// as one.
+    /// as one (`1e5`, `inf`).
     pub fn as_f64(&self) -> Option<f64> {
         match self {
             Value::Int(i) => Some(*i as f64),
             Value::Float(f) => Some(*f),
-            Value::Str(s) => parse_double(s),
+            Value::Str(s) | Value::Bare(s) => parse_double(s),
         }
     }
 
-    /// The text, when this value is text.
+    /// The text, when this value is text or a bare token kept as read.
     pub fn as_str(&self) -> Option<&str> {
         match self {
-            Value::Str(s) => Some(s),
+            Value::Str(s) | Value::Bare(s) => Some(s),
             _ => None,
         }
     }
@@ -57,7 +63,7 @@ impl std::fmt::Display for Value {
         match self {
             Value::Int(i) => write!(f, "{i}"),
             Value::Float(x) => f.write_str(&crate::token::double(*x)),
-            Value::Str(s) => f.write_str(s),
+            Value::Str(s) | Value::Bare(s) => f.write_str(s),
         }
     }
 }
@@ -135,7 +141,7 @@ impl Meta {
     /// one line.
     pub fn set(&mut self, key: &str, val: impl Into<Value>) -> Result<()> {
         let val = val.into();
-        if let Value::Str(s) = &val
+        if let Value::Str(s) | Value::Bare(s) = &val
             && s.contains('\n')
         {
             bail!("the value of '{key}' holds a newline");
@@ -225,20 +231,23 @@ pub fn history_line_ok(line: &str) -> bool {
     !line.contains('\n')
 }
 
-/// A value as the header is to carry it: an integer when the whole text
-/// reads as one that an int64 holds (a sign and leading blanks allowed),
-/// else a number when it reads as one, else the text. An integer past
-/// int64 is kept as its text, since a double would drop its digits past
-/// the 17th (a long ID would not come back as given), and a magnitude
-/// past a double's range (1e999) as its text, as [`parse_double`] refuses
-/// it. `gb put` reads its values this way.
+/// A value as `gb put` binds it to a free key. A number a user types is
+/// converted on the way to the header (ADR 0006): an integer when the
+/// whole text reads as one that an int64 holds (a sign and leading blanks
+/// allowed, so `+5` is 5), else a float when it reads as one (`0.50` is
+/// 0.5), else the text. Two kinds of value are kept as typed:
+/// - an integer past int64, as a bare token, since a double would drop
+///   its digits past the 17th (#601);
+/// - a magnitude past a double's range (`1e999`), as text, since
+///   [`parse_double`] refuses it (C's put stores inf).
 pub fn typed(v: &str) -> Value {
     let t = v.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
     if let Ok(i) = t.parse::<i64>() {
         return Value::Int(i);
     }
     if long_int(t) {
-        return Value::Str(v.to_string());
+        // after a blank it is text: a bare token holds no blank
+        return if t == v { Value::Bare(v.to_string()) } else { Value::Str(v.to_string()) };
     }
     // trailing blanks make it text, as they do an integer
     match parse_double(t).filter(|_| !t.ends_with(|c: char| c.is_ascii_whitespace())) {
@@ -248,7 +257,7 @@ pub fn typed(v: &str) -> Value {
 }
 
 /// An integer past int64 as typed: an optional sign and decimal digits,
-/// nothing else, too many for an i64. Kept as its text, since a double
+/// nothing else, too many for an i64. Kept as typed, since a double
 /// would drop its digits past the 17th, and written bare (#601).
 pub fn long_int(s: &str) -> bool {
     let body = s.strip_prefix(['+', '-']).unwrap_or(s);
@@ -375,6 +384,13 @@ mod tests {
         assert_eq!(Value::from("+3").as_int(), None);
         assert_eq!(Value::Float(0.5).as_int(), None);
         assert_eq!(Value::Int(7).as_str(), None);
+        // a bare token kept as read gives its number, and is its text
+        let bare = |s: &str| Value::Bare(s.into());
+        assert_eq!(bare("007").as_int(), Some(7));
+        assert_eq!(bare("1e5").as_f64(), Some(1e5));
+        assert_eq!(bare("inf").as_f64(), Some(f64::INFINITY));
+        assert_eq!(bare("y").as_f64(), None);
+        assert_eq!((bare("0.50").as_str(), bare("0.50").to_string()), (Some("0.50"), "0.50".to_string()));
     }
 
     #[test]

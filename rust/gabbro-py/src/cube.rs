@@ -338,7 +338,7 @@ impl Cube {
             match &kv.val {
                 Value::Int(i) => d.set_item(&kv.key, i)?,
                 Value::Float(f) => d.set_item(&kv.key, f)?,
-                Value::Str(t) => d.set_item(&kv.key, t)?,
+                Value::Str(t) | Value::Bare(t) => d.set_item(&kv.key, t)?,
             }
         }
         Ok(d)

@@ -275,7 +275,7 @@ fn json_value(v: &KeyValue) -> Value {
     match v {
         KeyValue::Int(i) => (*i).into(),
         KeyValue::Float(f) => json_float(*f),
-        KeyValue::Str(s) => s.clone().into(),
+        KeyValue::Str(s) | KeyValue::Bare(s) => s.clone().into(),
     }
 }
 

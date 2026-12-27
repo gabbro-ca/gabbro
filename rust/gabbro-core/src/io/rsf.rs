@@ -22,7 +22,7 @@ use crate::axis::Axis;
 use crate::meta::{parse_double, parse_int64};
 use crate::io::dtype::{Dtype, Precision};
 use crate::io::stream::{home_dir, is_stdin, refuse_terminal, resolve, same_file, std_is_file, stream_path, Std};
-use crate::meta::{long_int, typed, Kv, Meta, Value};
+use crate::meta::{long_int, Kv, Meta, Value};
 use crate::token;
 use crate::{bail, Error, Result};
 // ---- the header grammar --------------------------------------------------
@@ -165,7 +165,7 @@ fn check_meta(m: &Meta) -> Result<()> {
             bail!("the label or unit of axis {i} holds a newline or the binary separator, which an RSF header can't carry");
         }
     }
-    if let Some(kv) = m.keys.iter().find(|kv| matches!(&kv.val, Value::Str(s) if !value_ok(s))) {
+    if let Some(kv) = m.keys.iter().find(|kv| matches!(&kv.val, Value::Str(s) | Value::Bare(s) if !value_ok(s))) {
         bail!("the value of '{}' holds a newline or the binary separator, which an RSF header can't carry; write a zarr store", kv.key);
     }
     if m.history.iter().any(|line| !value_ok(line)) {
@@ -473,24 +473,41 @@ pub fn value_plain(v: &str) -> bool {
     true
 }
 
-/// A bare value as a header key holds it: a number as `gb put` reads
-/// one, so a header goes through a tool as it came, except an integer
-/// written other than as its digits (`007`, `+5`), which is kept as text
-/// so a zero-padded ID comes back as given.
+/// A bare value as a free key holds it, so that a header goes through a
+/// tool as it came. It is a number only when it is spelled as the writer
+/// spells that number: an int64 as its digits (`42`, `-5`; not `007`,
+/// `+5`, `-0`), and a finite double as [`float_token`] gives it
+/// (`0.5`, `0.004`; not `0.50`, `.5`, `1e5`). Any other token is
+/// kept as it was read: a number in another spelling, one with more
+/// digits than a double holds, an integer past int64 (#601), `inf` and
+/// `nan` in any spelling, and every other word. What is read as a number
+/// is then written back with the same characters, and what is not is
+/// written back as the token it was.
 fn bare(v: &str) -> Value {
-    match typed(v) {
-        Value::Int(i) if i.to_string() != v => Value::Str(v.to_string()),
-        val => val,
+    if let Ok(i) = v.parse::<i64>()
+        && i.to_string() == v
+    {
+        return Value::Int(i);
+    }
+    match v.parse::<f64>() {
+        Ok(f) if f.is_finite() && float_token(f) == v => Value::Float(f),
+        _ => Value::Bare(v.to_string()),
     }
 }
 
 /// A float as a free key's bare token: the shortest positional token,
 /// except where that would read back as an integer that isn't this
-/// float (a magnitude past int64, read as text, and -0, read as 0),
-/// which take the exponent form.
+/// float (a magnitude past int64 and -0), which take the exponent form.
 fn float_token(f: f64) -> String {
     let t = token::double(f);
     if long_int(&t) || t == "-0" { format!("{f:e}") } else { t }
+}
+
+/// Whether `v` reads back as the bare token it is: not empty, no blank
+/// or other whitespace in it (a bare value ends there), and no quote at
+/// its start (which opens a quoted value).
+fn bare_ok(v: &str) -> bool {
+    !v.is_empty() && !v.starts_with(['"', '\'']) && !v.bytes().any(is_space)
 }
 
 /// The quoted form of a value: a quote is escaped, and so is a backslash
@@ -699,12 +716,19 @@ impl Header {
             b.push(b'\n');
         };
         for k in &self.keys {
-            match &k.val {
-                // an integer past int64 as typed is bare, as C writes it (#601)
-                Value::Str(s) => kv(&mut b, &k.key, s, !long_int(s)),
-                Value::Int(i) => kv(&mut b, &k.key, &i.to_string(), false),
-                Value::Float(f) => kv(&mut b, &k.key, &float_token(*f), false),
-            }
+            // text in quotes; a number, and a token kept from a header,
+            // bare. only a reader makes a Bare, of a token it took as
+            // one, so the guard on it should never fire
+            let quoted = match &k.val {
+                Value::Str(_) => true,
+                Value::Bare(s) => !bare_ok(s),
+                Value::Int(_) | Value::Float(_) => false,
+            };
+            let token = match &k.val {
+                Value::Float(f) => float_token(*f),
+                v => v.to_string(),
+            };
+            kv(&mut b, &k.key, &token, quoted);
         }
         for (i, ax) in self.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
             kv(&mut b, &format!("n{i}"), &ax.n.to_string(), false);
@@ -736,7 +760,8 @@ impl Header {
     /// label, unit, text value or history line holding a newline or the
     /// binary separator. Text is written quoted, and a number bare, an
     /// integer as its digits and a float as the shortest positional token
-    /// that reads back.
+    /// that reads back. A bare token kept from a header is written bare,
+    /// as it was read.
     pub fn set_meta(&mut self, m: &Meta) -> Result<()> {
         check_meta(m)?;
         self.axes = m.axes.clone();
@@ -1731,54 +1756,141 @@ mod tests {
     }
 
     #[test]
-    fn an_integer_past_int64_is_written_bare_and_text_quoted() {
+    fn an_integer_past_int64_is_written_bare_as_typed_and_text_quoted() {
         let mut h = Header::default();
         let mut m = Meta::of_shape(&[2]);
-        for (k, v) in [("x", "12345678901234567891"), ("y", "-99999999999999999999"), ("t", "12345"), ("u", " 12345678901234567891"), ("w", "field")] {
+        // as gb put types them (#601), then text a caller set
+        for (k, v) in [("x", "12345678901234567891"), ("y", "-99999999999999999999")] {
+            m.keys.push(Kv { key: k.into(), val: crate::meta::typed(v) });
+        }
+        for (k, v) in [("t", "12345"), ("u", " 12345678901234567891"), ("w", "field"), ("s", "12345678901234567891")] {
             m.keys.push(Kv::new(k, v));
         }
         h.set_meta(&m).unwrap();
         let text = String::from_utf8(h.compose(None)).unwrap();
-        for line in ["x=12345678901234567891", "y=-99999999999999999999", "t=\"12345\"", "u=\" 12345678901234567891\"", "w=\"field\""] {
+        for line in [
+            "x=12345678901234567891",
+            "y=-99999999999999999999",
+            "t=\"12345\"",
+            "u=\" 12345678901234567891\"",
+            "w=\"field\"",
+            "s=\"12345678901234567891\"",
+        ] {
             assert!(text.lines().any(|l| l.trim() == line), "{line} in {text}");
         }
         let back = Header::read(text.as_bytes()).unwrap().meta();
-        assert_eq!(back.get("x"), Some(&Value::Str("12345678901234567891".into())));
+        assert_eq!(back.get("x"), Some(&Value::Bare("12345678901234567891".into())));
+        assert_eq!(back.get("s"), Some(&Value::Str("12345678901234567891".into())));
+    }
+
+    /// Whether two values are one: the same case, and for a float the
+    /// same bits, so the sign of a zero counts (and 2.0 is never 2, since
+    /// the cases differ).
+    fn identical(a: &Value, b: &Value) -> bool {
+        match (a, b) {
+            (Value::Float(x), Value::Float(y)) => x.to_bits() == y.to_bits(),
+            _ => a == b,
+        }
+    }
+
+    /// The header line `k=...` a writer gives a header read from `text`.
+    fn rewritten(text: &str) -> (Option<Value>, Option<String>) {
+        let m = Header::read(text.as_bytes()).unwrap().meta();
+        let mut h = Header::default();
+        h.set_meta(&m).unwrap();
+        let out = String::from_utf8(h.compose(None)).unwrap();
+        (m.get("k").cloned(), out.lines().find(|l| l.starts_with("k=")).map(str::to_string))
     }
 
     #[test]
-    fn a_bare_number_reads_as_a_number_and_a_quoted_one_as_text() {
-        let text = "n1=2\nz=42\ns=0.5\nq=inf\nbig=12345678901234567891\nw=field\nt=\"12345\"\nf=\"0.5\"\n\
-                    id=007\np=+5\nhuge=1e999\ne=1e20\nm=-0.0\n";
-        let m = Header::read(text.as_bytes()).unwrap().meta();
-        for (key, want) in [
-            ("z", Value::Int(42)),
-            ("s", Value::Float(0.5)),
-            ("q", Value::Float(f64::INFINITY)),
-            ("big", Value::Str("12345678901234567891".into())),
-            ("w", Value::Str("field".into())),
-            ("t", Value::Str("12345".into())),
-            ("f", Value::Str("0.5".into())),
-            ("id", Value::Str("007".into())),
-            ("p", Value::Str("+5".into())),
-            ("huge", Value::Str("1e999".into())),
-            ("e", Value::Float(1e20)),
-        ] {
-            assert_eq!(m.get(key), Some(&want), "{key}");
-        }
-        assert!(matches!(m.get("m"), Some(Value::Float(x)) if *x == 0.0 && x.is_sign_negative()));
-        // and written back, it reads back the same, twice over
-        let mut again = m.clone();
-        for _ in 0..2 {
-            let mut h = Header::default();
-            h.set_meta(&again).unwrap();
-            let out = String::from_utf8(h.compose(None)).unwrap();
-            for line in ["z=42", "s=0.5", "q=inf", "big=12345678901234567891", "w=\"field\"", "t=\"12345\"", "id=\"007\""] {
-                assert!(out.lines().any(|l| l.trim() == line), "{line} in {out}");
+    fn every_token_of_a_free_key_goes_through_a_tool_as_it_came() {
+        let bare = |s: &str| Value::Bare(s.into());
+        let text = |s: &str| Value::Str(s.into());
+        // the token as the header holds it, the value it reads as, and the
+        // token written, which then reads as that value again
+        let table: Vec<(&str, Value, &str)> = vec![
+            ("42", Value::Int(42), "42"),
+            ("-5", Value::Int(-5), "-5"),
+            ("+5", bare("+5"), "+5"),
+            ("007", bare("007"), "007"),
+            ("-007", bare("-007"), "-007"),
+            ("0", Value::Int(0), "0"),
+            ("-0", bare("-0"), "-0"),
+            ("0.5", Value::Float(0.5), "0.5"),
+            ("0.004", Value::Float(0.004), "0.004"),
+            ("0.50", bare("0.50"), "0.50"),
+            (".5", bare(".5"), ".5"),
+            ("5.", bare("5."), "5."),
+            ("1e5", bare("1e5"), "1e5"),
+            ("1E5", bare("1E5"), "1E5"),
+            ("1e-5", bare("1e-5"), "1e-5"),
+            ("1e999", bare("1e999"), "1e999"),
+            ("-1e999", bare("-1e999"), "-1e999"),
+            ("inf", bare("inf"), "inf"),
+            ("-inf", bare("-inf"), "-inf"),
+            ("Inf", bare("Inf"), "Inf"),
+            ("infinity", bare("infinity"), "infinity"),
+            ("nan", bare("nan"), "nan"),
+            ("NaN", bare("NaN"), "NaN"),
+            ("NAN", bare("NAN"), "NAN"),
+            ("-nan", bare("-nan"), "-nan"),
+            ("0x10", bare("0x10"), "0x10"),
+            ("1_000", bare("1_000"), "1_000"),
+            ("1,5", bare("1,5"), "1,5"),
+            ("12345678901234567891", bare("12345678901234567891"), "12345678901234567891"),
+            ("-12345678901234567891", bare("-12345678901234567891"), "-12345678901234567891"),
+            ("9223372036854775807", Value::Int(i64::MAX), "9223372036854775807"),
+            ("9223372036854775808", bare("9223372036854775808"), "9223372036854775808"),
+            ("-9223372036854775808", Value::Int(i64::MIN), "-9223372036854775808"),
+            ("1.10", bare("1.10"), "1.10"),
+            ("1e3", bare("1e3"), "1e3"),
+            ("y", bare("y"), "y"),
+            ("n", bare("n"), "n"),
+            ("true", bare("true"), "true"),
+            ("native_float", bare("native_float"), "native_float"),
+            ("a\"b", bare("a\"b"), "a\"b"),
+            // a bare value ends at a blank
+            ("7 ", Value::Int(7), "7"),
+            ("\"7 \"", text("7 "), "\"7 \""),
+            ("\"42\"", text("42"), "\"42\""),
+            ("\"y\"", text("y"), "\"y\""),
+            // a decimal epoch, a date, a version and a hex-like id are no numbers to respell
+            ("1362117600.123456789", bare("1362117600.123456789"), "1362117600.123456789"),
+            ("2013.10", bare("2013.10"), "2013.10"),
+            ("1234e56", bare("1234e56"), "1234e56"),
+            // C's token for the double 1e20
+            ("100000000000000000000", bare("100000000000000000000"), "100000000000000000000"),
+            // 2^62 to its last digit is not the writer's spelling of that double
+            ("4611686018427387904.0", bare("4611686018427387904.0"), "4611686018427387904.0"),
+        ];
+        for (tok, want, out) in &table {
+            let mut line = format!("k={tok}");
+            for pass in 1..=2 {
+                let (got, written) = rewritten(&format!("n1=2\n{line}\n"));
+                let got = got.unwrap_or_else(|| panic!("{tok}: no key after read {pass}"));
+                assert!(identical(&got, want), "{tok}: read {pass} gave {got:?}, not {want:?}");
+                assert_eq!(written.as_deref(), Some(format!("k={out}").as_str()), "{tok}: write {pass}");
+                line = written.unwrap();
             }
-            again = Header::read(out.as_bytes()).unwrap().meta();
-            assert_eq!(again.keys, m.keys);
         }
+        // a key with no value binds nothing, so there is no key to write
+        assert_eq!(rewritten("n1=2\nk=\n"), (None, None));
+    }
+
+    #[test]
+    fn a_bare_value_that_is_no_bare_token_is_written_quoted() {
+        // only a reader makes a Bare, so none of these comes from a file
+        for v in ["a b", "", "\"x", "'x", "a\tb", "a\x0bb"] {
+            let mut m = Meta::of_shape(&[2]);
+            m.keys.push(Kv { key: "k".into(), val: Value::Bare(v.into()) });
+            let mut h = Header::default();
+            h.set_meta(&m).unwrap();
+            let back = Header::read(&h.compose(None)).unwrap().meta();
+            assert_eq!(back.get("k"), Some(&Value::Str(v.into())), "{v:?}");
+        }
+        let mut m = Meta::of_shape(&[2]);
+        m.keys.push(Kv { key: "k".into(), val: Value::Bare("a\nb".into()) });
+        assert!(Header::default().set_meta(&m).is_err());
     }
 
     #[test]
