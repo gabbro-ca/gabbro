@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6e64b7098` (2026-12-27) rust: the README and AGENTS.md say no more than the runs and the documents show
 - `5b258a0b7` (2026-12-27) rust: git blame skips the format commit made after the merges
 - `a5b88ab39` (2026-12-27) rust: cargo fmt over the crates, after the merges
 - `8c3bf1fd` (2026-12-26) Merge fix-684-bare: rust: a bare free key goes through a tool as it came, and a float key keeps its type
