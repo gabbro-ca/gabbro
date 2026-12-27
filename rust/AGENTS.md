@@ -1,17 +1,17 @@
 # Working on the Rust core
 
-Updated 2026-12-26 23:07 MST
+Updated 2026-12-27 00:28 MST
 
 For people and agents changing `rust/`. `CONTRIBUTING.md` still applies (sign-off, the clean-room statement, the PR checklist), and `rust/README.md` says how to build and test. This file is the practices the port has settled on.
 
 Two rules bind here that a coding agent breaks unless it is told:
 
-- The clean room (`CLEANROOM.md`, binding on every contributor and every agentic tool): never read or search Madagascar's source, wiki, selfdoc or manual. A contributor who has read its source in the last 12 months makes the statement of `CONTRIBUTING.md` sect. 2 and keeps to what it allows.
-- No commit names an AI tool as its author, committer or co-author: no `Co-Authored-By` trailer, whatever the tool suggests (`CONTRIBUTING.md` sect. 1a), and ci refuses a commit that has one. A PR's text carries no such line either.
+- The clean room (`CLEANROOM.md`, binding on every contributor and every agentic tool): never read or search Madagascar's source, wiki, selfdoc or manual. Every PR makes one of the two statements of `CONTRIBUTING.md` sect. 2.
+- No commit names an AI tool as its author, committer or co-author: no `Co-Authored-By` trailer names one, whatever the tool suggests (`CONTRIBUTING.md` sect. 1a), and ci refuses a commit that does.
 
 ## Output bytes
 
-On one machine and one build a tool writes the same bytes from the same inputs, whatever the thread count: the rebuild model and `gb repro` hold it to that (ADR 0018, and ADR 0083 on `main`). On another machine `gb repro` holds a tool to the comparison it declares (`exact`, a tolerance, or one of its own), and the FFT tools already differ in their last bits between CPUs. The kernels with fixed-order sums are still held to the same bytes on every CPU: their tests pin digests on every CI leg, as those of `dip`, `pwd` and `pwsmooth` do. So a change that moves a last bit is a change in behavior.
+On one machine and one build a tool writes the same bytes from the same inputs, whatever the thread count: the rebuild model and `gb repro` hold it to that (ADR 0018, and ADR 0083 on `main`). On another machine `gb repro` is to hold a tool to the comparison it declares (`exact`, a tolerance, or one of its own): ADR 0083 rules it so, and neither the declaration nor the comparison is in `gb repro` yet. The FFT tools already differ in their last bits between CPUs. The kernels with fixed-order sums are still held to the same bytes on every CPU: their tests pin digests on every CI leg, as those of `dip`, `pwd` and `pwsmooth` do. So a change that moves a last bit is a change in behavior.
 
 - Don't reorder a floating-point sum, and don't swap `mul_add` for a separate multiply and add (or back), unless that is the point of the change and the PR says so. `iter().sum()` on floats is a left fold today, from `-0.0`: an empty sum, or one of `-0.0` alone, is `-0.0` from `sum()` and `0.0` from a loop that starts at `0.0`. A parallel reduce is no left fold at all.
 - A long sum that should vectorize goes through the fixed-order lanes in `gabbro-core/src/lanes.rs`, not the compiler's choice of order.
