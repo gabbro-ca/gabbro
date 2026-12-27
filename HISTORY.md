@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `05ba899b5` (2026-12-26) rust: tests hold the header's interval check in stretch, resamp and matchfilter
 - `859ebf44c` (2026-12-26) rust: detrend ignores --knot under --type=gauss again, and deburst takes --ratio=inf
 - `efbdf3cd1` (2026-12-26) rust: an option held as a Positive is stamped in the history line as a float is
 - `341efa49` (2026-12-26) Merge rust-iter: rust: the plane-wave kernels walk their traces as slices (#698)
