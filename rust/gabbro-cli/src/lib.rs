@@ -38,7 +38,8 @@ pub fn main() {
 /// clap's is one line that names the tool, at status 1, as the tool's own
 /// refusals are: `resamp: invalid value '0' for '--d1=<D1>': 0 is not a
 /// finite number above zero`. Without a tool's name (an unknown one, or
-/// none) the line names the program as it was called.
+/// none) the line names the program as it was called (without
+/// an `.exe`).
 fn refuse(e: &clap::Error) -> ! {
     if cli::shows_text(e) {
         e.exit();
@@ -46,7 +47,7 @@ fn refuse(e: &clap::Error) -> ! {
     let args: Vec<_> = std::env::args_os().take(2).collect();
     let program = || {
         args.first()
-            .and_then(|a| std::path::Path::new(a).file_name())
+            .and_then(|a| std::path::Path::new(a).file_stem())
             .map_or("gabbro".into(), |a| a.to_string_lossy().into_owned())
     };
     let who = args
