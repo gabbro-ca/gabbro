@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4ff6d37ac` (2026-12-26) docs: the chunk store spec and the --mem help say a compressed array is read a row of chunks at a time
 - `d1e6a5e8f` (2026-12-26) rust: --dip of pwd and pwsmooth is opened under the chain's --mem
 - `79f6c7299` (2026-12-26) rust: a read of compressed chunks is counted with the chunks being decoded, and frees its last rows first
 - `ea16c26e2` (2026-12-26) rust: a failed arrow run cleans up a regular file wherever its path leads, /dev/shm included
