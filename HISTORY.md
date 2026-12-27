@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0c4f0d87d` (2026-12-27) rust: small corrections around the descriptor rule and the row of chunks
 - `fcdc424d2` (2026-12-27) rust: a report named as one of gb's own descriptors is written through it too
 - `23f32d322` (2026-12-27) rust: a descriptor is an output only when the caller passed it in, for writing
 - `b8f27ba78` (2026-12-27) rust: a descriptor is told in every spelling of its number the system takes
