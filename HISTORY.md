@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0e49c6cb7` (2026-12-26) rust: python refuses a compressed store no read of fits, as gb does, and does not read it through zarr-python
 - `687c38799` (2026-12-26) rust: the compressed store refusal names --mem only where one was given, and gb in describes any store
 - `4ff6d37ac` (2026-12-26) docs: the chunk store spec and the --mem help say a compressed array is read a row of chunks at a time
 - `d1e6a5e8f` (2026-12-26) rust: --dip of pwd and pwsmooth is opened under the chain's --mem
