@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-12-19 12:40 MST
+Updated 2026-12-26 22:56 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -41,9 +41,20 @@ holds:
   - `keys`: a mapping of the free header keys, each value a JSON
     number or a string: a number a tool set is a number
     (`{"fft1_n": 500}`), and text is a string (`{"segy_lino": "41"}`).
-    A key read from an RSF header is text, so it stays a string. A
-    non-finite float is written as for `d` and `o`, and reads back as
-    that string.
+    A key an RSF header carries bare and in the writer's own
+    spelling of a number, an integer as its digits (`z=42`) or a
+    float positionally with a decimal point (`dt=0.004`,
+    `gain=2.0`), is that JSON number, an integer or a float as the
+    header has it. Any other value of an RSF header is a string of
+    its characters: a quoted one (`line="41"`), and a bare one that
+    is a number in another spelling or no number at all (`0.50`,
+    `1e5`, `007`, `inf`, `y`). A non-finite float a tool set is
+    written as for `d` and `o`, and reads back as that string. Added
+    2026-12-26 22:56 MST: until then every key read from an RSF
+    header was a string. A store written by the Rust port (branch
+    `rust`) holds its keys this way; the pure-python writer on
+    `main` (`gabbro.io.zarr_store`) still writes every key read
+    from an RSF header as a string, until it follows.
   - `history`: a list of the provenance lines, each a `# tool
     version params < inputs` stamp, oldest first.
 - **Chunking and compression** are the store's own business, set at
@@ -65,9 +76,15 @@ decimal string, and those keys read as text.
 
 RSF to ChunkStore to RSF preserves everything the RSF file states:
 values bit for bit (same element type), axes exactly (the numbers
-are shortest-round-trip), free keys byte for byte (an RSF key is
-text, so it goes through as a string), and the
+are shortest-round-trip), every character of every free key's value
+(a string goes through as that string, and a JSON number made from
+a bare number, as under `keys` above, comes back from the Rust port
+as the token the header had), and the
 `# ` history lines, to which each conversion appends its own stamp.
+The store does not record whether a header carried a value bare or
+in quotes: a string comes back in quotes, so a value that was bare
+and is not such a number does too (`ver=1.10` comes back
+`ver="1.10"`), with no character of it changed.
 The RSF binary's byte layout (packed versus `GB_DATAPATH` mirror)
 is placement, not content, and is not preserved; `pack=` and the
 datapath rules govern the destination as for every writer.
