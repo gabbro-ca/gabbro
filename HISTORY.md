@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c3035e41` (2026-12-26) Merge rust-lanes: rust: deco's sums in fixed lanes, the same bytes on every cpu (#695)
 - `3519b843` (2026-12-26) Merge rust-header-numbers: rust: a bare RSF header number reads back as a number (#684)
 - `b0a8d8b4` (2026-12-24) Merge rust-zerocross-nonfinite: rust: zerocross leaves out and counts a trace holding a sample that is not finite, as the C tool does (#693)
 - `af861391` (2026-12-24) Merge rust-review-1224-fixes: rust: the fixes from the local review of 78fac1ce..297c8069 (#694)
