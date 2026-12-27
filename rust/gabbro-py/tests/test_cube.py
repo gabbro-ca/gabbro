@@ -9,6 +9,7 @@
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
 
+import copy
 import os
 import pickle
 import re
@@ -348,6 +349,24 @@ def test_replace_and_copies():
     odd = Cube(np.zeros(3, "f4"), keys={"n1": 4})  # any key in a cube; RSF refuses its own names
     with pytest.raises(ValueError, match="can't be a free key"):
         odd.write("odd.rsf")
+
+
+def test_replace_and_pickle_keep_a_bare_token_bare(work):
+    by_hand("o.rsf")
+    c = gr.open("o.rsf")
+    # one key added: the others are written as the header had them
+    c.replace(keys={**c.keys, "added": 1}).write("r.rsf")
+    assert written("r.rsf") == LINES + ["added=1"]
+    for name, back in [("p.rsf", pickle.loads(pickle.dumps(c))), ("d.rsf", copy.deepcopy(c)), ("s.rsf", copy.copy(c))]:
+        assert typed(back.keys) == typed(c.keys)
+        back.write(name)
+        assert written(name) == LINES, name
+    # a key given another text is text a caller set, and so is one the cube did not hold
+    c.replace(keys={**c.keys, "flag": "n", "added": "y"}).write("t.rsf")
+    assert written("t.rsf") == [ln if ln != "flag=y" else 'flag="n"' for ln in LINES] + ['added="y"']
+    # a new cube made from the dict has only the dict: a str is text
+    Cube(c.data, c.axes, c.keys).write("n.rsf")
+    assert written("n.rsf") == [ln if ln[-1] == '"' or ln in ("z=42", "x=2.0") else "{}=\"{}\"".format(*ln.split("=")) for ln in LINES]
 
 
 def test_keys_set_in_python_are_written_like_gb_writes_them(work):

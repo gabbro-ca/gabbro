@@ -461,7 +461,10 @@ impl Cube {
         Ok(format!("<Cube {} axes=({})>", self.data.bind(py).getattr("dtype")?, ax.join(", ")))
     }
 
-    /// A cube with some parts replaced and the rest kept.
+    /// A cube with some parts replaced and the rest kept. `keys` gives
+    /// the whole new set; a str in it that is the text of a bare token
+    /// this cube holds under that key stays that bare token, so the keys
+    /// of `c.keys` handed back with one added are written as they were.
     #[pyo3(signature = (*, data=None, axes=None, keys=None, history=None))]
     fn replace(
         &self,
@@ -476,7 +479,7 @@ impl Cube {
                 Some(a) => a.iter().map(axis_from).collect::<PyResult<_>>()?,
                 None => self.meta.axes.clone(),
             },
-            keys: if keys.is_some() { keys_from(keys)? } else { self.meta.keys.clone() },
+            keys: if keys.is_some() { own_bare(keys_from(keys)?, &self.meta) } else { self.meta.keys.clone() },
             history: history.unwrap_or_else(|| self.meta.history.clone()),
         };
         Cube::make(data.unwrap_or(self.data.bind(py)), meta)
@@ -502,12 +505,43 @@ impl Cube {
         write_rsf(py, self.data.bind(py), &self.meta, &path, crate::pipeline::layout(reldatapath, absdatapath)?)
     }
 
-    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<(Bound<'py, PyType>, Bound<'py, PyTuple>)> {
+    /// The cube as pickle and copy rebuild it: the constructor's
+    /// arguments, then the names of the keys that are bare tokens, which
+    /// the `keys` dict holds as str like any text (None when there are
+    /// none, and `__setstate__` is then not called).
+    fn __reduce__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyTuple>> {
         let py = slf.py();
         let c = slf.borrow();
         let args = (c.data.clone_ref(py), c.axes(py)?, c.keys(py)?, c.history()).into_pyobject(py)?;
-        Ok((slf.get_type(), args))
+        let bare: Vec<String> =
+            c.meta.keys.iter().filter(|kv| matches!(kv.val, Value::Bare(_))).map(|kv| kv.key.clone()).collect();
+        (slf.get_type(), args, (!bare.is_empty()).then_some(bare)).into_pyobject(py)
     }
+
+    /// The second half of `__reduce__`: the keys named are bare tokens
+    /// again. One that is not text, or not there, is left as it is.
+    fn __setstate__(&mut self, bare: Vec<String>) {
+        for kv in self.meta.keys.iter_mut().filter(|kv| bare.contains(&kv.key)) {
+            if let Value::Str(s) = &kv.val {
+                kv.val = Value::Bare(s.clone());
+            }
+        }
+    }
+}
+
+/// `keys` as a caller gave them, with this cube's own bare tokens kept: a
+/// str that is the text of a bare token `own` holds under the same key is
+/// that token, not text to quote. Python has one str for both, so this is
+/// how a key that was not changed goes on being written as it came.
+fn own_bare(mut keys: Vec<Kv>, own: &Meta) -> Vec<Kv> {
+    for kv in &mut keys {
+        if let (Value::Str(new), Some(old @ Value::Bare(was))) = (&kv.val, own.get(&kv.key))
+            && new == was
+        {
+            kv.val = old.clone();
+        }
+    }
+    keys
 }
 
 /// The free keys of a file object (a `gabbro.io.rsf` file, or one shaped
