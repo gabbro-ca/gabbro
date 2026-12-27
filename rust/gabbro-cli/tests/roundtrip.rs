@@ -1313,8 +1313,10 @@ fn a_descriptor_not_passed_in_for_writing_is_refused_as_the_output_is_made() {
         "no output with the trend in it"
     );
     // nor is a file gb reads taken for one (an arrow stream is read
-    // through the descriptor gb opened it on)
+    // through the descriptor gb opened it on). on linux /dev/fd/3 is a
+    // link to that file, so the same-file check refuses it first
     ok(gb(&dir, &["cp", "d.rsf", "d.arrows"]).output().unwrap());
+    let held = fs::read(dir.join("d.arrows")).unwrap();
     let o = with_descriptor_3(
         &dir,
         "3>&-",
@@ -1323,9 +1325,15 @@ fn a_descriptor_not_passed_in_for_writing_is_refused_as_the_output_is_made() {
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(
         !o.status.success()
-            && err.contains("descriptor 3 is not one the caller passed in")
-            && err.contains("3>file"),
+            && ((err.contains("descriptor 3 is not one the caller passed in")
+                && err.contains("3>file"))
+                || err.contains("output '/dev/fd/3' is also an input")),
         "{err}"
+    );
+    assert_eq!(
+        fs::read(dir.join("d.arrows")).unwrap(),
+        held,
+        "the input is as it was"
     );
     // passed for reading: refused before anything is read or written,
     // and the file left as it was, an empty one too
