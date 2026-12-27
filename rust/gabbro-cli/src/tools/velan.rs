@@ -11,8 +11,8 @@ use clap::ArgMatches;
 use gabbro_core::io::Reader;
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::kernels::velan::Velan;
-use gabbro_core::pipeline::{self, steps, Pipeline, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{self, Pipeline, Step, steps};
+use gabbro_core::{Positive, Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -46,11 +46,11 @@ use crate::tools::ToolArgs;
 )]
 pub struct Args {
     /// first trial velocity, in offset units per time unit; must be given and positive
-    #[arg(long)]
-    pub v0: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub v0: Option<Positive>,
     /// trial velocity step, in offset units per time unit; must be given and positive
-    #[arg(long)]
-    pub dv: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub dv: Option<Positive>,
     /// how many trial velocities; must be given and positive
     #[arg(long, value_parser = cli::count)]
     pub nv: Option<NonZeroUsize>,
@@ -72,7 +72,12 @@ impl Args {
         let (Some(v0), Some(dv), Some(nv)) = (self.v0, self.dv, self.nv) else {
             bail!("--v0, --dv, and --nv lay out the velocity axis; all three are needed")
         };
-        let v = Velan { v0, dv, nv, rect: self.rect.unwrap_or(RECT) };
+        let v = Velan {
+            v0,
+            dv,
+            nv,
+            rect: self.rect.unwrap_or(RECT),
+        };
         steps::velan(v, self.x.clone(), notes)
     }
 }
@@ -110,7 +115,9 @@ impl ToolArgs for Args {
         cli::side_clash(output.as_deref(), &[self.x.as_deref()])?;
         let mut files = inp.files();
         files.extend(cli::side_files(&[self.x.as_deref()]));
-        let mut out = self.common.writer(output.as_deref(), plan.meta(), plan.dtype(), &files)?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), plan.meta(), plan.dtype(), &files)?;
         if let Some(note) = out.note() {
             eprintln!("velan: {note}");
         }

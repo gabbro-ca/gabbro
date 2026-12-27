@@ -6,9 +6,9 @@
 // src/cli/gbcli.c.
 
 use crate::axis::Axis;
-use crate::meta::{Meta, MAX_AXES};
+use crate::meta::{MAX_AXES, Meta};
 use crate::token;
-use crate::{bail, Result};
+use crate::{Positive, Result, bail};
 
 /// The `n` numbers of a comma-separated list, read as C's strtod reads
 /// each: a list shorter than `n` repeats its last entry, a longer one
@@ -17,12 +17,18 @@ use crate::{bail, Result};
 pub fn list(what: &str, s: &str, n: usize) -> Result<Vec<f64>> {
     let mut out = Vec::with_capacity(n);
     for tok in s.split(',') {
-        let v: f64 = match tok.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']).parse() {
+        let v: f64 = match tok
+            .trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r'])
+            .parse()
+        {
             Ok(v) => v,
             Err(_) => bail!("{what}: cannot parse '{s}'"),
         };
         if out.len() == n {
-            bail!("{what} lists more than {n} entr{}", if n == 1 { "y" } else { "ies" });
+            bail!(
+                "{what} lists more than {n} entr{}",
+                if n == 1 { "y" } else { "ies" }
+            );
         }
         out.push(v);
     }
@@ -38,7 +44,7 @@ pub fn list(what: &str, s: &str, n: usize) -> Result<Vec<f64>> {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Spike {
     pub n: Vec<Option<i64>>,
-    pub d: Vec<Option<f64>>,
+    pub d: Vec<Option<Positive>>,
     pub o: Vec<Option<f64>>,
     pub label: Vec<Option<String>>,
     pub unit: Vec<Option<String>>,
@@ -69,9 +75,15 @@ impl Spike {
             bail!("--n=1=N is required: how many samples axis 1 has");
         }
         if self.n.len() > MAX_AXES {
-            bail!("--n names axis {}, past the {MAX_AXES} axes a cube may have", self.n.len());
+            bail!(
+                "--n names axis {}, past the {MAX_AXES} axes a cube may have",
+                self.n.len()
+            );
         }
-        let nd = (1..=self.n.len()).rev().find(|&ax| at(&self.n, ax).is_some()).unwrap_or(1);
+        let nd = (1..=self.n.len())
+            .rev()
+            .find(|&ax| at(&self.n, ax).is_some())
+            .unwrap_or(1);
         for (key, len) in [
             ("d", self.d.len()),
             ("o", self.o.len()),
@@ -91,7 +103,10 @@ impl Spike {
             }
             n.push(v as usize);
         }
-        if n.iter().try_fold(1i64, |p, &v| p.checked_mul(v as i64)).is_none() {
+        if n.iter()
+            .try_fold(1i64, |p, &v| p.checked_mul(v as i64))
+            .is_none()
+        {
             bail!("the product of the --n of axes 1..{nd} overflows int64");
         }
         let nsp = self.nsp.unwrap_or(1);
@@ -102,7 +117,11 @@ impl Spike {
                 let given = at(&self.k, ax);
                 for v in list(&format!("--k={ax}"), given.as_deref().unwrap_or("0"), nsp)? {
                     if v.fract() != 0.0 || !(0.0..=n[ax - 1] as f64).contains(&v) {
-                        bail!("--k={ax}={} is outside 0..{}, the samples of axis {ax}", token::double(v), n[ax - 1]);
+                        bail!(
+                            "--k={ax}={} is outside 0..{}, the samples of axis {ax}",
+                            token::double(v),
+                            n[ax - 1]
+                        );
                     }
                     k[ax - 1].push(v as usize);
                 }
@@ -110,18 +129,27 @@ impl Spike {
         }
         let mut axes = Vec::with_capacity(nd);
         for (ax, &len) in (1..=nd).zip(&n) {
-            let d = at(&self.d, ax).unwrap_or(if ax == 1 { 0.004 } else { 0.1 });
-            // zero would give every sample one coordinate, and a negative
-            // interval reverses the axis, which reverse does
-            if !(d.is_finite() && d > 0.0) {
-                bail!("--d={ax}={} must be finite and positive", token::double(d));
-            }
+            // a Positive: zero would give every sample one coordinate, and
+            // a negative interval reverses the axis, which reverse does
+            let d = at(&self.d, ax).map_or(if ax == 1 { 0.004 } else { 0.1 }, Positive::get);
             let mut a = Axis::new(len, d, at(&self.o, ax).unwrap_or(0.0));
-            a.label = Some(at(&self.label, ax).unwrap_or_else(|| (if ax == 1 { "Time" } else { "Distance" }).into()));
-            a.unit = Some(at(&self.unit, ax).unwrap_or_else(|| (if ax == 1 { "s" } else { "km" }).into()));
+            a.label = Some(
+                at(&self.label, ax)
+                    .unwrap_or_else(|| (if ax == 1 { "Time" } else { "Distance" }).into()),
+            );
+            a.unit = Some(
+                at(&self.unit, ax).unwrap_or_else(|| (if ax == 1 { "s" } else { "km" }).into()),
+            );
             axes.push(a);
         }
-        Ok(SpikePlan { meta: Meta { axes, ..Meta::default() }, k, mag })
+        Ok(SpikePlan {
+            meta: Meta {
+                axes,
+                ..Meta::default()
+            },
+            k,
+            mag,
+        })
     }
 }
 
@@ -162,7 +190,11 @@ mod tests {
 
     #[test]
     fn an_option_past_the_last_axis_is_refused() {
-        let s = Spike { n: vec![Some(4)], label: vec![None, Some("x".into())], ..Spike::default() };
+        let s = Spike {
+            n: vec![Some(4)],
+            label: vec![None, Some("x".into())],
+            ..Spike::default()
+        };
         let e = s.plan().unwrap_err().to_string();
         assert!(e.contains("--label names axis 2, past the 1"), "{e}");
     }
@@ -190,17 +222,38 @@ mod tests {
     #[test]
     fn a_short_list_repeats_its_last_entry() {
         assert_eq!(list("--mag", "1,2", 4).unwrap(), [1.0, 2.0, 2.0, 2.0]);
-        assert!(list("--mag", "1,2,3", 2).unwrap_err().message().contains("more than 2 entries"));
+        assert!(
+            list("--mag", "1,2,3", 2)
+                .unwrap_err()
+                .message()
+                .contains("more than 2 entries")
+        );
         assert!(list("--mag", "1,,3", 3).is_err());
     }
 
     #[test]
     fn what_cannot_be_a_cube_is_refused() {
-        let plan = |s: Spike| s.plan().err().map(|e| e.message().to_string()).unwrap_or_default();
+        let plan = |s: Spike| {
+            s.plan()
+                .err()
+                .map(|e| e.message().to_string())
+                .unwrap_or_default()
+        };
         assert!(plan(Spike::default()).contains("required"));
-        assert!(plan(Spike { n: vec![Some(0)], ..Spike::default() }).contains("must be positive"));
-        assert!(plan(Spike { n: vec![Some(4)], k: vec![Some("5".into())], ..Spike::default() }).contains("outside 0..4"));
-        assert!(plan(Spike { n: vec![Some(4)], d: vec![Some(0.0)], ..Spike::default() }).contains("--d=1=0"));
-        assert!(plan(Spike { n: vec![Some(4)], d: vec![Some(f64::INFINITY)], ..Spike::default() }).contains("finite"));
+        assert!(
+            plan(Spike {
+                n: vec![Some(0)],
+                ..Spike::default()
+            })
+            .contains("must be positive")
+        );
+        assert!(
+            plan(Spike {
+                n: vec![Some(4)],
+                k: vec![Some("5".into())],
+                ..Spike::default()
+            })
+            .contains("outside 0..4")
+        );
     }
 }

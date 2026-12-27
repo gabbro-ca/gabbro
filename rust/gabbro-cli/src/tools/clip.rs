@@ -5,8 +5,8 @@
 // Provenance: port of tools/clip/main.c.
 
 use gabbro_core::kernels::clip::Clip;
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -55,7 +55,10 @@ impl ToolArgs for Args {
                 if c < 0.0 {
                     bail!("--clip must not be negative; --lower/--upper take a signed range");
                 }
-                Clip { lower: Some(-c), upper: Some(c) }
+                Clip {
+                    lower: Some(-c),
+                    upper: Some(c),
+                }
             }
             (None, lower, upper) => Clip { lower, upper },
         };

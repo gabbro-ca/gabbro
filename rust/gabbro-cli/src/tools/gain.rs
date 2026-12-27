@@ -5,9 +5,9 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/gain/main.c.
 
-use gabbro_core::kernels::gain::Gain;
-use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
+use gabbro_core::kernels::gain::Gain;
+use gabbro_core::pipeline::{Step, steps};
 
 use crate::cli;
 use crate::tools::ToolArgs;

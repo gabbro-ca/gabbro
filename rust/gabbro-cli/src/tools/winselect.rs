@@ -14,14 +14,14 @@ use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::io::any::reads_store;
 use gabbro_core::io::{Block, Reader, Sink, Source};
-use gabbro_core::kernels::winselect::{rms_each, Select, Stat};
+use gabbro_core::kernels::winselect::{Select, Stat, rms_each};
 use gabbro_core::pipeline::steps::{self, Windows};
-use gabbro_core::pipeline::{side, Step};
-use gabbro_core::{bail, Axis, Dtype, Error, Meta, Result};
+use gabbro_core::pipeline::{Step, side};
+use gabbro_core::{Axis, Dtype, Error, Meta, Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -151,13 +151,24 @@ fn file_ids(paths: &[PathBuf]) -> Vec<FileId> {
         let m = std::fs::metadata(&path).ok();
         let link = std::fs::symlink_metadata(&path).is_ok_and(|l| l.file_type().is_symlink());
         if m.as_ref().is_some_and(|m| m.is_dir()) && (!link || paths.contains(&path)) {
-            todo.extend(std::fs::read_dir(&path).into_iter().flatten().flatten().map(|e| e.path()));
+            todo.extend(
+                std::fs::read_dir(&path)
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .map(|e| e.path()),
+            );
         }
         let (len, modified, node) = match &m {
             Some(m) => (Some(m.len()), m.modified().ok(), node(m)),
             None => (None, None, None),
         };
-        ids.push(FileId { path, len, modified, node });
+        ids.push(FileId {
+            path,
+            len,
+            modified,
+            node,
+        });
     }
     ids.sort_by(|a, b| a.path.cmp(&b.path));
     ids
@@ -202,25 +213,40 @@ impl Spill {
         let mut k = 0;
         let (file, path) = loop {
             let path = dir.join(format!("winselect-spill-{}-{k}", std::process::id()));
-            match OpenOptions::new().read(true).write(true).create_new(true).open(&path) {
+            match OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create_new(true)
+                .open(&path)
+            {
                 Ok(f) => break (f, path),
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && k < 1000 => k += 1,
                 Err(e) => return Err(cannot(e)),
             }
         };
         let path = std::fs::remove_file(&path).is_err().then_some(path);
-        Ok(Spill { file: Some(file), path })
+        Ok(Spill {
+            file: Some(file),
+            path,
+        })
     }
 
     /// The next windows, after the last.
     fn put(&mut self, bytes: &[u8]) -> Result<()> {
-        let f = self.file.as_mut().ok_or_else(|| Error::new("the scratch file is closed"))?;
-        f.write_all(bytes).map_err(|e| Error::io(format!("cannot write the scratch file: {e}")))
+        let f = self
+            .file
+            .as_mut()
+            .ok_or_else(|| Error::new("the scratch file is closed"))?;
+        f.write_all(bytes)
+            .map_err(|e| Error::io(format!("cannot write the scratch file: {e}")))
     }
 
     /// Window `w` of `buf.len()` bytes, into `buf`.
     fn get(&mut self, w: usize, buf: &mut [u8]) -> Result<()> {
-        let f = self.file.as_mut().ok_or_else(|| Error::new("the scratch file is closed"))?;
+        let f = self
+            .file
+            .as_mut()
+            .ok_or_else(|| Error::new("the scratch file is closed"))?;
         f.seek(SeekFrom::Start(w as u64 * buf.len() as u64))
             .and_then(|_| f.read_exact(buf))
             .map_err(|e| Error::io(format!("cannot read the scratch file back: {e}")))
@@ -238,7 +264,11 @@ impl Drop for Spill {
 
 /// `n` samples of the input's type, float or double, read from `inp`.
 fn read_windows(inp: &mut Reader, dtype: Dtype, n: usize) -> Result<Block> {
-    let mut b = if dtype == Dtype::F64 { Block::F64(vec![0.0; n]) } else { Block::F32(vec![0.0; n]) };
+    let mut b = if dtype == Dtype::F64 {
+        Block::F64(vec![0.0; n])
+    } else {
+        Block::F32(vec![0.0; n])
+    };
     inp.read(b.bytes_mut())?;
     Ok(b)
 }
@@ -281,7 +311,10 @@ fn copy_kept(inp: &mut Reader, kept: &[usize], buf: &mut [u8], out: &mut impl Si
 /// An axis of `n` windows, labelled Window with d=1 and o=0, as C makes
 /// the axis of a side output.
 fn window_axis(n: usize) -> Axis {
-    Axis { label: Some("Window".into()), ..Axis::new(n, 1.0, 0.0) }
+    Axis {
+        label: Some("Window".into()),
+        ..Axis::new(n, 1.0, 0.0)
+    }
 }
 
 /// The drop file's windows, one flag each, every index checked against
@@ -322,8 +355,14 @@ impl ToolArgs for Args {
         let sel = self.select();
         let drop = self.drop.as_deref();
         // the files the call names, as C's front end holds them as it parses
-        cli::side_clash(self.common.out.as_deref().or(self.common.o.as_deref()), &[drop])?;
-        let outs = [("keepout", self.keepout.as_deref()), ("rmsout", self.rmsout.as_deref())];
+        cli::side_clash(
+            self.common.out.as_deref().or(self.common.o.as_deref()),
+            &[drop],
+        )?;
+        let outs = [
+            ("keepout", self.keepout.as_deref()),
+            ("rmsout", self.rmsout.as_deref()),
+        ];
         cli::side_outputs(&self.common, &[drop], &outs)?;
         cli::side_form(&self.common, "keepout", self.keepout.as_deref(), Dtype::I32)?;
         let (inputs, output) = self.common.files(1)?;
@@ -336,7 +375,9 @@ impl ToolArgs for Args {
             eprintln!("winselect: {note}");
         }
         let (meta, dtype) = (inp.meta(), inp.dtype());
-        let name = inputs[0].as_ref().map_or_else(|| "stdin".to_string(), |p| p.display().to_string());
+        let name = inputs[0]
+            .as_ref()
+            .map_or_else(|| "stdin".to_string(), |p| p.display().to_string());
         let Windows { nwin, per } = steps::winselect_input(&meta, dtype, &name)?;
         // the output holds the input's type, known before the ranking pass;
         // --rmsout holds it too, so the output's refusal speaks for both
@@ -385,9 +426,17 @@ impl ToolArgs for Args {
         let stamp = cli::stamp(Self::NAME, m, &inputs);
         if let Some(path) = &self.rmsout {
             // the input's window axis, or one of C's making when it has none
-            let mut axis = meta.axes.get(2).cloned().unwrap_or_else(|| window_axis(nwin));
+            let mut axis = meta
+                .axes
+                .get(2)
+                .cloned()
+                .unwrap_or_else(|| window_axis(nwin));
             axis.n = nwin;
-            let side = Meta { axes: vec![axis], history: vec![stamp.clone()], ..Meta::default() };
+            let side = Meta {
+                axes: vec![axis],
+                history: vec![stamp.clone()],
+                ..Meta::default()
+            };
             let block = if dtype == Dtype::F64 {
                 Block::F64(stat.clone())
             } else {
@@ -402,7 +451,9 @@ impl ToolArgs for Args {
                 .iter()
                 .map(|&w| i32::try_from(w))
                 .collect::<std::result::Result<Vec<i32>, _>>()
-                .map_err(|_| Error::new("--keepout holds int indices, and the windows run past them"))?,
+                .map_err(|_| {
+                    Error::new("--keepout holds int indices, and the windows run past them")
+                })?,
             None => Vec::new(),
         };
 
@@ -412,7 +463,9 @@ impl ToolArgs for Args {
             a.n = kept.len();
         }
         out_meta.history.push(stamp.clone());
-        let mut out = self.common.writer(output.as_deref(), &out_meta, dtype, &files)?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &out_meta, dtype, &files)?;
         if let Some(note) = out.note() {
             eprintln!("winselect: {note}");
         }
@@ -449,8 +502,20 @@ impl ToolArgs for Args {
         }
 
         if let Some(path) = &self.keepout {
-            let side = Meta { axes: vec![window_axis(kept.len())], history: vec![stamp], ..Meta::default() };
-            cli::write_side(Self::NAME, &self.common, path, &side, Dtype::I32, side::int_block(&idx), &files)?;
+            let side = Meta {
+                axes: vec![window_axis(kept.len())],
+                history: vec![stamp],
+                ..Meta::default()
+            };
+            cli::write_side(
+                Self::NAME,
+                &self.common,
+                path,
+                &side,
+                Dtype::I32,
+                side::int_block(&idx),
+                &files,
+            )?;
         }
         out.finish()
     }

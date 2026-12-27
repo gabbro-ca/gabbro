@@ -13,7 +13,7 @@ use clap::ArgMatches;
 use gabbro_core::io::{Reader, Source};
 use gabbro_core::kernels::disfil::{Listing, Sample};
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, Dtype, Result};
+use gabbro_core::{Dtype, Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -58,8 +58,14 @@ pub(crate) fn samples(dtype: Dtype, bytes: &[u8], mut f: impl FnMut(Sample)) {
         f(match dtype {
             Dtype::F32 => Sample::F32(f32::from_ne_bytes(w4())),
             Dtype::F64 => Sample::F64(f64::from_ne_bytes(w8())),
-            Dtype::C32 => Sample::C32(f32::from_ne_bytes(w4()), f32::from_ne_bytes(b[4..8].try_into().unwrap_or_default())),
-            Dtype::C64 => Sample::C64(f64::from_ne_bytes(w8()), f64::from_ne_bytes(b[8..16].try_into().unwrap_or_default())),
+            Dtype::C32 => Sample::C32(
+                f32::from_ne_bytes(w4()),
+                f32::from_ne_bytes(b[4..8].try_into().unwrap_or_default()),
+            ),
+            Dtype::C64 => Sample::C64(
+                f64::from_ne_bytes(w8()),
+                f64::from_ne_bytes(b[8..16].try_into().unwrap_or_default()),
+            ),
             Dtype::I8 => Sample::Int((b[0] as i8).into()),
             Dtype::U8 => Sample::Int(b[0].into()),
             Dtype::I16 => Sample::Int(i16::from_ne_bytes([b[0], b[1]]).into()),
@@ -86,7 +92,9 @@ fn same_file(a: &Path, b: &Path) -> bool {
 fn is_stdin(p: &Path) -> bool {
     use std::os::fd::AsFd;
     use std::os::unix::fs::MetadataExt;
-    let Ok(fd) = io::stdin().as_fd().try_clone_to_owned() else { return false };
+    let Ok(fd) = io::stdin().as_fd().try_clone_to_owned() else {
+        return false;
+    };
     match (std::fs::File::from(fd).metadata(), std::fs::metadata(p)) {
         (Ok(i), Ok(f)) => i.is_file() && i.dev() == f.dev() && i.ino() == f.ino(),
         _ => false,
@@ -103,15 +111,29 @@ fn is_stdin(_p: &Path) -> bool {
 /// (-o) names the report's file ('-' or none the standard output),
 /// refused when it is also an input. With `one`, a second input is
 /// refused: a report is of one file. Nothing is created here.
-pub(crate) fn report_files(common: &cli::Common, one: bool) -> Result<(Vec<Option<PathBuf>>, Option<PathBuf>)> {
+pub(crate) fn report_files(
+    common: &cli::Common,
+    one: bool,
+) -> Result<(Vec<Option<PathBuf>>, Option<PathBuf>)> {
     let inputs: Vec<Option<PathBuf>> = match common.files.as_slice() {
         [] => vec![None],
-        files => files.iter().map(|p| (p != Path::new("-")).then(|| p.clone())).collect(),
+        files => files
+            .iter()
+            .map(|p| (p != Path::new("-")).then(|| p.clone()))
+            .collect(),
     };
     if one && inputs.len() > 1 {
-        bail!("expected one input, got {}: a report is of one file, and --out names where it is written", inputs.len());
+        bail!(
+            "expected one input, got {}: a report is of one file, and --out names where it is written",
+            inputs.len()
+        );
     }
-    let out = common.out.as_ref().or(common.o.as_ref()).filter(|p| *p != Path::new("-")).cloned();
+    let out = common
+        .out
+        .as_ref()
+        .or(common.o.as_ref())
+        .filter(|p| *p != Path::new("-"))
+        .cloned();
     if let Some(o) = &out
         && (inputs.iter().flatten().any(|i| same_file(i, o)) || is_stdin(o))
     {
@@ -153,7 +175,10 @@ impl ToolArgs for Args {
             eprintln!("disfil: {note}");
         }
         let dtype = inp.dtype();
-        let number = self.number.map_or(Listing::default_per_line(dtype.is_complex()), NonZeroUsize::get);
+        let number = self.number.map_or(
+            Listing::default_per_line(dtype.is_complex()),
+            NonZeroUsize::get,
+        );
         let size = inp.meta().counts().iter().product::<usize>();
         let mut left = self.count.map_or(size, |c| c.get().min(size));
         let whole = left == size;

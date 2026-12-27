@@ -4,9 +4,9 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/pad/main.c.
 
-use gabbro_core::kernels::pad::AxisPad;
-use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
+use gabbro_core::kernels::pad::AxisPad;
+use gabbro_core::pipeline::{Step, steps};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -52,8 +52,23 @@ impl ToolArgs for Args {
     }
 
     fn step(&self) -> Result<Step> {
-        let (beg, end, n) = (cli::by_axis("beg", &self.beg)?, cli::by_axis("end", &self.end)?, cli::by_axis("n", &self.n)?);
-        let axes = [beg.len(), end.len(), n.len()].into_iter().max().unwrap_or(0);
-        Ok(steps::pad((0..axes).map(|k| AxisPad { beg: at(&beg, k), end: at(&end, k), n: at(&n, k) }).collect()))
+        let (beg, end, n) = (
+            cli::by_axis("beg", &self.beg)?,
+            cli::by_axis("end", &self.end)?,
+            cli::by_axis("n", &self.n)?,
+        );
+        let axes = [beg.len(), end.len(), n.len()]
+            .into_iter()
+            .max()
+            .unwrap_or(0);
+        Ok(steps::pad(
+            (0..axes)
+                .map(|k| AxisPad {
+                    beg: at(&beg, k),
+                    end: at(&end, k),
+                    n: at(&n, k),
+                })
+                .collect(),
+        ))
     }
 }

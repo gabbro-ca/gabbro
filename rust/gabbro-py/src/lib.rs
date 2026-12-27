@@ -30,18 +30,18 @@
 //! a list) is converted once with `np.require` first.
 
 mod arrays;
-mod pipeline;
 mod cube;
 mod io;
+mod pipeline;
 mod slabs;
 
 use gabbro_core::VERSION;
 use pyo3::exceptions::{PyMemoryError, PyOSError, PyValueError};
 use pyo3::prelude::*;
 
-use crate::pipeline::{chain, run_tool, tool_help, tool_names};
 use crate::cube::{Cube, PyAxis};
 use crate::io::open;
+use crate::pipeline::{chain, run_tool, tool_help, tool_names};
 
 /// A core error as the python exception for its kind: a refused input or
 /// request is ValueError, a failed file or stream OSError, memory that

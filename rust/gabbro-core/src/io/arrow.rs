@@ -20,22 +20,25 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use arrow_array::types::{
-    Float32Type, Float64Type, Int16Type, Int32Type, Int64Type, Int8Type, UInt16Type, UInt32Type, UInt64Type, UInt8Type,
+    Float32Type, Float64Type, Int8Type, Int16Type, Int32Type, Int64Type, UInt8Type, UInt16Type,
+    UInt32Type, UInt64Type,
 };
-use arrow_array::{Array, ArrayRef, ArrowPrimitiveType, FixedSizeListArray, PrimitiveArray, RecordBatch};
+use arrow_array::{
+    Array, ArrayRef, ArrowPrimitiveType, FixedSizeListArray, PrimitiveArray, RecordBatch,
+};
 use arrow_buffer::{Buffer, ScalarBuffer};
 use arrow_ipc::reader::StreamReader;
 use arrow_ipc::writer::StreamWriter;
 use arrow_schema::{DataType, Field, FieldRef, Schema, SchemaRef};
 use serde_json::{Map, Value};
 
-use super::dtype::Dtype;
 use super::Block;
+use super::dtype::Dtype;
 use super::stream::names;
-use super::zarr::{attribute, meta_of, ATTR, CHUNK_BYTES};
+use super::zarr::{ATTR, CHUNK_BYTES, attribute, meta_of};
 use super::{Sink, Source};
 use crate::meta::Meta;
-use crate::{bail, Error, Result};
+use crate::{Error, Result, bail};
 
 /// The first bytes of an IPC stream message (the continuation marker).
 pub const MAGIC: [u8; 4] = [0xff; 4];
@@ -99,15 +102,30 @@ pub struct ArrowIn {
 impl ArrowIn {
     /// Read the schema from `r`, which `name` names in messages.
     pub fn new(r: Box<dyn Read + Send>, name: &str) -> Result<ArrowIn> {
-        let reader = StreamReader::try_new(Tail { inner: r, last: [0; 8] }, None).map_err(|e| aerr(name, e))?;
+        let reader = StreamReader::try_new(
+            Tail {
+                inner: r,
+                last: [0; 8],
+            },
+            None,
+        )
+        .map_err(|e| aerr(name, e))?;
         let schema = reader.schema();
         let bad = |what: &str| Error::new(format!("{name}: {what}"));
-        let text = schema.metadata().get(ATTR).ok_or_else(|| bad("an arrow stream without the gabbro metadata"))?;
-        let attr: Value = serde_json::from_str(text).map_err(|e| bad(&format!("the gabbro metadata is not JSON: {e}")))?;
+        let text = schema
+            .metadata()
+            .get(ATTR)
+            .ok_or_else(|| bad("an arrow stream without the gabbro metadata"))?;
+        let attr: Value = serde_json::from_str(text)
+            .map_err(|e| bad(&format!("the gabbro metadata is not JSON: {e}")))?;
         let counts: Vec<u64> = attr
             .get("axes")
             .and_then(Value::as_array)
-            .and_then(|a| a.iter().map(|e| e.get("n").and_then(Value::as_u64)).collect())
+            .and_then(|a| {
+                a.iter()
+                    .map(|e| e.get("n").and_then(Value::as_u64))
+                    .collect()
+            })
             .ok_or_else(|| bad("the gabbro metadata gives no n for each axis"))?;
         if counts.is_empty() {
             return Err(bad("the gabbro metadata gives no axes"));
@@ -117,22 +135,47 @@ impl ArrowIn {
         attrs.insert(ATTR.into(), attr);
         let meta = meta_of(Path::new(name), &shape, &attrs)?;
 
-        let [field] = &schema.fields()[..] else { return Err(bad("a stream of more than one column")) };
+        let [field] = &schema.fields()[..] else {
+            return Err(bad("a stream of more than one column"));
+        };
         let DataType::FixedSizeList(child, size) = field.data_type() else {
             return Err(bad("the column is not a fixed-size list of samples"));
         };
-        let complex = field.metadata().get(ELEMENT).is_some_and(|e| e == "complex64" || e == "complex128");
+        let complex = field
+            .metadata()
+            .get(ELEMENT)
+            .is_some_and(|e| e == "complex64" || e == "complex128");
         let dtype = Dtype::ALL
             .into_iter()
             .find(|&d| arrow_type(d) == (child.data_type().clone(), if complex { 2 } else { 1 }))
-            .ok_or_else(|| bad(&format!("samples of arrow type {}{} are not a sample type gabbro holds", child.data_type(), if complex { " (complex)" } else { "" })))?;
+            .ok_or_else(|| {
+                bad(&format!(
+                    "samples of arrow type {}{} are not a sample type gabbro holds",
+                    child.data_type(),
+                    if complex { " (complex)" } else { "" }
+                ))
+            })?;
         let per = if complex { 2 } else { 1 };
         if *size as u64 != counts[0] * per {
             return Err(bad(&format!("lists of {size} values for n1={}", counts[0])));
         }
-        let empty_rows = if counts[0] == 0 { counts[1..].iter().product() } else { 0 };
+        let empty_rows = if counts[0] == 0 {
+            counts[1..].iter().product()
+        } else {
+            0
+        };
         let buf = Buffer::from_vec(Vec::<u8>::new());
-        Ok(ArrowIn { name: name.to_string(), path: None, meta, dtype, reader, buf, at: 0, end: 0, empty_rows })
+        Ok(ArrowIn {
+            name: name.to_string(),
+            path: None,
+            meta,
+            dtype,
+            reader,
+            buf,
+            at: 0,
+            end: 0,
+            empty_rows,
+        })
     }
 
     /// The next batch's samples, as bytes.
@@ -145,13 +188,20 @@ impl ArrowIn {
             .column(0)
             .as_any()
             .downcast_ref::<FixedSizeListArray>()
-            .ok_or_else(|| Error::new(format!("{}: a batch whose column is not a list", self.name)))?;
+            .ok_or_else(|| {
+                Error::new(format!("{}: a batch whose column is not a list", self.name))
+            })?;
         if list.null_count() > 0 || list.values().null_count() > 0 {
             bail!("{}: a stream with null traces or samples", self.name);
         }
         let values = list.values().to_data();
         let width = values.data_type().primitive_width().unwrap_or(1);
-        let first = values.offset() + if list.is_empty() { 0 } else { list.value_offset_at(0) };
+        let first = values.offset()
+            + if list.is_empty() {
+                0
+            } else {
+                list.value_offset_at(0)
+            };
         let n = list.len() * list.value_length() as usize;
         if n > 0 {
             self.buf = values.buffers()[0].clone();
@@ -182,7 +232,12 @@ impl Source for ArrowIn {
     /// as the end too, but a writer that finished always sends the marker,
     /// so without it the tool writing the stream died after its last batch.
     fn end(&mut self) -> Result<()> {
-        let more = || Error::new(format!("{}: the stream has more traces than its header says", self.name));
+        let more = || {
+            Error::new(format!(
+                "{}: the stream has more traces than its header says",
+                self.name
+            ))
+        };
         if self.at != self.end {
             return Err(more());
         }
@@ -195,7 +250,10 @@ impl Source for ArrowIn {
             }
         }
         if self.reader.get_ref().last != EOS {
-            bail!("{}: the stream ended without its end marker; the tool writing it didn't finish", self.name);
+            bail!(
+                "{}: the stream ended without its end marker; the tool writing it didn't finish",
+                self.name
+            );
         }
         Ok(())
     }
@@ -272,14 +330,20 @@ impl ArrowOut {
     /// A stream to `out` (standard output), left as it is if the write
     /// fails.
     pub fn new(out: Box<dyn Write + Send>) -> ArrowOut {
-        ArrowOut { file: None, out: Some(out), state: None, done: false }
+        ArrowOut {
+            file: None,
+            out: Some(out),
+            state: None,
+            done: false,
+        }
     }
 
     /// A stream to the file at `path`, created (or emptied) now.
     pub fn create(path: &Path) -> Result<ArrowOut> {
         let existed = fs::metadata(path).is_ok();
         let link = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
-        let f = File::create(path).map_err(|e| Error::io(format!("cannot create '{}': {e}", path.display())))?;
+        let f = File::create(path)
+            .map_err(|e| Error::io(format!("cannot create '{}': {e}", path.display())))?;
         // only a regular file is this run's to clean up, not a pipe or a
         // device: asked of the open file, wherever its path leads
         let ours = f.metadata().is_ok_and(|m| m.is_file());
@@ -300,7 +364,12 @@ impl ArrowOut {
             }
         });
         let out = Box::new(BufWriter::with_capacity(1 << 20, f));
-        Ok(ArrowOut { file, out: Some(out), state: None, done: false })
+        Ok(ArrowOut {
+            file,
+            out: Some(out),
+            state: None,
+            done: false,
+        })
     }
 
     /// The values array over `buf` (arrow's memory, shared, not copied).
@@ -326,17 +395,23 @@ impl ArrowOut {
     /// Write `buf`, whole traces, as one batch.
     fn batch(w: &mut Writing, buf: Buffer) -> Result<()> {
         let n = buf.len().checked_div(w.row_bytes).unwrap_or(0);
-        let list = FixedSizeListArray::try_new(w.child.clone(), w.size, Self::values(w.dtype, buf), None)
+        let list =
+            FixedSizeListArray::try_new(w.child.clone(), w.size, Self::values(w.dtype, buf), None)
+                .map_err(|e| Error::new(e.to_string()))?;
+        let batch = RecordBatch::try_new(w.schema.clone(), vec![Arc::new(list)])
             .map_err(|e| Error::new(e.to_string()))?;
-        let batch = RecordBatch::try_new(w.schema.clone(), vec![Arc::new(list)]).map_err(|e| Error::new(e.to_string()))?;
-        w.writer.write(&batch).map_err(|e| Error::io(e.to_string()))?;
+        w.writer
+            .write(&batch)
+            .map_err(|e| Error::io(e.to_string()))?;
         w.written += n as u64;
         Ok(())
     }
 
     /// Write what is left, end the stream and flush it.
     pub fn finish(mut self) -> Result<()> {
-        let Some(w) = &mut self.state else { bail!("no header was written") };
+        let Some(w) = &mut self.state else {
+            bail!("no header was written")
+        };
         if w.row_bytes == 0 && w.written < w.total {
             // traces of no samples: one batch holds them all
             let list = FixedSizeListArray::try_new_with_length(
@@ -349,9 +424,11 @@ impl ArrowOut {
                 w.total as usize,
             )
             .map_err(|e| Error::new(e.to_string()))?;
-            let batch =
-                RecordBatch::try_new(w.schema.clone(), vec![Arc::new(list)]).map_err(|e| Error::new(e.to_string()))?;
-            w.writer.write(&batch).map_err(|e| Error::io(e.to_string()))?;
+            let batch = RecordBatch::try_new(w.schema.clone(), vec![Arc::new(list)])
+                .map_err(|e| Error::new(e.to_string()))?;
+            w.writer
+                .write(&batch)
+                .map_err(|e| Error::io(e.to_string()))?;
             w.written = w.total;
         }
         let rest = std::mem::take(&mut w.pending);
@@ -375,25 +452,48 @@ impl Sink for ArrowOut {
         }
         let (dt, per) = arrow_type(dtype);
         let n1 = m.axes[0].n;
-        let size = i32::try_from(n1 * per).map_err(|_| Error::new(format!("n1={n1} is past an arrow list's length")))?;
+        let size = i32::try_from(n1 * per)
+            .map_err(|_| Error::new(format!("n1={n1} is past an arrow list's length")))?;
         let total: u64 = m.axes[1..].iter().map(|a| a.n as u64).product();
         let attr = attribute_with_counts(m);
         let child: FieldRef = Arc::new(Field::new("sample", dt, false));
         let mut field = Field::new_fixed_size_list("trace", child.clone(), size, false);
         if dtype.is_complex() {
-            field = field.with_metadata(HashMap::from([(ELEMENT.to_string(), dtype.name().to_string())]));
+            field = field.with_metadata(HashMap::from([(
+                ELEMENT.to_string(),
+                dtype.name().to_string(),
+            )]));
         }
-        let schema = Arc::new(Schema::new(vec![field]).with_metadata(HashMap::from([(ATTR.to_string(), attr.to_string())])));
-        let out = self.out.take().ok_or_else(|| Error::new("the stream was started twice"))?;
+        let schema = Arc::new(
+            Schema::new(vec![field])
+                .with_metadata(HashMap::from([(ATTR.to_string(), attr.to_string())])),
+        );
+        let out = self
+            .out
+            .take()
+            .ok_or_else(|| Error::new("the stream was started twice"))?;
         let writer = StreamWriter::try_new(out, &schema).map_err(|e| Error::io(e.to_string()))?;
         let row_bytes = n1 * dtype.size();
         let rows = (CHUNK_BYTES / row_bytes.max(1)).max(1);
-        self.state = Some(Writing { writer, schema, child, dtype, size, row_bytes, rows, written: 0, total, pending: Vec::new() });
+        self.state = Some(Writing {
+            writer,
+            schema,
+            child,
+            dtype,
+            size,
+            row_bytes,
+            rows,
+            written: 0,
+            total,
+            pending: Vec::new(),
+        });
         Ok(())
     }
 
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
-        let Some(w) = &mut self.state else { bail!("samples before the header") };
+        let Some(w) = &mut self.state else {
+            bail!("samples before the header")
+        };
         if w.row_bytes == 0 {
             return Ok(());
         }
@@ -425,8 +525,13 @@ impl Sink for ArrowOut {
     /// else (raw elements, a block not whole traces, partial traces
     /// waiting) is written as bytes.
     fn write_block(&mut self, b: Block) -> Result<()> {
-        let Some(w) = &mut self.state else { bail!("samples before the header") };
-        if !w.pending.is_empty() || w.row_bytes == 0 || !(b.bytes().len()).is_multiple_of(w.row_bytes) {
+        let Some(w) = &mut self.state else {
+            bail!("samples before the header")
+        };
+        if !w.pending.is_empty()
+            || w.row_bytes == 0
+            || !(b.bytes().len()).is_multiple_of(w.row_bytes)
+        {
             return self.write(b.bytes());
         }
         let buf = match b {
@@ -453,7 +558,9 @@ impl Sink for ArrowOut {
 
 impl Drop for ArrowOut {
     fn drop(&mut self) {
-        let Some(file) = self.file.take().filter(|_| !self.done) else { return };
+        let Some(file) = self.file.take().filter(|_| !self.done) else {
+            return;
+        };
         // the streams first, so nothing they buffered reaches the file after
         self.state = None;
         self.out = None;
@@ -536,7 +643,9 @@ mod tests {
         let attr = serde_json::to_string(&attribute_with_counts(&meta(2))).unwrap();
         let child: FieldRef = Arc::new(Field::new("sample", DataType::Float32, false));
         let field = Field::new_fixed_size_list("trace", child.clone(), 4, false);
-        let schema = Arc::new(Schema::new(vec![field]).with_metadata(HashMap::from([(ATTR.to_string(), attr)])));
+        let schema = Arc::new(
+            Schema::new(vec![field]).with_metadata(HashMap::from([(ATTR.to_string(), attr)])),
+        );
         let values = Arc::new(PrimitiveArray::<Float32Type>::from(vec![1.0f32; 12]));
         let list = FixedSizeListArray::new(child, 4, values, None);
         let batch = RecordBatch::try_new(schema.clone(), vec![Arc::new(list)]).unwrap();
@@ -546,7 +655,11 @@ mod tests {
         w.finish().unwrap();
         drop(w);
         let e = read_all(bytes, 8).end().unwrap_err();
-        assert!(e.message().contains("more traces than its header"), "{}", e.message());
+        assert!(
+            e.message().contains("more traces than its header"),
+            "{}",
+            e.message()
+        );
     }
 
     #[test]
@@ -554,12 +667,16 @@ mod tests {
         let child: FieldRef = Arc::new(Field::new("sample", DataType::Float32, false));
         let field = Field::new_fixed_size_list("trace", child, 4, false);
         let attr = r#"{"axes": []}"#.to_string();
-        let schema = Arc::new(Schema::new(vec![field]).with_metadata(HashMap::from([(ATTR.to_string(), attr)])));
+        let schema = Arc::new(
+            Schema::new(vec![field]).with_metadata(HashMap::from([(ATTR.to_string(), attr)])),
+        );
         let mut bytes = Vec::new();
         let mut w = StreamWriter::try_new(&mut bytes, &schema).unwrap();
         w.finish().unwrap();
         drop(w);
-        let e = ArrowIn::new(Box::new(std::io::Cursor::new(bytes)), "s").err().expect("refused");
+        let e = ArrowIn::new(Box::new(std::io::Cursor::new(bytes)), "s")
+            .err()
+            .expect("refused");
         assert!(e.message().contains("no axes"), "{}", e.message());
     }
 
@@ -592,7 +709,11 @@ mod tests {
         let old = d.join("old.arrows");
         fs::write(&old, b"the user's file").unwrap();
         fail_into(&old);
-        assert_eq!(fs::metadata(&old).unwrap().len(), 0, "an overwritten file is emptied, not removed");
+        assert_eq!(
+            fs::metadata(&old).unwrap().len(),
+            0,
+            "an overwritten file is emptied, not removed"
+        );
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -603,7 +724,10 @@ mod tests {
         let link = d.join("null.arrows");
         std::os::unix::fs::symlink("/dev/null", &link).unwrap();
         fail_into(&link);
-        assert!(fs::symlink_metadata(&link).is_ok(), "the link to /dev/null is still there");
+        assert!(
+            fs::symlink_metadata(&link).is_ok(),
+            "the link to /dev/null is still there"
+        );
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -617,10 +741,17 @@ mod tests {
         std::os::unix::fs::symlink("dev", d.join("linked")).unwrap();
         for name in ["dev/new.arrows", "dev/fd/1", "linked/other.arrows"] {
             fail_into(&d.join(name));
-            assert!(!d.join(name).exists(), "{name}: a file the run made is removed");
+            assert!(
+                !d.join(name).exists(),
+                "{name}: a file the run made is removed"
+            );
             fs::write(d.join(name), b"the user's file").unwrap();
             fail_into(&d.join(name));
-            assert_eq!(fs::metadata(d.join(name)).unwrap().len(), 0, "{name}: a file it overwrote is emptied");
+            assert_eq!(
+                fs::metadata(d.join(name)).unwrap().len(),
+                0,
+                "{name}: a file it overwrote is emptied"
+            );
         }
         let _ = fs::remove_dir_all(&d);
     }
@@ -629,7 +760,10 @@ mod tests {
     #[test]
     fn a_failed_run_cleans_up_a_file_in_the_memory_file_system_under_dev() {
         // /dev/shm holds ordinary files, widely used as scratch on a node
-        let p = PathBuf::from(format!("/dev/shm/gabbro-arrow-{}.arrows", std::process::id()));
+        let p = PathBuf::from(format!(
+            "/dev/shm/gabbro-arrow-{}.arrows",
+            std::process::id()
+        ));
         if fs::write(&p, b"").is_err() {
             return;
         }
@@ -649,8 +783,16 @@ mod tests {
         fs::rename(&old, &moved).unwrap();
         fs::write(&old, b"another file").unwrap();
         drop(out);
-        assert_eq!(fs::read(&old).unwrap(), b"another file", "the file now at the name is not the run's");
-        assert_eq!(fs::metadata(&moved).unwrap().len(), 0, "the file the run opened is emptied");
+        assert_eq!(
+            fs::read(&old).unwrap(),
+            b"another file",
+            "the file now at the name is not the run's"
+        );
+        assert_eq!(
+            fs::metadata(&moved).unwrap().len(),
+            0,
+            "the file the run opened is emptied"
+        );
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -663,8 +805,16 @@ mod tests {
         fs::rename(&new, &moved).unwrap();
         fs::write(&new, b"another file").unwrap();
         drop(out);
-        assert_eq!(fs::read(&new).unwrap(), b"another file", "the file now at the name is not the run's");
-        assert_eq!(fs::metadata(&moved).unwrap().len(), 0, "the file the run made is emptied where it went");
+        assert_eq!(
+            fs::read(&new).unwrap(),
+            b"another file",
+            "the file now at the name is not the run's"
+        );
+        assert_eq!(
+            fs::metadata(&moved).unwrap().len(),
+            0,
+            "the file the run made is emptied where it went"
+        );
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -676,12 +826,22 @@ mod tests {
         let link = d.join("link.arrows");
         std::os::unix::fs::symlink(&target, &link).unwrap();
         fail_into(&link);
-        assert!(fs::symlink_metadata(&link).is_ok(), "the link to nothing is the user's, and stays");
-        assert!(!target.exists(), "the file the run made behind the link is removed");
+        assert!(
+            fs::symlink_metadata(&link).is_ok(),
+            "the link to nothing is the user's, and stays"
+        );
+        assert!(
+            !target.exists(),
+            "the file the run made behind the link is removed"
+        );
         fs::write(&target, b"the user's file").unwrap();
         fail_into(&link);
         assert!(fs::symlink_metadata(&link).is_ok(), "the link stays");
-        assert_eq!(fs::metadata(&target).unwrap().len(), 0, "the file it names is emptied, not removed");
+        assert_eq!(
+            fs::metadata(&target).unwrap().len(),
+            0,
+            "the file it names is emptied, not removed"
+        );
         let _ = fs::remove_dir_all(&d);
     }
 }

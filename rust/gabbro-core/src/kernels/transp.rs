@@ -19,7 +19,7 @@
 
 use rayon::prelude::*;
 
-use crate::{bail, Axis, Meta};
+use crate::{Axis, Meta, bail};
 
 /// The edge of a cache tile, in units. 32 x 32 of 8-byte units is 8 KiB
 /// on each side, comfortably inside L1.
@@ -47,7 +47,13 @@ impl Plan {
         let (a, b) = (plane.lo(), plane.hi());
         let n = |ax: usize| shape.get(ax - 1).copied().unwrap_or(1);
         let prod = |r: std::ops::Range<usize>| r.map(n).product::<usize>();
-        Plan { run: prod(1..a), na: n(a), mid: prod(a + 1..b), nb: n(b), outer: prod(b + 1..shape.len().max(b) + 1) }
+        Plan {
+            run: prod(1..a),
+            na: n(a),
+            mid: prod(a + 1..b),
+            nb: n(b),
+            outer: prod(b + 1..shape.len().max(b) + 1),
+        }
     }
 
     /// Elements in the whole cube.
@@ -78,9 +84,16 @@ impl Plane {
             bail!("axes {a} and {b} are not two distinct axes (counted from 1)");
         }
         if a.max(b) > crate::MAX_AXES {
-            bail!("axis {} is past the {} axes a cube may have", a.max(b), crate::MAX_AXES);
+            bail!(
+                "axis {} is past the {} axes a cube may have",
+                a.max(b),
+                crate::MAX_AXES
+            );
         }
-        Ok(Plane { lo: a.min(b), hi: a.max(b) })
+        Ok(Plane {
+            lo: a.min(b),
+            hi: a.max(b),
+        })
     }
 
     /// The smaller axis.
@@ -116,7 +129,9 @@ impl std::str::FromStr for Plane {
             None => None,
         };
         match axes {
-            Some((a, b)) if a == 0 || b == 0 || a == b => bail!("plane {s} is not two distinct axes"),
+            Some((a, b)) if a == 0 || b == 0 || a == b => {
+                bail!("plane {s} is not two distinct axes")
+            }
             Some((a, b)) => Plane::new(a, b),
             None => bail!("plane {s} is not two axes: two digits (13) or two numbers (1,12)"),
         }
@@ -167,11 +182,23 @@ impl Plan {
     /// long as `src`: for a caller that already holds the output buffer (a
     /// typed one, say, seen as bytes), so the cube is not copied again.
     pub fn transpose_into(&self, src: &[u8], dst: &mut [u8], esize: usize) {
-        assert_eq!(dst.len(), src.len(), "transp: the output must be as long as the input");
+        assert_eq!(
+            dst.len(),
+            src.len(),
+            "transp: the output must be as long as the input"
+        );
         check(src, esize, self);
         if !self.is_empty() {
             let u = self.run * esize;
-            let span = Span { io: 0, ia: 0, nia: self.na, im: 0, nim: self.mid, ib: 0, nib: self.nb };
+            let span = Span {
+                io: 0,
+                ia: 0,
+                nia: self.na,
+                im: 0,
+                nim: self.mid,
+                ib: 0,
+                nib: self.nb,
+            };
             for (io, d) in dst.chunks_mut(self.na * self.mid * self.nb * u).enumerate() {
                 fill(src, u, self, Span { io, ..span }, d);
             }
@@ -212,7 +239,18 @@ impl Plan {
                 let k = chunk / slab;
                 for ia in (0..self.na).step_by(k) {
                     let nia = k.min(self.na - ia);
-                    emit(Span { io, ia, nia, im: 0, nim: self.mid, ib: 0, nib: self.nb }, &mut buf)?;
+                    emit(
+                        Span {
+                            io,
+                            ia,
+                            nia,
+                            im: 0,
+                            nim: self.mid,
+                            ib: 0,
+                            nib: self.nb,
+                        },
+                        &mut buf,
+                    )?;
                 }
             } else if line <= chunk {
                 // whole lines inside one slab: a run of im
@@ -220,7 +258,18 @@ impl Plan {
                 for ia in 0..self.na {
                     for im in (0..self.mid).step_by(k) {
                         let nim = k.min(self.mid - im);
-                        emit(Span { io, ia, nia: 1, im, nim, ib: 0, nib: self.nb }, &mut buf)?;
+                        emit(
+                            Span {
+                                io,
+                                ia,
+                                nia: 1,
+                                im,
+                                nim,
+                                ib: 0,
+                                nib: self.nb,
+                            },
+                            &mut buf,
+                        )?;
                     }
                 }
             } else {
@@ -230,7 +279,18 @@ impl Plan {
                     for im in 0..self.mid {
                         for ib in (0..self.nb).step_by(k) {
                             let nib = k.min(self.nb - ib);
-                            emit(Span { io, ia, nia: 1, im, nim: 1, ib, nib }, &mut buf)?;
+                            emit(
+                                Span {
+                                    io,
+                                    ia,
+                                    nia: 1,
+                                    im,
+                                    nim: 1,
+                                    ib,
+                                    nib,
+                                },
+                                &mut buf,
+                            )?;
                         }
                     }
                 }
@@ -242,7 +302,12 @@ impl Plan {
 
 fn check(src: &[u8], esize: usize, plan: &Plan) {
     assert!(esize > 0, "transp: esize must be positive");
-    assert_eq!(src.len(), plan.len() * esize, "transp: {} bytes do not hold the shape", src.len());
+    assert_eq!(
+        src.len(),
+        plan.len() * esize,
+        "transp: {} bytes do not hold the shape",
+        src.len()
+    );
 }
 
 /// A box of the output inside one `io`: `nia` slabs from `ia`, `nim`
@@ -290,7 +355,13 @@ fn units_mut<const N: usize>(b: &mut [u8]) -> &mut [[u8; N]] {
 /// Split the span over rayon when it is big enough: by slabs, else by
 /// lines, else by pieces of the one line. `dst` holds `w` items per unit
 /// of `ub` bytes; `body` fills a sub-span.
-fn split<T: Send>(s: Span, dst: &mut [T], w: usize, ub: usize, body: &(dyn Fn(Span, &mut [T]) + Sync)) {
+fn split<T: Send>(
+    s: Span,
+    dst: &mut [T],
+    w: usize,
+    ub: usize,
+    body: &(dyn Fn(Span, &mut [T]) + Sync),
+) {
     let total = s.nia * s.nim * s.nib;
     if total * ub < PAR_MIN {
         return body(s, dst);
@@ -299,21 +370,46 @@ fn split<T: Send>(s: Span, dst: &mut [T], w: usize, ub: usize, body: &(dyn Fn(Sp
     if s.nia > 1 {
         let slab = s.nim * s.nib;
         let k = per.div_ceil(slab).max(TILE.min(s.nia)).min(s.nia);
-        dst.par_chunks_mut(k * slab * w).enumerate().for_each(|(i, d)| {
-            let ia = s.ia + i * k;
-            body(Span { ia, nia: k.min(s.ia + s.nia - ia), ..s }, d)
-        });
+        dst.par_chunks_mut(k * slab * w)
+            .enumerate()
+            .for_each(|(i, d)| {
+                let ia = s.ia + i * k;
+                body(
+                    Span {
+                        ia,
+                        nia: k.min(s.ia + s.nia - ia),
+                        ..s
+                    },
+                    d,
+                )
+            });
     } else if s.nim > 1 {
         let k = per.div_ceil(s.nib).min(s.nim);
-        dst.par_chunks_mut(k * s.nib * w).enumerate().for_each(|(i, d)| {
-            let im = s.im + i * k;
-            body(Span { im, nim: k.min(s.im + s.nim - im), ..s }, d)
-        });
+        dst.par_chunks_mut(k * s.nib * w)
+            .enumerate()
+            .for_each(|(i, d)| {
+                let im = s.im + i * k;
+                body(
+                    Span {
+                        im,
+                        nim: k.min(s.im + s.nim - im),
+                        ..s
+                    },
+                    d,
+                )
+            });
     } else {
         let k = per.max(TILE).min(s.nib);
         dst.par_chunks_mut(k * w).enumerate().for_each(|(i, d)| {
             let ib = s.ib + i * k;
-            body(Span { ib, nib: k.min(s.ib + s.nib - ib), ..s }, d)
+            body(
+                Span {
+                    ib,
+                    nib: k.min(s.ib + s.nib - ib),
+                    ..s
+                },
+                d,
+            )
         });
     }
 }
@@ -347,8 +443,15 @@ fn tile_n<const N: usize>(src: &[[u8; N]], p: &Plan, s: Span, dst: &mut [[u8; N]
                 let tile = &src[base + s.ia + a0 + na * im + sb * (s.ib + b0)..];
                 // the zips below stop at the shorter side: the tile must
                 // reach the last unit of its last row, or a row comes out short
-                debug_assert!(tile.len() > (a1 - a0 - 1) + (b1 - b0 - 1) * sb, "transp: tile past the input");
-                let rows = dst.chunks_exact_mut(s.nib).skip(a0 * s.nim + jm).step_by(s.nim).take(a1 - a0);
+                debug_assert!(
+                    tile.len() > (a1 - a0 - 1) + (b1 - b0 - 1) * sb,
+                    "transp: tile past the input"
+                );
+                let rows = dst
+                    .chunks_exact_mut(s.nib)
+                    .skip(a0 * s.nim + jm)
+                    .step_by(s.nim)
+                    .take(a1 - a0);
                 for (k, row) in rows.enumerate() {
                     let col = tile.iter().skip(k).step_by(sb);
                     for (d, x) in row.iter_mut().skip(b0).take(b1 - b0).zip(col) {
@@ -391,7 +494,9 @@ mod tests {
     /// The definition, one element at a time, any esize.
     fn naive(src: &[u8], esize: usize, shape: &[usize], a: usize, b: usize) -> Vec<u8> {
         let nd = shape.len().max(a).max(b);
-        let n: Vec<usize> = (0..nd).map(|i| shape.get(i).copied().unwrap_or(1)).collect();
+        let n: Vec<usize> = (0..nd)
+            .map(|i| shape.get(i).copied().unwrap_or(1))
+            .collect();
         let total: usize = n.iter().product();
         let mut out = vec![0u8; total * esize];
         let mut on = n.clone();
@@ -421,7 +526,9 @@ mod tests {
         assert_eq!(p("31").unwrap(), (1, 3));
         assert_eq!(p("1,12").unwrap(), (1, 12));
         assert_eq!(p(" 12 , 1 ").unwrap(), (1, 12));
-        for bad in ["11", "10", "1", "123", "1,1", "0,2", "a3", "", "1,x", "-1,2"] {
+        for bad in [
+            "11", "10", "1", "123", "1,1", "0,2", "a3", "", "1,x", "-1,2",
+        ] {
             assert!(p(bad).is_err(), "{bad}");
         }
         assert_eq!(Plane::default(), Plane::new(2, 1).unwrap());
@@ -431,19 +538,52 @@ mod tests {
 
     #[test]
     fn axis_keys_follow_the_swap() {
-        let mut m = Meta { axes: vec![Axis::default(); 2], ..Meta::default() };
+        let mut m = Meta {
+            axes: vec![Axis::default(); 2],
+            ..Meta::default()
+        };
         m.set("epoch1", "t").unwrap();
         m.set("coord_lat_axis", "2").unwrap();
         let out = transp_meta(&m, pl(2, 3));
         assert_eq!(out.get("epoch1").and_then(|v| v.as_str()), Some("t"));
-        assert_eq!(out.get("coord_lat_axis").and_then(|v| v.as_str()), Some("3"));
+        assert_eq!(
+            out.get("coord_lat_axis").and_then(|v| v.as_str()),
+            Some("3")
+        );
     }
 
     #[test]
     fn plan_counts() {
-        assert_eq!(Plan::new(&[2, 3, 4, 5], pl(2, 4)), Plan { run: 2, na: 3, mid: 4, nb: 5, outer: 1 });
-        assert_eq!(Plan::new(&[2, 3], pl(3, 1)), Plan { run: 1, na: 2, mid: 3, nb: 1, outer: 1 });
-        assert_eq!(Plan::new(&[2, 3, 4], pl(1, 2)), Plan { run: 1, na: 2, mid: 1, nb: 3, outer: 4 });
+        assert_eq!(
+            Plan::new(&[2, 3, 4, 5], pl(2, 4)),
+            Plan {
+                run: 2,
+                na: 3,
+                mid: 4,
+                nb: 5,
+                outer: 1
+            }
+        );
+        assert_eq!(
+            Plan::new(&[2, 3], pl(3, 1)),
+            Plan {
+                run: 1,
+                na: 2,
+                mid: 3,
+                nb: 1,
+                outer: 1
+            }
+        );
+        assert_eq!(
+            Plan::new(&[2, 3, 4], pl(1, 2)),
+            Plan {
+                run: 1,
+                na: 2,
+                mid: 1,
+                nb: 3,
+                outer: 4
+            }
+        );
     }
 
     #[test]
@@ -474,16 +614,24 @@ mod tests {
                 for a in 1..=shape.len() + 1 {
                     for b in a + 1..=shape.len() + 1 {
                         let want = naive(&src, esize, shape, a, b);
-                        assert_eq!(transp(&src, esize, shape, pl(a, b)), want, "{shape:?} esize {esize} {a}{b}");
+                        assert_eq!(
+                            transp(&src, esize, shape, pl(a, b)),
+                            want,
+                            "{shape:?} esize {esize} {a}{b}"
+                        );
                         assert_eq!(transp(&src, esize, shape, pl(b, a)), want);
                         for chunk in [1, 5, 64, 1000, 1 << 30] {
                             let mut got = Vec::new();
-                            Plan::new(shape, pl(a, b)).transpose_chunked(&src, esize, chunk, |c| {
-                                assert!(c.len() <= chunk.max(esize * Plan::new(shape, pl(a, b)).run));
-                                got.extend_from_slice(c);
-                                Ok::<(), ()>(())
-                            })
-                            .unwrap();
+                            Plan::new(shape, pl(a, b))
+                                .transpose_chunked(&src, esize, chunk, |c| {
+                                    assert!(
+                                        c.len()
+                                            <= chunk.max(esize * Plan::new(shape, pl(a, b)).run)
+                                    );
+                                    got.extend_from_slice(c);
+                                    Ok::<(), ()>(())
+                                })
+                                .unwrap();
                             assert_eq!(got, want, "{shape:?} esize {esize} {a}{b} chunk {chunk}");
                         }
                     }
@@ -494,18 +642,27 @@ mod tests {
 
     #[test]
     fn large_enough_to_go_parallel() {
-        for (shape, esize) in [(&[513usize, 1029][..], 4), (&[300, 7, 211][..], 8), (&[3, 900, 300][..], 1)] {
+        for (shape, esize) in [
+            (&[513usize, 1029][..], 4),
+            (&[300, 7, 211][..], 8),
+            (&[3, 900, 300][..], 1),
+        ] {
             let len: usize = shape.iter().product::<usize>() * esize;
             let src = data(len);
             for (a, b) in [(1, 2), (1, 3), (2, 3)] {
                 let want = naive(&src, esize, shape, a, b);
-                assert_eq!(transp(&src, esize, shape, pl(a, b)), want, "{shape:?} {a}{b}");
+                assert_eq!(
+                    transp(&src, esize, shape, pl(a, b)),
+                    want,
+                    "{shape:?} {a}{b}"
+                );
                 let mut got = Vec::new();
-                Plan::new(shape, pl(a, b)).transpose_chunked(&src, esize, 100_000, |c| {
-                    got.extend_from_slice(c);
-                    Ok::<(), ()>(())
-                })
-                .unwrap();
+                Plan::new(shape, pl(a, b))
+                    .transpose_chunked(&src, esize, 100_000, |c| {
+                        got.extend_from_slice(c);
+                        Ok::<(), ()>(())
+                    })
+                    .unwrap();
                 assert_eq!(got, want);
             }
         }
@@ -531,10 +688,22 @@ mod tests {
     #[test]
     fn a_plane_past_the_most_axes_a_cube_may_have_is_refused() {
         assert!(Plane::new(1, crate::MAX_AXES).is_ok());
-        for p in [format!("1,{}", crate::MAX_AXES + 1), format!("1,{}", usize::MAX)] {
+        for p in [
+            format!("1,{}", crate::MAX_AXES + 1),
+            format!("1,{}", usize::MAX),
+        ] {
             let e = p.parse::<Plane>().unwrap_err().to_string();
-            assert!(e.contains(&format!("past the {} axes", crate::MAX_AXES)), "{p}: {e}");
+            assert!(
+                e.contains(&format!("past the {} axes", crate::MAX_AXES)),
+                "{p}: {e}"
+            );
         }
-        assert!("1,1".parse::<Plane>().unwrap_err().to_string().contains("not two distinct axes"));
+        assert!(
+            "1,1"
+                .parse::<Plane>()
+                .unwrap_err()
+                .to_string()
+                .contains("not two distinct axes")
+        );
     }
 }

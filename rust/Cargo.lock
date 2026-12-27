@@ -611,6 +611,7 @@ dependencies = [
  "arrow-schema",
  "bytemuck",
  "filepath",
+ "itertools",
  "memmap2",
  "multiversion",
  "num-complex",

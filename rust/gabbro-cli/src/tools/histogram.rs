@@ -10,7 +10,7 @@ use clap::ArgMatches;
 use gabbro_core::io::{Reader, Sink, Source};
 use gabbro_core::kernels::histogram::Histogram;
 use gabbro_core::kernels::quantile::Notes;
-use gabbro_core::pipeline::{steps, Step};
+use gabbro_core::pipeline::{Step, steps};
 use gabbro_core::{Dtype, Result};
 
 use crate::cli;
@@ -52,7 +52,11 @@ pub struct Args {
 
 impl Args {
     fn histogram(&self) -> Histogram {
-        Histogram { nbin: self.n1.unwrap_or(NonZeroUsize::new(101).unwrap()), min: self.min, max: self.max }
+        Histogram {
+            nbin: self.n1.unwrap_or(NonZeroUsize::new(101).unwrap()),
+            min: self.min,
+            max: self.max,
+        }
     }
 }
 
@@ -89,7 +93,9 @@ impl ToolArgs for Args {
         let (mut meta, counts) = counted?;
         inp.end()?;
         meta.history.push(cli::stamp(Self::NAME, m, &inputs));
-        let mut out = self.common.writer(output.as_deref(), &meta, Dtype::I32, &inp.files())?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &meta, Dtype::I32, &inp.files())?;
         if let Some(note) = out.note() {
             eprintln!("histogram: {note}");
         }

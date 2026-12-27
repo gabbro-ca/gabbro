@@ -9,7 +9,7 @@ use std::cmp::Ordering;
 
 use rayon::prelude::*;
 
-use crate::{bail, Real, Result};
+use crate::{Real, Result, bail};
 
 /// Which way a sort runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

@@ -15,8 +15,8 @@ pub mod rsf;
 pub mod stream;
 pub mod zarr;
 
-use crate::meta::Meta;
 use crate::Result;
+use crate::meta::Meta;
 
 /// Where samples come from: a file or pipe, a store, or bytes in memory.
 pub trait Source {
@@ -44,7 +44,7 @@ pub trait Sink {
     }
 }
 
-pub use dtype::{Dtype, Precision};
 pub use any::{Container, Reader, Writer};
 pub use block::Block;
-pub use rsf::{default_scratch, Encoding, Layout, RsfIn, RsfOut};
+pub use dtype::{Dtype, Precision};
+pub use rsf::{Encoding, Layout, RsfIn, RsfOut, default_scratch};

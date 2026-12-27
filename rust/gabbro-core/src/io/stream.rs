@@ -13,8 +13,7 @@ use std::path::{Component, Path, PathBuf, Prefix};
 use filepath::FilePath;
 use same_file::Handle;
 
-use crate::{bail, Result};
-
+use crate::{Result, bail};
 
 // ---- platform helpers ----------------------------------------------------
 //
@@ -36,7 +35,7 @@ pub(crate) fn std_is_file(which: Std, h: &Handle) -> bool {
     let file = h.as_file().metadata().map(|m| m.is_file()).unwrap_or(false);
     #[cfg(windows)]
     let file = file && {
-        use winapi_util::{file::typ, HandleRef};
+        use winapi_util::{HandleRef, file::typ};
         let r = match which {
             Std::In => HandleRef::stdin(),
             Std::Out => HandleRef::stdout(),
@@ -54,7 +53,9 @@ pub(crate) fn std_is_file(which: Std, h: &Handle) -> bool {
 /// file. C writes the header alone there; the port writes nothing.
 pub(crate) fn refuse_terminal() -> Result<()> {
     if io::stdout().is_terminal() {
-        bail!("standard output is a terminal, which can't hold binary samples; name the output, or redirect or pipe it");
+        bail!(
+            "standard output is a terminal, which can't hold binary samples; name the output, or redirect or pipe it"
+        );
     }
     Ok(())
 }
@@ -69,26 +70,34 @@ pub(crate) fn stream_path(which: Std, h: &Handle) -> Option<PathBuf> {
 
 /// `path` names the regular file on standard input.
 pub(crate) fn is_stdin(path: &Path) -> bool {
-    let Ok(stdin) = Handle::stdin() else { return false };
+    let Ok(stdin) = Handle::stdin() else {
+        return false;
+    };
     if !std_is_file(Std::In, &stdin) {
         return false;
     }
     // a stat first: only a regular file can be the one stdin is, and an
     // open of anything else (a named pipe) would wait for a writer or take
     // the bytes its reader is owed
-    fs::metadata(path).is_ok_and(|m| m.is_file()) && Handle::from_path(path).map(|h| h == stdin).unwrap_or(false)
+    fs::metadata(path).is_ok_and(|m| m.is_file())
+        && Handle::from_path(path).map(|h| h == stdin).unwrap_or(false)
 }
 
 /// `path` names the regular file standard output is redirected to.
 pub(crate) fn is_stdout(path: &Path) -> bool {
-    let Ok(stdout) = Handle::stdout() else { return false };
+    let Ok(stdout) = Handle::stdout() else {
+        return false;
+    };
     if !std_is_file(Std::Out, &stdout) {
         return false;
     }
     // a stat first: only a regular file can be the one stdout is, and an
     // open of anything else (a named pipe) would wait for a writer or take
     // the bytes its reader is owed
-    fs::metadata(path).is_ok_and(|m| m.is_file()) && Handle::from_path(path).map(|h| h == stdout).unwrap_or(false)
+    fs::metadata(path).is_ok_and(|m| m.is_file())
+        && Handle::from_path(path)
+            .map(|h| h == stdout)
+            .unwrap_or(false)
 }
 
 /// `a` and `b` name one file; false when either is not there. On unix
@@ -122,7 +131,10 @@ pub(crate) fn names(path: &Path, f: &File) -> bool {
     }
     #[cfg(not(unix))]
     {
-        match (Handle::from_path(path), f.try_clone().and_then(Handle::from_file)) {
+        match (
+            Handle::from_path(path),
+            f.try_clone().and_then(Handle::from_file),
+        ) {
             (Ok(x), Ok(y)) => x == y,
             _ => false,
         }
@@ -152,15 +164,20 @@ pub(crate) fn descriptor(path: &Path) -> Option<i32> {
                 Some(d) if !d.as_os_str().is_empty() => d,
                 _ => Path::new("."),
             };
-            let (Ok(dir), Some(name)) = (fs::canonicalize(dir), p.file_name()) else { return None };
+            let (Ok(dir), Some(name)) = (fs::canonicalize(dir), p.file_name()) else {
+                return None;
+            };
             if holds_descriptors(&dir) {
                 // digits and nothing else, as the systems read the name:
                 // the number as it is written, or another spelling of it
                 // that is there (macOS reads leading zeros, so /dev/fd/01
                 // is descriptor 1; Linux has no such name)
-                let name = name.to_str().filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))?;
+                let name = name
+                    .to_str()
+                    .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))?;
                 let n: i32 = name.parse().ok()?;
-                return (n.to_string() == name || fs::symlink_metadata(dir.join(name)).is_ok()).then_some(n);
+                return (n.to_string() == name || fs::symlink_metadata(dir.join(name)).is_ok())
+                    .then_some(n);
             }
             match fs::read_link(dir.join(name)) {
                 // a relative target is from the link's own directory
@@ -186,7 +203,9 @@ fn holds_descriptors(dir: &Path) -> bool {
     if dir == Path::new("/dev/fd") {
         return true;
     }
-    let Some(rest) = dir.to_str().and_then(|s| s.strip_prefix("/proc/")) else { return false };
+    let Some(rest) = dir.to_str().and_then(|s| s.strip_prefix("/proc/")) else {
+        return false;
+    };
     let pid = std::process::id().to_string();
     let parts: Vec<&str> = rest.split('/').collect();
     matches!(parts.as_slice(), [p, "fd"] | [p, "task", _, "fd"] if *p == pid)
@@ -237,7 +256,10 @@ pub(crate) fn duplicate(n: i32, path: &Path) -> Result<File> {
         // and fail on a number that is not open.
         let (closes, mode) = unsafe { (fcntl(n, F_GETFD), fcntl(n, F_GETFL)) };
         if closes < 0 || mode < 0 {
-            bail!("cannot create '{}': descriptor {n} is not open", path.display());
+            bail!(
+                "cannot create '{}': descriptor {n} is not open",
+                path.display()
+            );
         }
         if closes & FD_CLOEXEC != 0 {
             bail!(
@@ -256,12 +278,17 @@ pub(crate) fn duplicate(n: i32, path: &Path) -> Result<File> {
         // is only duplicated here, never read, written or closed; a number
         // closed since then fails the duplication and nothing else.
         let fd = unsafe { BorrowedFd::borrow_raw(n) };
-        let own = fd.try_clone_to_owned().map_err(|e| crate::Error::io(format!("cannot create '{}': {e}", path.display())))?;
+        let own = fd
+            .try_clone_to_owned()
+            .map_err(|e| crate::Error::io(format!("cannot create '{}': {e}", path.display())))?;
         Ok(File::from(own))
     }
     #[cfg(not(unix))]
     {
-        bail!("cannot create '{}': this system names no descriptor {n}", path.display())
+        bail!(
+            "cannot create '{}': this system names no descriptor {n}",
+            path.display()
+        )
     }
 }
 
@@ -282,7 +309,9 @@ pub(crate) fn plain(p: PathBuf) -> PathBuf {
     if let Some(Component::Prefix(pre)) = c.next() {
         let rest = c.as_path();
         match pre.kind() {
-            Prefix::VerbatimDisk(d) => return PathBuf::from(format!("{}:", char::from(d))).join(rest),
+            Prefix::VerbatimDisk(d) => {
+                return PathBuf::from(format!("{}:", char::from(d))).join(rest);
+            }
             Prefix::VerbatimUNC(server, share) => {
                 let mut unc = std::ffi::OsString::from(r"\\");
                 unc.push(server);
@@ -305,11 +334,9 @@ pub(crate) fn home_dir() -> Option<PathBuf> {
     std::env::home_dir()
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
 
     #[cfg(windows)]
     #[test]
@@ -325,13 +352,23 @@ mod tests {
     #[test]
     fn a_descriptor_is_told_by_its_name_or_its_links_and_no_other_path_is() {
         use std::os::unix::fs::symlink;
-        for (p, n) in [("/dev/stdin", 0), ("/dev/stdout", 1), ("/dev/stderr", 2), ("/dev/fd/1", 1), ("/dev/fd/7", 7)] {
+        for (p, n) in [
+            ("/dev/stdin", 0),
+            ("/dev/stdout", 1),
+            ("/dev/stderr", 2),
+            ("/dev/fd/1", 1),
+            ("/dev/fd/7", 7),
+        ] {
             assert_eq!(descriptor(Path::new(p)), Some(n), "{p}");
         }
         #[cfg(target_os = "linux")]
         {
             let own = format!("/proc/{}/fd/3", std::process::id());
-            for (p, n) in [("/proc/self/fd/1", 1), ("/proc/thread-self/fd/2", 2), (own.as_str(), 3)] {
+            for (p, n) in [
+                ("/proc/self/fd/1", 1),
+                ("/proc/thread-self/fd/2", 2),
+                (own.as_str(), 3),
+            ] {
                 assert_eq!(descriptor(Path::new(p)), Some(n), "{p}");
             }
             // another process's descriptors, and an ordinary file in the
@@ -340,7 +377,8 @@ mod tests {
                 assert_eq!(descriptor(Path::new(p)), None, "{p}");
             }
         }
-        let d = std::env::temp_dir().join(format!("gabbro-stream-{}-descriptor", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("gabbro-stream-{}-descriptor", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         for sub in ["sub", "dev", "fd", "real"] {
             fs::create_dir_all(d.join(sub)).unwrap();
@@ -351,19 +389,40 @@ mod tests {
         symlink("../out", d.join("sub").join("chain")).unwrap();
         symlink("/dev", d.join("devices")).unwrap();
         symlink("/dev/fd/3", d.join("three")).unwrap();
-        for (p, n) in [("out", 1), ("sub/chain", 1), ("devices/stderr", 2), ("devices/fd/4", 4), ("three", 3)] {
+        for (p, n) in [
+            ("out", 1),
+            ("sub/chain", 1),
+            ("devices/stderr", 2),
+            ("devices/fd/4", 4),
+            ("three", 3),
+        ] {
             assert_eq!(descriptor(&d.join(p)), Some(n), "{p}");
         }
         // a device, a name that is no number, and directories that only
         // look the part
-        for p in ["/dev/null", "/dev/fd/x", "/dev/fd/+1", "/dev/fd/1 ", "/dev/fd/0x1", "/dev/fd", "/dev", "/devices/1", "dev/1", "1"] {
+        for p in [
+            "/dev/null",
+            "/dev/fd/x",
+            "/dev/fd/+1",
+            "/dev/fd/1 ",
+            "/dev/fd/0x1",
+            "/dev/fd",
+            "/dev",
+            "/devices/1",
+            "dev/1",
+            "1",
+        ] {
             assert_eq!(descriptor(Path::new(p)), None, "{p}");
         }
         // the number in every spelling the system takes: macOS reads
         // leading zeros, and Linux has no such name
         for p in ["/dev/fd/01", "/dev/fd/0002"] {
             let n = p.rsplit('/').next().unwrap().parse().unwrap();
-            assert_eq!(descriptor(Path::new(p)), cfg!(target_os = "macos").then_some(n), "{p}");
+            assert_eq!(
+                descriptor(Path::new(p)),
+                cfg!(target_os = "macos").then_some(n),
+                "{p}"
+            );
         }
         // ordinary files, however they are named or reached: in a
         // directory called dev or fd, through a link to a directory, by a
@@ -374,7 +433,9 @@ mod tests {
         symlink("real", d.join("linked")).unwrap();
         symlink("fd/1", d.join("tofile")).unwrap();
         symlink("nothing", d.join("dangling")).unwrap();
-        for p in ["dev/1", "fd/1", "linked/1", "tofile", "dangling", "new", "sub"] {
+        for p in [
+            "dev/1", "fd/1", "linked/1", "tofile", "dangling", "new", "sub",
+        ] {
             assert_eq!(descriptor(&d.join(p)), None, "{p}");
         }
         let _ = fs::remove_dir_all(&d);
@@ -385,7 +446,8 @@ mod tests {
     fn only_a_descriptor_the_caller_passed_in_for_writing_is_duplicated() {
         use std::io::Write;
         use std::os::fd::AsRawFd;
-        let d = std::env::temp_dir().join(format!("gabbro-stream-{}-duplicate", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("gabbro-stream-{}-duplicate", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         let p = d.join("x");
@@ -411,14 +473,23 @@ mod tests {
         let n = passed_in(&read);
         assert_eq!(
             duplicate(n, &name(n)).unwrap_err().message(),
-            format!("cannot create '/dev/fd/{n}': descriptor {n} is not open for writing; pass it with {n}>file or {n}>>file")
+            format!(
+                "cannot create '/dev/fd/{n}': descriptor {n} is not open for writing; pass it with {n}>file or {n}>>file"
+            )
         );
-        let both = fs::OpenOptions::new().read(true).write(true).open(&p).unwrap();
+        let both = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&p)
+            .unwrap();
         let n = passed_in(&both);
         assert!(duplicate(n, &name(n)).is_ok());
         // a number no descriptor has
         let e = duplicate(9999, &name(9999)).unwrap_err();
-        assert_eq!(e.message(), "cannot create '/dev/fd/9999': descriptor 9999 is not open");
+        assert_eq!(
+            e.message(),
+            "cannot create '/dev/fd/9999': descriptor 9999 is not open"
+        );
         let _ = fs::remove_dir_all(&d);
     }
 

@@ -19,9 +19,9 @@ use clap::ArgMatches;
 use gabbro_core::io::{Block, Reader, Sink, Source};
 use gabbro_core::kernels::firstmotion::{self, Params};
 use gabbro_core::kernels::quantile::Notes;
-use gabbro_core::pipeline::steps::{self, FirstmotionArgs};
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, Dtype, Result};
+use gabbro_core::pipeline::steps::{self, FirstmotionArgs};
+use gabbro_core::{Dtype, Positive, Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -63,9 +63,11 @@ use crate::tools::ToolArgs;
                   start is that instant plus its start, and a row of --polout names its station's id at that index, \
                   from 0. Also refused, in one line each: a --picks or --events not of its layout (stalta's events \
                   among them), or that names an event, a station or a start the record does not hold, the row \
-                  named; a --before, --after or --snr not positive and finite, or an --after shorter than one \
-                  sample; an --nmin below 1; a --frac outside (0.5, 1]. One trace is held at a time; as a step of gb \
-                  chain the record is held whole, and --polout is refused.\n\n\
+                  named; an --after shorter than one sample; an --nmin below 1; a --frac outside (0.5, 1]. A \
+                  --before, --after or --snr that is not finite and above zero is refused as the command line is \
+                  read, before --up and the tables are looked at, in the lines every option's value is refused \
+                  in (error: invalid value ..., then a line pointing to --help) at status 2. One trace is held at a \
+                  time; as a step of gb chain the record is held whole, and --polout is refused.\n\n\
                   Which sign is up. A wrong --up turns every blast into one that is not, with frac near 0, so --up \
                   has no default: a run without it, or with a value other than 1 or -1, is refused with a line that \
                   points here. There are three ways to tell. The record's metadata: for FDSN data, the dip of the \
@@ -94,16 +96,16 @@ pub struct Args {
     pub up: Option<String>,
     /// the level is the mean, and the noise the root mean square about it, of this many seconds of samples ahead
     /// of each pick's sample, s; positive and finite; under three samples gives no first motion [default: 0.5]
-    #[arg(long)]
-    pub before: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub before: Option<Positive>,
     /// the first motion is searched for in this many seconds of samples from each pick's sample on, s; positive
     /// and finite, one sample or more [default: 0.02]
-    #[arg(long)]
-    pub after: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub after: Option<Positive>,
     /// the first sample from the pick whose departure from the level is at least this many times the noise decides
     /// the first motion; positive and finite [default: 3]
-    #[arg(long)]
-    pub snr: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub snr: Option<Positive>,
     /// an event with fewer picks with a first motion than this is unknown; 1 or more; 60 suits an array of
     /// hundreds of stations, as the Lalor check's 336: on another, twice the most first motions noise alone gives
     /// an event (the spec's D3), as examples/blast_labels sets it [default: 60]
@@ -124,10 +126,14 @@ pub struct Args {
 
 impl Args {
     /// What the run is asked, checked in C's order: --up first, then the
-    /// two tables named, then the numbers.
+    /// two tables named, then --nmin and --frac. A --before, --after or
+    /// --snr that is not finite and above zero never comes this far:
+    /// its parser has refused it as the command line was read.
     fn args(&self) -> Result<FirstmotionArgs> {
         let up = firstmotion::up(self.up.as_deref())?;
-        let Some(picks) = self.picks.clone() else { bail!("--picks must be given, the picks pickphase writes") };
+        let Some(picks) = self.picks.clone() else {
+            bail!("--picks must be given, the picks pickphase writes")
+        };
         let Some(events) = self.events.clone() else {
             bail!("--events must be given, the events pickphase --eventsout writes")
         };
@@ -140,7 +146,11 @@ impl Args {
             frac: self.frac.unwrap_or(Params::FRAC),
         };
         params.check()?;
-        Ok(FirstmotionArgs { params, picks, events })
+        Ok(FirstmotionArgs {
+            params,
+            picks,
+            events,
+        })
     }
 }
 
@@ -151,10 +161,20 @@ fn progress(mode: u8, done: usize, total: usize, t0: Instant) {
         return;
     }
     let now = t0.elapsed().as_secs_f64();
-    let left = if done > 0 { now * (total - done) as f64 / done as f64 } else { 0.0 };
-    let (head, pad) = if mode == 2 { ("\r", "      ") } else { ("", "") };
+    let left = if done > 0 {
+        now * (total - done) as f64 / done as f64
+    } else {
+        0.0
+    };
+    let (head, pad) = if mode == 2 {
+        ("\r", "      ")
+    } else {
+        ("", "")
+    };
     let end = if mode == 2 && done < total { "" } else { "\n" };
-    eprint!("{head}firstmotion: {done} of {total} traces, {now:.0} s elapsed, about {left:.0} s left{pad}{end}");
+    eprint!(
+        "{head}firstmotion: {done} of {total} traces, {now:.0} s elapsed, about {left:.0} s left{pad}{end}"
+    );
 }
 
 /// The record is read one trace at a time, after --events and --picks are
@@ -171,7 +191,9 @@ impl ToolArgs for Args {
     fn step(&self) -> Result<Step> {
         let args = self.args()?;
         if self.polout.is_some() {
-            bail!("--polout is written by gb firstmotion run alone; as a step of a chain it gives the labels only");
+            bail!(
+                "--polout is written by gb firstmotion run alone; as a step of a chain it gives the labels only"
+            );
         }
         steps::firstmotion(args, Notes::default())
     }
@@ -180,8 +202,15 @@ impl ToolArgs for Args {
         let t_run = Instant::now();
         let (picks, events) = (self.picks.as_deref(), self.events.as_deref());
         // the files the call names, as C's front end holds them as it parses
-        cli::side_clash(self.common.out.as_deref().or(self.common.o.as_deref()), &[picks, events])?;
-        cli::side_outputs(&self.common, &[picks, events], &[("polout", self.polout.as_deref())])?;
+        cli::side_clash(
+            self.common.out.as_deref().or(self.common.o.as_deref()),
+            &[picks, events],
+        )?;
+        cli::side_outputs(
+            &self.common,
+            &[picks, events],
+            &[("polout", self.polout.as_deref())],
+        )?;
         let (inputs, output) = self.common.files(1)?;
         cli::side_clash(output.as_deref(), &[picks, events])?;
         let args = self.args()?;
@@ -212,7 +241,11 @@ impl ToolArgs for Args {
         };
         let t0 = Instant::now();
         progress(mode, 0, ntr, t0);
-        let mut b = if dtype == Dtype::F64 { Block::F64(vec![0.0; n1]) } else { Block::F32(vec![0.0; n1]) };
+        let mut b = if dtype == Dtype::F64 {
+            Block::F64(vec![0.0; n1])
+        } else {
+            Block::F32(vec![0.0; n1])
+        };
         let mut x = vec![0.0; n1];
         let mut motions = plan.picks.motions();
         for tr in 0..ntr {
@@ -236,7 +269,9 @@ impl ToolArgs for Args {
         let stamp = cli::stamp(Self::NAME, m, &inputs);
         let mut out_meta = plan.meta.clone();
         out_meta.history.push(stamp.clone());
-        let mut out = self.common.writer(output.as_deref(), &out_meta, Dtype::F64, &files)?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &out_meta, Dtype::F64, &files)?;
         if let Some(note) = out.note() {
             eprintln!("firstmotion: {note}");
         }
@@ -246,9 +281,20 @@ impl ToolArgs for Args {
             let mut pol_meta = plan.pol_meta.clone();
             pol_meta.history.push(stamp);
             let pol = Block::F64(std::mem::take(&mut lab.pol));
-            cli::write_side(Self::NAME, &self.common, path, &pol_meta, Dtype::F64, pol, &files)?;
+            cli::write_side(
+                Self::NAME,
+                &self.common,
+                path,
+                &pol_meta,
+                Dtype::F64,
+                pol,
+                &files,
+            )?;
         }
-        eprintln!("firstmotion: {}", lab.summary(t_run.elapsed().as_secs_f64()));
+        eprintln!(
+            "firstmotion: {}",
+            lab.summary(t_run.elapsed().as_secs_f64())
+        );
         out.finish()
     }
 }

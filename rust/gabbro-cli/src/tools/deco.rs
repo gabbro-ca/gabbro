@@ -6,8 +6,8 @@
 
 use std::num::NonZeroUsize;
 
-use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
+use gabbro_core::pipeline::{Step, steps};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -54,6 +54,11 @@ impl ToolArgs for Args {
     }
 
     fn step(&self) -> Result<Step> {
-        steps::deco(self.nf, self.gap.unwrap_or(NonZeroUsize::MIN), self.eps.unwrap_or(0.001), self.ensemble)
+        steps::deco(
+            self.nf,
+            self.gap.unwrap_or(NonZeroUsize::MIN),
+            self.eps.unwrap_or(0.001),
+            self.ensemble,
+        )
     }
 }

@@ -31,7 +31,9 @@ impl FromStr for Shape {
         match s {
             "hann" => Ok(Shape::Hann),
             "linear" => Ok(Shape::Linear),
-            _ => Err(Error::new(format!("--type={s} is not one of hann or linear"))),
+            _ => Err(Error::new(format!(
+                "--type={s} is not one of hann or linear"
+            ))),
         }
     }
 }
@@ -104,10 +106,18 @@ impl Taper {
             .enumerate()
             .map(|(k, &n)| {
                 let len = lens.get(k).copied().unwrap_or(0).min(n);
-                (len > 0).then(|| AxisTaper { n, w: (0..len).map(|i| weight(shape, i, len)).collect(), beg, end })
+                (len > 0).then(|| AxisTaper {
+                    n,
+                    w: (0..len).map(|i| weight(shape, i, len)).collect(),
+                    beg,
+                    end,
+                })
             })
             .collect();
-        Taper { counts: counts.to_vec(), axes }
+        Taper {
+            counts: counts.to_vec(),
+            axes,
+        }
     }
 
     /// The traces of `v` in place, `first` the index of its first among
@@ -156,7 +166,14 @@ mod tests {
     /// cube, and on each line i = 0..len, the near end then the far end,
     /// each product rounded to `T` (in double, the port's single rounding
     /// is this narrowed at the end)
-    fn passes<T: Real>(v: &mut [T], counts: &[usize], lens: &[usize], shape: Shape, beg: bool, end: bool) {
+    fn passes<T: Real>(
+        v: &mut [T],
+        counts: &[usize],
+        lens: &[usize],
+        shape: Shape,
+        beg: bool,
+        end: bool,
+    ) {
         let total = v.len();
         for (ax, &len) in lens.iter().enumerate() {
             if len == 0 {
@@ -190,7 +207,9 @@ mod tests {
     #[test]
     fn every_sample_meets_its_factors_in_the_order_c_gives_them() {
         let counts = [9, 4, 3];
-        let x: Vec<f64> = (0..108).map(|k| ((k * 7919) % 101) as f64 * 0.37 - 17.0 + 1e-9).collect();
+        let x: Vec<f64> = (0..108)
+            .map(|k| ((k * 7919) % 101) as f64 * 0.37 - 17.0 + 1e-9)
+            .collect();
         for (lens, shape, beg, end) in [
             (vec![9, 4, 3], Shape::Hann, true, true),
             (vec![5, 0, 2], Shape::Linear, true, false),
@@ -206,12 +225,22 @@ mod tests {
             let (a, b) = got.split_at_mut(5 * 9);
             t.apply(a, 0);
             t.apply(b, 5);
-            assert!(got.iter().zip(&want).all(|(g, w)| g.to_bits() == w.to_bits()), "{lens:?}");
+            assert!(
+                got.iter()
+                    .zip(&want)
+                    .all(|(g, w)| g.to_bits() == w.to_bits()),
+                "{lens:?}"
+            );
             let mut want = x.clone();
             passes(&mut want, &counts, &lens, shape, beg, end);
             let mut got = x.clone();
             t.apply(&mut got, 0);
-            assert!(got.iter().zip(&want).all(|(g, w)| g.to_bits() == w.to_bits()), "{lens:?} double");
+            assert!(
+                got.iter()
+                    .zip(&want)
+                    .all(|(g, w)| g.to_bits() == w.to_bits()),
+                "{lens:?} double"
+            );
         }
     }
 
@@ -236,7 +265,10 @@ mod tests {
     #[test]
     fn the_shape_by_name() {
         assert_eq!("linear".parse::<Shape>().unwrap(), Shape::Linear);
-        assert_eq!("tukey".parse::<Shape>().unwrap_err().message(), "--type=tukey is not one of hann or linear");
+        assert_eq!(
+            "tukey".parse::<Shape>().unwrap_err().message(),
+            "--type=tukey is not one of hann or linear"
+        );
         assert!((weight(Shape::Hann, 0, 1) - 0.5).abs() < 1e-15);
     }
 }

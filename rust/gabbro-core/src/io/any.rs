@@ -13,19 +13,23 @@ use std::path::{Path, PathBuf};
 use same_file::Handle;
 
 use super::arrow::{ArrowIn, ArrowOut, MAGIC};
-use super::stream::{descriptor, duplicate, file_path, refuse_terminal, same_file, std_is_file, stream_path, Std};
+use super::rsf::{Encoding, check_encoding, check_writable};
+use super::stream::{
+    Std, descriptor, duplicate, file_path, refuse_terminal, same_file, std_is_file, stream_path,
+};
 use super::zarr::{ZarrIn, ZarrOut};
-use super::rsf::{check_encoding, check_writable, Encoding};
-use super::{Block, Dtype, RsfIn, Layout, RsfOut, Sink, Source};
+use super::{Block, Dtype, Layout, RsfIn, RsfOut, Sink, Source};
 use crate::meta::Meta;
-use crate::{bail, Error, Result};
+use crate::{Error, Result, bail};
 
 /// Whether a named output is written as a store: any name but `.rsf` or
 /// an arrow stream's, unless it is an existing file (an old RSF header
 /// without the extension, or a device such as /dev/null), which keeps
 /// its format.
 pub fn writes_store(path: &Path) -> bool {
-    path.extension().is_none_or(|e| e != "rsf") && !is_stream_name(path) && (!path.exists() || path.is_dir())
+    path.extension().is_none_or(|e| e != "rsf")
+        && !is_stream_name(path)
+        && (!path.exists() || path.is_dir())
 }
 
 /// Whether a named input is a store (a directory with a zarr.json).
@@ -36,7 +40,8 @@ pub fn reads_store(path: &Path) -> bool {
 /// A name an arrow stream is written to: `.arrows` (the stream format's
 /// registered extension) or `.arrow`.
 fn is_stream_name(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e == "arrows" || e == "arrow")
+    path.extension()
+        .is_some_and(|e| e == "arrows" || e == "arrow")
 }
 
 /// What an output is written as, when the caller says so rather than
@@ -83,7 +88,8 @@ impl Reader {
                 // opened once, as stdin is: a named pipe gives its bytes
                 // once, so the first bytes are read again by a seek on a
                 // regular file and handed on otherwise
-                let mut f = File::open(p).map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?;
+                let mut f = File::open(p)
+                    .map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?;
                 let mut head = Vec::with_capacity(4);
                 let _ = (&f).take(4).read_to_end(&mut head);
                 let arrow = head == MAGIC;
@@ -92,7 +98,8 @@ impl Reader {
                     head.clear();
                 }
                 if arrow {
-                    let r: Box<dyn Read + Send> = Box::new(io::Cursor::new(head).chain(io::BufReader::new(f)));
+                    let r: Box<dyn Read + Send> =
+                        Box::new(io::Cursor::new(head).chain(io::BufReader::new(f)));
                     let mut a = ArrowIn::new(r, &p.display().to_string())?;
                     a.path = Some(p.to_path_buf());
                     return Ok(Reader::Arrow(a));
@@ -112,7 +119,8 @@ impl Reader {
                     head.clear();
                 }
                 if arrow {
-                    let r: Box<dyn Read + Send> = Box::new(io::Cursor::new(head).chain(io::stdin()));
+                    let r: Box<dyn Read + Send> =
+                        Box::new(io::Cursor::new(head).chain(io::stdin()));
                     return Ok(Reader::Arrow(ArrowIn::new(r, "stdin")?));
                 }
                 Ok(Reader::Rsf(RsfIn::open_after(None, head)?))
@@ -160,7 +168,12 @@ impl Reader {
     /// The files this input reads, which an output must not overwrite.
     pub fn files(&self) -> Vec<PathBuf> {
         match self {
-            Reader::Rsf(i) => i.path.iter().cloned().chain(i.binary.iter().map(|(p, _)| p.clone())).collect(),
+            Reader::Rsf(i) => i
+                .path
+                .iter()
+                .cloned()
+                .chain(i.binary.iter().map(|(p, _)| p.clone()))
+                .collect(),
             Reader::Zarr(z) => vec![z.path.clone()],
             Reader::Arrow(a) => a.path.iter().cloned().collect(),
         }
@@ -198,7 +211,13 @@ impl Writer {
     /// with samples of `dtype`,
     /// refused when it would overwrite one of `inputs`, in the container
     /// its name gives: see [`Writer::create_as`].
-    pub fn create(path: Option<&Path>, meta: &Meta, dtype: Dtype, layout: Layout, inputs: &[PathBuf]) -> Result<Writer> {
+    pub fn create(
+        path: Option<&Path>,
+        meta: &Meta,
+        dtype: Dtype,
+        layout: Layout,
+        inputs: &[PathBuf],
+    ) -> Result<Writer> {
         Self::create_as(path, meta, dtype, None, layout, Encoding::Native, inputs)
     }
 
@@ -213,7 +232,10 @@ impl Writer {
     /// can't go to stdout. RSF also refuses a cube it can't hold (see
     /// [`check_writable`]) or samples its form can't spell (see
     /// [`check_encoding`]), before anything is created.
-    #[allow(clippy::too_many_arguments, reason = "each says where or how the output is written")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each says where or how the output is written"
+    )]
     pub fn create_as(
         path: Option<&Path>,
         meta: &Meta,
@@ -226,7 +248,10 @@ impl Writer {
         let kind = Self::kind(path, container, &layout, form)?;
         let refuse_input = |p: &Path| -> Result<()> {
             if inputs.iter().any(|i| same_file(i, p)) {
-                bail!("'{}' is also an input; a tool cannot read and overwrite one file. write to another name, then mv", p.display());
+                bail!(
+                    "'{}' is also an input; a tool cannot read and overwrite one file. write to another name, then mv",
+                    p.display()
+                );
             }
             Ok(())
         };
@@ -263,11 +288,15 @@ impl Writer {
             }
             (Container::Zarr, Some(p)) => Ok(Writer::Zarr(ZarrOut::create(p, inputs)?)),
             (Container::Zarr, None) => {
-                bail!("a zarr store is a directory, so it can't go to standard output; name the output")
+                bail!(
+                    "a zarr store is a directory, so it can't go to standard output; name the output"
+                )
             }
             (Container::Arrow, Some(p)) => match held {
                 // left as the run leaves it, as standard output is
-                Some(f) => Ok(Writer::Arrow(ArrowOut::new(Box::new(BufWriter::with_capacity(1 << 20, f))))),
+                Some(f) => Ok(Writer::Arrow(ArrowOut::new(Box::new(
+                    BufWriter::with_capacity(1 << 20, f),
+                )))),
                 None => {
                     refuse_input(p)?;
                     Ok(Writer::Arrow(ArrowOut::create(p)?))
@@ -275,17 +304,28 @@ impl Writer {
             },
             (Container::Arrow, None) => {
                 refuse_terminal()?;
-                if let Some(r) = Handle::stdout().ok().as_ref().and_then(|h| stream_path(Std::Out, h)) {
+                if let Some(r) = Handle::stdout()
+                    .ok()
+                    .as_ref()
+                    .and_then(|h| stream_path(Std::Out, h))
+                {
                     refuse_input(&r)?;
                 }
-                Ok(Writer::Arrow(ArrowOut::new(Box::new(BufWriter::with_capacity(1 << 20, io::stdout())))))
+                Ok(Writer::Arrow(ArrowOut::new(Box::new(
+                    BufWriter::with_capacity(1 << 20, io::stdout()),
+                ))))
             }
         }
     }
 
     /// The container the output at `path` (stdout for None) is written
     /// as, refused when it is given a layout or a form and is not RSF.
-    fn kind(path: Option<&Path>, container: Option<Container>, layout: &Layout, form: Encoding) -> Result<Container> {
+    fn kind(
+        path: Option<&Path>,
+        container: Option<Container>,
+        layout: &Layout,
+        form: Encoding,
+    ) -> Result<Container> {
         let kind = match (container, path) {
             (Some(c), _) => c,
             (None, Some(p)) if is_stream_name(p) => Container::Arrow,
@@ -297,12 +337,18 @@ impl Writer {
         if *layout != Layout::Auto && kind != Container::Rsf {
             let what = kind.what();
             match (container, path) {
-                (None, Some(p)) => bail!("{} is {what}, which has no RSF datapath; name it .rsf for one", p.display()),
+                (None, Some(p)) => bail!(
+                    "{} is {what}, which has no RSF datapath; name it .rsf for one",
+                    p.display()
+                ),
                 _ => bail!("{what} has no RSF datapath; only RSF does"),
             }
         }
         if form != Encoding::Native && kind != Container::Rsf {
-            bail!("{} has no RSF form (xdr or ascii); only RSF does", kind.what());
+            bail!(
+                "{} has no RSF form (xdr or ascii); only RSF does",
+                kind.what()
+            );
         }
         Ok(kind)
     }
@@ -345,7 +391,10 @@ impl Writer {
 /// names one ([`descriptor`]). Standard input is read, and is refused.
 fn own_descriptor(path: &Path) -> Result<Option<i32>> {
     match descriptor(path) {
-        Some(0) => bail!("'{}' is standard input, which a tool reads; name another output", path.display()),
+        Some(0) => bail!(
+            "'{}' is standard input, which a tool reads; name another output",
+            path.display()
+        ),
         n => Ok(n),
     }
 }
@@ -358,7 +407,8 @@ pub fn create_text(path: &Path) -> Result<Box<dyn io::Write>> {
         Some(1) => Box::new(BufWriter::new(io::stdout())),
         Some(n) => Box::new(BufWriter::new(duplicate(n, path)?)),
         None => {
-            let f = File::create(path).map_err(|e| Error::io(format!("cannot create '{}': {e}", path.display())))?;
+            let f = File::create(path)
+                .map_err(|e| Error::io(format!("cannot create '{}': {e}", path.display())))?;
             Box::new(BufWriter::new(f))
         }
     })
@@ -405,7 +455,15 @@ mod tests {
         let m = Meta::of_shape(&[4, 3]);
         let data = [1.0f32; 12];
         let make = |via: &Path, kind: Container, inputs: &[PathBuf]| {
-            Writer::create_as(Some(via), &m, Dtype::F32, Some(kind), Layout::Auto, Encoding::Native, inputs)
+            Writer::create_as(
+                Some(via),
+                &m,
+                Dtype::F32,
+                Some(kind),
+                Layout::Auto,
+                Encoding::Native,
+                inputs,
+            )
         };
         for (kind, name) in [(Container::Rsf, "rsf"), (Container::Arrow, "arrow")] {
             // the file as a shell's `3>> log` holds it, named as
@@ -417,13 +475,21 @@ mod tests {
             // the name is not opened again, so making the output empties
             // nothing (on Linux an open of it is a new one of the file)
             let mut out = make(&via, kind, &[]).unwrap();
-            assert_eq!(fs::read(&log).unwrap(), b"precious\n", "{name}: as the output is made");
+            assert_eq!(
+                fs::read(&log).unwrap(),
+                b"precious\n",
+                "{name}: as the output is made"
+            );
             // a good run goes after what the file held
             out.start(&m, Dtype::F32).unwrap();
             out.write(bytemuck::cast_slice(&data)).unwrap();
             out.finish().unwrap();
             let whole = fs::read(&log).unwrap();
-            assert!(whole.starts_with(b"precious\n") && whole.len() > 9 + 48, "{name}: {} bytes", whole.len());
+            assert!(
+                whole.starts_with(b"precious\n") && whole.len() > 9 + 48,
+                "{name}: {} bytes",
+                whole.len()
+            );
             // a failed run leaves what one to standard output leaves: RSF
             // cuts the file back to what it held, and an arrow stream is
             // left as the run leaves it
@@ -433,13 +499,30 @@ mod tests {
             drop(out);
             let after = fs::read(&log).unwrap();
             match kind {
-                Container::Rsf => assert_eq!(after.len(), whole.len(), "{name}: cut back to what the file held"),
-                _ => assert!(after.starts_with(&whole), "{name}: what the file held is still there"),
+                Container::Rsf => assert_eq!(
+                    after.len(),
+                    whole.len(),
+                    "{name}: cut back to what the file held"
+                ),
+                _ => assert!(
+                    after.starts_with(&whole),
+                    "{name}: what the file held is still there"
+                ),
             }
             // the file behind the descriptor is no input of the run
-            let e = make(&via, kind, std::slice::from_ref(&log)).err().expect("an input is refused");
-            assert!(e.message().contains("is also an input"), "{name}: {}", e.message());
-            assert_eq!(fs::read(&log).unwrap(), after, "{name}: a refusal writes nothing");
+            let e = make(&via, kind, std::slice::from_ref(&log))
+                .err()
+                .expect("an input is refused");
+            assert!(
+                e.message().contains("is also an input"),
+                "{name}: {}",
+                e.message()
+            );
+            assert_eq!(
+                fs::read(&log).unwrap(),
+                after,
+                "{name}: a refusal writes nothing"
+            );
         }
         // a descriptor passed in for reading is refused as the output is
         // made, and its file is not this run's to clean up: an empty one
@@ -450,18 +533,34 @@ mod tests {
         let via = PathBuf::from(format!("/dev/fd/{}", passed_in(&read)));
         for kind in [Container::Rsf, Container::Arrow] {
             let e = make(&via, kind, &[]).err().expect("refused");
-            assert!(e.message().contains("is not open for writing"), "{}", e.message());
+            assert!(
+                e.message().contains("is not open for writing"),
+                "{}",
+                e.message()
+            );
             assert!(empty.exists(), "{kind:?}: the file is left");
         }
         // a file this run opened itself is no descriptor of the caller's
         let own = File::create(d.join("own.rsf")).unwrap();
         let via = PathBuf::from(format!("/dev/fd/{}", std::os::fd::AsRawFd::as_raw_fd(&own)));
         let e = make(&via, Container::Rsf, &[]).err().expect("refused");
-        assert!(e.message().contains("is not one the caller passed in"), "{}", e.message());
+        assert!(
+            e.message().contains("is not one the caller passed in"),
+            "{}",
+            e.message()
+        );
         // a number no descriptor has, and standard input, which is read
-        let e = make(Path::new("/dev/fd/9999"), Container::Rsf, &[]).err().expect("refused");
-        assert!(e.message().contains("descriptor 9999 is not open"), "{}", e.message());
-        let e = make(Path::new("/dev/stdin"), Container::Arrow, &[]).err().expect("refused");
+        let e = make(Path::new("/dev/fd/9999"), Container::Rsf, &[])
+            .err()
+            .expect("refused");
+        assert!(
+            e.message().contains("descriptor 9999 is not open"),
+            "{}",
+            e.message()
+        );
+        let e = make(Path::new("/dev/stdin"), Container::Arrow, &[])
+            .err()
+            .expect("refused");
         assert!(e.message().contains("standard input"), "{}", e.message());
         let _ = fs::remove_dir_all(&d);
     }

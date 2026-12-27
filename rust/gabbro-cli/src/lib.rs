@@ -24,7 +24,10 @@ pub fn main() {
         .subcommands(tools::TOOLS.iter().map(|t| t.cli()));
     let m = cmd.get_matches();
     let (name, sub) = m.subcommand().expect("subcommand_required");
-    let tool = tools::TOOLS.iter().find(|t| t.name == name).expect("registered");
+    let tool = tools::TOOLS
+        .iter()
+        .find(|t| t.name == name)
+        .expect("registered");
     if let Err(e) = (tool.run)(sub) {
         eprintln!("{name}: {e}");
         std::process::exit(1);

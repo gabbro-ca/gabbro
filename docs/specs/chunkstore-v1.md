@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-12-27 00:42 MST
+Updated 2026-12-27 00:49 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -41,9 +41,20 @@ holds:
   - `keys`: a mapping of the free header keys, each value a JSON
     number or a string: a number a tool set is a number
     (`{"fft1_n": 500}`), and text is a string (`{"segy_lino": "41"}`).
-    A key read from an RSF header is text, so it stays a string. A
-    non-finite float is written as for `d` and `o`, and reads back as
-    that string.
+    A key read from an RSF header is a string in a store the
+    pure-python writer makes (`gabbro.io.zarr_store`, on `main`).
+    The Rust port (branch `rust`) makes a JSON number of a key the
+    header carries bare and in that port's own spelling of the
+    number: an integer as its digits (`z=42`), a float positionally
+    with a decimal point (`dt=0.004`, `gain=2.0`). The `.0` on a
+    float that holds a whole number is the port's spelling alone.
+    Any other value is a string of its characters in the port's
+    store too: a quoted one (`line="41"`), and a bare one that is a
+    number in another spelling or no number at all (`0.50`, `1e5`,
+    `007`, `inf`, `y`). A non-finite float a tool set is written as
+    for `d` and `o`, and reads back as that string. Added
+    2026-12-26 22:56 MST, amended 2026-12-26 23:39 MST: until then
+    every key read from an RSF header was a string in every store.
   - `history`: a list of the provenance lines, each a `# tool
     version params < inputs` stamp, oldest first.
 - **Chunking and compression** are the store's own business, set at
@@ -65,12 +76,26 @@ decimal string, and those keys read as text.
 
 RSF to ChunkStore to RSF preserves everything the RSF file states:
 values bit for bit (same element type), axes exactly (the numbers
-are shortest-round-trip), free keys byte for byte (an RSF key is
-text, so it goes through as a string), and the
+are shortest-round-trip), the free keys as the next paragraph
+says, and the
 `# ` history lines, to which each conversion appends its own stamp.
 The RSF binary's byte layout (packed versus `GB_DATAPATH` mirror)
 is placement, not content, and is not preserved; `pack=` and the
 datapath rules govern the destination as for every writer.
+
+A free key that is a string in the store comes back with every
+character, in quotes, from every writer: the store does not record
+whether the header carried the value bare, so `ver=1.10` comes back
+`ver="1.10"`. A free key that is a JSON number comes back as the
+token the header had when the Rust port makes both conversions.
+Across implementations it need not: the C and pure-python writers
+on `main` spell a float that holds a whole number as its digits
+alone, so a store the port wrote comes back through
+`gabbro.io.convert` with `gain=2.0` as `gain=2`, which the port
+then reads as an integer, and with `-0.0` as `-0`, which it reads
+as text. As of 2026-12-26 23:39 MST, whether the writers on `main`
+take the `.0` spelling for a free key's float has not been decided
+yet.
 
 "Bit for bit" holds only for a store whose every chunk is present:
 a chunk that was never written, or was lost in a partial copy,

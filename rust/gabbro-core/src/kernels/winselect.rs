@@ -19,7 +19,7 @@ use std::num::NonZeroUsize;
 use rayon::prelude::*;
 
 use crate::token;
-use crate::{bail, Real, Result};
+use crate::{Real, Result, bail};
 
 /// What the windows are ranked by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -64,7 +64,12 @@ const LTA: NonZeroUsize = NonZeroUsize::new(120).unwrap();
 
 impl Default for Select {
     fn default() -> Self {
-        Select { keep: 60.0, thresh: None, stat: Stat::Rms, lta: LTA }
+        Select {
+            keep: 60.0,
+            thresh: None,
+            stat: Stat::Rms,
+            lta: LTA,
+        }
     }
 }
 
@@ -124,7 +129,12 @@ impl Select {
         if let Some(t) = self.thresh {
             return Ok(t);
         }
-        let mut left: Vec<f64> = stat.iter().zip(drop).filter(|&(_, &d)| !d).map(|(&s, _)| s).collect();
+        let mut left: Vec<f64> = stat
+            .iter()
+            .zip(drop)
+            .filter(|&(_, &d)| !d)
+            .map(|(&s, _)| s)
+            .collect();
         if left.is_empty() {
             bail!("--drop excludes every window");
         }
@@ -140,12 +150,22 @@ impl Select {
     /// or below `level`. Keeping none is refused, naming the level and the
     /// quietest window's statistic.
     pub fn kept(&self, stat: &[f64], drop: &[bool], level: f64) -> Result<Vec<usize>> {
-        let kept: Vec<usize> = (0..stat.len()).filter(|&w| !drop[w] && stat[w] <= level).collect();
+        let kept: Vec<usize> = (0..stat.len())
+            .filter(|&w| !drop[w] && stat[w] <= level)
+            .collect();
         if kept.is_empty() {
             // f64::min passes over a nan window
             let quiet = stat.iter().copied().fold(f64::NAN, f64::min);
-            let what = if self.stat == Stat::Stalta { "rms/lta" } else { "rms" };
-            bail!("no window has {what} at or below {}; the quietest is {}", token::double(level), token::double(quiet));
+            let what = if self.stat == Stat::Stalta {
+                "rms/lta"
+            } else {
+                "rms"
+            };
+            bail!(
+                "no window has {what} at or below {}; the quietest is {}",
+                token::double(level),
+                token::double(quiet)
+            );
         }
         Ok(kept)
     }
@@ -157,7 +177,10 @@ mod nan_tests {
 
     #[test]
     fn a_nan_window_has_no_rank() {
-        let s = Select { thresh: None, ..Select::default() };
+        let s = Select {
+            thresh: None,
+            ..Select::default()
+        };
         let mut stat: Vec<f64> = (1..=10).map(f64::from).collect();
         stat[3] = f64::NAN;
         let level = s.level(&stat, &[false; 10]).unwrap();
@@ -202,7 +225,10 @@ mod tests {
 
     #[test]
     fn keep_50_puts_the_level_at_the_median_and_keeps_a_tie() {
-        let s = Select { keep: 50.0, ..Select::default() };
+        let s = Select {
+            keep: 50.0,
+            ..Select::default()
+        };
         let rms = [1.0, 2.0, 3.0, 2.0];
         let none = [false; 4];
         let level = s.level(&rms, &none).unwrap();
@@ -214,7 +240,10 @@ mod tests {
 
     #[test]
     fn a_dropped_window_is_out_of_the_level_and_never_kept() {
-        let s = Select { keep: 100.0, ..Select::default() };
+        let s = Select {
+            keep: 100.0,
+            ..Select::default()
+        };
         let rms = [1.0, 9.0, 2.0];
         let drop = [false, true, false];
         let level = s.level(&rms, &drop).unwrap();
@@ -228,27 +257,69 @@ mod tests {
     fn stalta_is_centred_for_an_odd_lta_and_one_more_after_for_an_even_one() {
         let rms = [1.0, 2.0, 4.0, 1.0];
         let lta = |n| NonZeroUsize::new(n).unwrap();
-        let odd = Select { stat: Stat::Stalta, lta: lta(3), ..Select::default() }.statistic(&rms);
-        assert_eq!(odd, vec![1.0 / 1.5, 2.0 / (7.0 / 3.0), 4.0 / (7.0 / 3.0), 1.0 / 2.5]);
-        let even = Select { stat: Stat::Stalta, lta: lta(2), ..Select::default() }.statistic(&rms);
+        let odd = Select {
+            stat: Stat::Stalta,
+            lta: lta(3),
+            ..Select::default()
+        }
+        .statistic(&rms);
+        assert_eq!(
+            odd,
+            vec![1.0 / 1.5, 2.0 / (7.0 / 3.0), 4.0 / (7.0 / 3.0), 1.0 / 2.5]
+        );
+        let even = Select {
+            stat: Stat::Stalta,
+            lta: lta(2),
+            ..Select::default()
+        }
+        .statistic(&rms);
         assert_eq!(even, vec![1.0 / 1.5, 2.0 / 3.0, 4.0 / 2.5, 1.0]);
-        let quiet = Select { stat: Stat::Stalta, lta: lta(3), ..Select::default() }.statistic(&[0.0, 0.0]);
+        let quiet = Select {
+            stat: Stat::Stalta,
+            lta: lta(3),
+            ..Select::default()
+        }
+        .statistic(&[0.0, 0.0]);
         assert_eq!(quiet, vec![0.0, 0.0]);
     }
 
     #[test]
     fn keeping_nothing_names_the_level_and_the_quietest() {
-        let s = Select { thresh: Some(0.5), ..Select::default() };
-        let e = s.kept(&[1.0, 2.0, 3.0], &[false; 3], 0.5).unwrap_err().to_string();
+        let s = Select {
+            thresh: Some(0.5),
+            ..Select::default()
+        };
+        let e = s
+            .kept(&[1.0, 2.0, 3.0], &[false; 3], 0.5)
+            .unwrap_err()
+            .to_string();
         assert_eq!(e, "no window has rms at or below 0.5; the quietest is 1");
     }
 
     #[test]
     fn the_options_are_checked_in_c_order() {
         let bad = |s: Select| s.check().unwrap_err().to_string();
-        assert_eq!(bad(Select { keep: f64::NAN, ..Select::default() }), "--keep=nan is not finite");
-        assert_eq!(bad(Select { keep: 0.0, ..Select::default() }), "--keep=0 must lie in (0, 100]");
-        assert_eq!(bad(Select { thresh: Some(-1.0), ..Select::default() }), "--thresh=-1 must not be negative");
+        assert_eq!(
+            bad(Select {
+                keep: f64::NAN,
+                ..Select::default()
+            }),
+            "--keep=nan is not finite"
+        );
+        assert_eq!(
+            bad(Select {
+                keep: 0.0,
+                ..Select::default()
+            }),
+            "--keep=0 must lie in (0, 100]"
+        );
+        assert_eq!(
+            bad(Select {
+                thresh: Some(-1.0),
+                ..Select::default()
+            }),
+            "--thresh=-1 must not be negative"
+        );
     }
 
     #[test]

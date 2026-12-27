@@ -4,8 +4,8 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/cut/main.c.
 
-use crate::kernels::window::{axis_window, AxisSel, Win};
-use crate::{bail, Meta, Real, Result};
+use crate::kernels::window::{AxisSel, Win, axis_window};
+use crate::{Meta, Real, Result, bail};
 
 /// What a cut erases: on each axis the samples window would keep, so an
 /// element is zeroed only where every axis selects it.
@@ -20,12 +20,25 @@ impl Cut {
     /// selected whole), settled and checked as window settles its own.
     pub fn new(m: &Meta, sels: &[AxisSel]) -> Result<Cut> {
         let nd = m.axes.len();
-        if let Some((i, _)) = sels.iter().enumerate().skip(nd).find(|(_, s)| !s.is_empty()) {
+        if let Some((i, _)) = sels
+            .iter()
+            .enumerate()
+            .skip(nd)
+            .find(|(_, s)| !s.is_empty())
+        {
             bail!("axis {} outside the input's {nd}", i + 1);
         }
         let none = AxisSel::default();
-        let wins = m.axes.iter().enumerate().map(|(i, a)| axis_window(i + 1, a, sels.get(i).unwrap_or(&none))).collect::<Result<_>>()?;
-        Ok(Cut { nin: m.counts(), wins })
+        let wins = m
+            .axes
+            .iter()
+            .enumerate()
+            .map(|(i, a)| axis_window(i + 1, a, sels.get(i).unwrap_or(&none)))
+            .collect::<Result<_>>()?;
+        Ok(Cut {
+            nin: m.counts(),
+            wins,
+        })
     }
 
     /// Whether trace `g` (counting from 0 over axes 2..) is selected on
@@ -42,7 +55,9 @@ impl Cut {
     /// The selected samples of axis 1 zeroed in each trace of `v` that
     /// is selected, `first` the index among all traces of its first.
     pub fn apply<T: Real>(&self, first: usize, v: &mut [T]) {
-        let (Some(&n1), Some(w)) = (self.nin.first(), self.wins.first()) else { return };
+        let (Some(&n1), Some(w)) = (self.nin.first(), self.wins.first()) else {
+            return;
+        };
         if n1 == 0 {
             return;
         }
@@ -68,7 +83,19 @@ mod tests {
     #[test]
     fn zeroes_where_every_axis_selects() {
         let m = Meta::of_shape(&[6, 4]);
-        let sels = [AxisSel { f: Some(1), j: nz(2), n: nz(2), ..AxisSel::default() }, AxisSel { f: Some(1), n: nz(2), ..AxisSel::default() }];
+        let sels = [
+            AxisSel {
+                f: Some(1),
+                j: nz(2),
+                n: nz(2),
+                ..AxisSel::default()
+            },
+            AxisSel {
+                f: Some(1),
+                n: nz(2),
+                ..AxisSel::default()
+            },
+        ];
         let cut = Cut::new(&m, &sels).unwrap();
         let mut v: Vec<f32> = (1..=24).map(|x| x as f32).collect();
         cut.apply(0, &mut v);
@@ -84,7 +111,17 @@ mod tests {
     #[test]
     fn a_block_counts_its_traces_from_first() {
         let m = Meta::of_shape(&[2, 3]);
-        let cut = Cut::new(&m, &[AxisSel::default(), AxisSel { f: Some(2), ..AxisSel::default() }]).unwrap();
+        let cut = Cut::new(
+            &m,
+            &[
+                AxisSel::default(),
+                AxisSel {
+                    f: Some(2),
+                    ..AxisSel::default()
+                },
+            ],
+        )
+        .unwrap();
         let mut v = [1.0f64; 2];
         cut.apply(1, &mut v);
         assert_eq!(v, [1.0, 1.0]);
@@ -95,7 +132,17 @@ mod tests {
     #[test]
     fn an_axis_past_the_input_is_refused() {
         let m = Meta::of_shape(&[4]);
-        let err = Cut::new(&m, &[AxisSel::default(), AxisSel { n: nz(1), ..AxisSel::default() }]).unwrap_err();
+        let err = Cut::new(
+            &m,
+            &[
+                AxisSel::default(),
+                AxisSel {
+                    n: nz(1),
+                    ..AxisSel::default()
+                },
+            ],
+        )
+        .unwrap_err();
         assert_eq!(err.to_string(), "axis 2 outside the input's 1");
     }
 }

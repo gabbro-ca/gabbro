@@ -10,7 +10,7 @@
 use crate::kernels::disfil::Sample;
 use crate::kernels::squares::Squares;
 use crate::token;
-use crate::{bail, Error, Result};
+use crate::{Error, Result, bail};
 
 /// The statistics one value at a time: of the value, or for complex
 /// data of its amplitude, with the extremes of the real and imaginary
@@ -52,7 +52,9 @@ pub enum Want {
 
 impl Want {
     /// The names `--want` takes, in the order the help lists them.
-    pub const NAMES: [&'static str; 9] = ["rms", "mean", "norm", "variance", "stddev", "min", "max", "nonzero", "total"];
+    pub const NAMES: [&'static str; 9] = [
+        "rms", "mean", "norm", "variance", "stddev", "min", "max", "nonzero", "total",
+    ];
     const ALL: [Want; 9] = [
         Want::Rms,
         Want::Mean,
@@ -72,7 +74,9 @@ impl std::str::FromStr for Want {
     fn from_str(s: &str) -> Result<Want> {
         match Want::NAMES.iter().position(|&n| n == s) {
             Some(i) => Ok(Want::ALL[i]),
-            None => bail!("--want={s} is not one of rms, mean, norm, variance, stddev, min, max, nonzero, or total"),
+            None => bail!(
+                "--want={s} is not one of rms, mean, norm, variance, stddev, min, max, nonzero, or total"
+            ),
         }
     }
 }
@@ -80,7 +84,10 @@ impl std::str::FromStr for Want {
 impl Stats {
     /// Statistics of `complex` data or not, before any value.
     pub fn new(complex: bool) -> Stats {
-        Stats { complex, ..Stats::default() }
+        Stats {
+            complex,
+            ..Stats::default()
+        }
     }
 
     /// Welford's update of the running mean and of the squared
@@ -89,7 +96,11 @@ impl Stats {
         let (dx, k) = (v - self.mean, (self.n + 1) as f64);
         // two finite values a difference apart past the largest double
         // step by their shares
-        self.mean += if dx.is_infinite() && v.is_finite() && self.mean.is_finite() { v / k - self.mean / k } else { dx / k };
+        self.mean += if dx.is_infinite() && v.is_finite() && self.mean.is_finite() {
+            v / k - self.mean / k
+        } else {
+            dx / k
+        };
         self.m2.add(dx, v - self.mean);
     }
 
@@ -151,7 +162,11 @@ impl Stats {
     /// The plain sum over n, or where that sum overflows and the values
     /// do not (two of 1e308), Welford's running mean.
     pub fn mean(&self) -> f64 {
-        if self.sum.is_infinite() && self.mean.is_finite() { self.mean } else { self.sum / self.n as f64 }
+        if self.sum.is_infinite() && self.mean.is_finite() {
+            self.mean
+        } else {
+            self.sum / self.n as f64
+        }
     }
 
     pub fn norm(&self) -> f64 {
@@ -160,22 +175,38 @@ impl Stats {
 
     /// The sample variance, over n - 1.
     pub fn variance(&self) -> f64 {
-        if self.n < 2 { 0.0 } else { self.m2.over((self.n - 1) as f64) }
+        if self.n < 2 {
+            0.0
+        } else {
+            self.m2.over((self.n - 1) as f64)
+        }
     }
 
     /// The root of the variance, taken from its scaled sum, so it holds
     /// where the variance itself would overflow or underflow.
     pub fn stddev(&self) -> f64 {
-        if self.n < 2 { 0.0 } else { self.m2.root((self.n - 1) as f64) }
+        if self.n < 2 {
+            0.0
+        } else {
+            self.m2.root((self.n - 1) as f64)
+        }
     }
 
     /// The largest value (for complex data, the value of largest real part).
     pub fn max(&self) -> f64 {
-        if self.complex { self.at_max_re.0 } else { self.vmax }
+        if self.complex {
+            self.at_max_re.0
+        } else {
+            self.vmax
+        }
     }
 
     pub fn min(&self) -> f64 {
-        if self.complex { self.at_min_re.0 } else { self.vmin }
+        if self.complex {
+            self.at_min_re.0
+        } else {
+            self.vmin
+        }
     }
 
     /// One statistic as `--want` prints it, bare.
@@ -210,18 +241,42 @@ impl Stats {
             s
         };
         let mut s = String::new();
-        for (name, v) in [("rms", self.rms()), ("mean", self.mean()), ("2-norm", self.norm()), ("variance", self.variance()), ("std dev", self.stddev())] {
+        for (name, v) in [
+            ("rms", self.rms()),
+            ("mean", self.mean()),
+            ("2-norm", self.norm()),
+            ("variance", self.variance()),
+            ("std dev", self.stddev()),
+        ] {
             s.push_str(&format!("{name:>9} = {}\n", f(v)));
         }
         if self.complex {
-            for (name, (re, im, i)) in [("max real", self.at_max_re), ("max imag", self.at_max_im), ("min real", self.at_min_re), ("min imag", self.at_min_im)] {
+            for (name, (re, im, i)) in [
+                ("max real", self.at_max_re),
+                ("max imag", self.at_max_im),
+                ("min real", self.at_min_re),
+                ("min imag", self.at_min_im),
+            ] {
                 s.push_str(&format!("{name:>9} = ({},{}){}\n", f(re), f(im), at(i)));
             }
         } else {
-            s.push_str(&format!("{:>9} = {}{}\n", "max", f(self.vmax), at(self.imax)));
-            s.push_str(&format!("{:>9} = {}{}\n", "min", f(self.vmin), at(self.imin)));
+            s.push_str(&format!(
+                "{:>9} = {}{}\n",
+                "max",
+                f(self.vmax),
+                at(self.imax)
+            ));
+            s.push_str(&format!(
+                "{:>9} = {}{}\n",
+                "min",
+                f(self.vmin),
+                at(self.imin)
+            ));
         }
-        s.push_str(&format!("{:>9} = {}\n{:>9} = {}\n", "nonzero", self.nonzero, "total", self.n));
+        s.push_str(&format!(
+            "{:>9} = {}\n{:>9} = {}\n",
+            "nonzero", self.nonzero, "total", self.n
+        ));
         s
     }
 
@@ -229,19 +284,43 @@ impl Stats {
     /// or an infinity, which json has no number for, is the string
     /// `"nan"`, `"inf"` or `"-inf"`, so a reader can still tell them apart.
     pub fn json(&self, schema: &str) -> String {
-        let d = |v: f64| if v.is_finite() { token::double(v) } else { format!("\"{}\"", token::double(v)) };
+        let d = |v: f64| {
+            if v.is_finite() {
+                token::double(v)
+            } else {
+                format!("\"{}\"", token::double(v))
+            }
+        };
         let mut s = format!("{{\"schema\":\"{schema}\"");
-        for (name, v) in [("rms", self.rms()), ("mean", self.mean()), ("norm", self.norm()), ("variance", self.variance()), ("stddev", self.stddev())] {
+        for (name, v) in [
+            ("rms", self.rms()),
+            ("mean", self.mean()),
+            ("norm", self.norm()),
+            ("variance", self.variance()),
+            ("stddev", self.stddev()),
+        ] {
             s.push_str(&format!(",\"{name}\":{}", d(v)));
         }
         if self.complex {
-            for (name, (re, im, _)) in [("max_real", self.at_max_re), ("max_imag", self.at_max_im), ("min_real", self.at_min_re), ("min_imag", self.at_min_im)] {
+            for (name, (re, im, _)) in [
+                ("max_real", self.at_max_re),
+                ("max_imag", self.at_max_im),
+                ("min_real", self.at_min_re),
+                ("min_imag", self.at_min_im),
+            ] {
                 s.push_str(&format!(",\"{name}\":[{},{}]", d(re), d(im)));
             }
         } else {
-            s.push_str(&format!(",\"max\":{},\"min\":{}", d(self.vmax), d(self.vmin)));
+            s.push_str(&format!(
+                ",\"max\":{},\"min\":{}",
+                d(self.vmax),
+                d(self.vmin)
+            ));
         }
-        s.push_str(&format!(",\"nonzero\":{},\"total\":{}}}\n", self.nonzero, self.n));
+        s.push_str(&format!(
+            ",\"nonzero\":{},\"total\":{}}}\n",
+            self.nonzero, self.n
+        ));
         s
     }
 }
@@ -262,7 +341,10 @@ mod tests {
         let t = s.text(&[6]);
         assert!(t.contains("      max = 2 at 3\n"), "{t}");
         assert!(t.contains("  nonzero = 1\n    total = 6\n"), "{t}");
-        assert_eq!(of(&[0.0, 0.0, 1.0, 0.0, 0.0, 0.0]).one("rms".parse().unwrap()), "0.4082483");
+        assert_eq!(
+            of(&[0.0, 0.0, 1.0, 0.0, 0.0, 0.0]).one("rms".parse().unwrap()),
+            "0.4082483"
+        );
         assert_eq!(s.one(Want::Nonzero), "1");
         assert!("nope".parse::<Want>().is_err());
     }
@@ -272,8 +354,16 @@ mod tests {
         let v: Vec<f32> = (0..4000).map(|i| 1.0e7 + (i % 4) as f32).collect();
         let s = of(&v);
         let mean = v.iter().map(|&x| f64::from(x)).sum::<f64>() / 4000.0;
-        let want = v.iter().map(|&x| (f64::from(x) - mean).powi(2)).sum::<f64>() / 3999.0;
-        assert!((s.variance() - want).abs() < 1e-9 * want, "{} vs {want}", s.variance());
+        let want = v
+            .iter()
+            .map(|&x| (f64::from(x) - mean).powi(2))
+            .sum::<f64>()
+            / 3999.0;
+        assert!(
+            (s.variance() - want).abs() < 1e-9 * want,
+            "{} vs {want}",
+            s.variance()
+        );
     }
 
     #[test]
@@ -287,11 +377,20 @@ mod tests {
             // and its root is not
             assert!(close(s.norm(), 5.0 * k), "{k}: norm {}", s.norm());
             assert!(close(s.rms(), 12.5f64.sqrt() * k), "{k}: rms {}", s.rms());
-            assert!(close(s.stddev(), 0.5f64.sqrt() * k), "{k}: stddev {}", s.stddev());
+            assert!(
+                close(s.stddev(), 0.5f64.sqrt() * k),
+                "{k}: stddev {}",
+                s.stddev()
+            );
             let mut c = Stats::new(true);
             c.complex(3.0 * k, 4.0 * k);
             c.complex(-4.0 * k, 3.0 * k);
-            assert!(close(c.rms(), 5.0 * k) && close(c.mean(), 5.0 * k), "{k}: complex {} {}", c.rms(), c.mean());
+            assert!(
+                close(c.rms(), 5.0 * k) && close(c.mean(), 5.0 * k),
+                "{k}: complex {} {}",
+                c.rms(),
+                c.mean()
+            );
             assert_eq!(c.stddev(), 0.0, "{k}");
         }
         // the three sums together: the middle term against a big one and
@@ -326,7 +425,12 @@ mod tests {
     #[test]
     fn a_nan_or_an_infinity_in_the_json_is_a_string() {
         let j = of(&[1.0, f32::NAN, f32::INFINITY, -2.0]).json("gabbro.attr/1");
-        assert!(j.contains("\"max\":\"inf\"") && j.contains("\"rms\":\"nan\"") && j.contains("\"min\":-2"), "{j}");
+        assert!(
+            j.contains("\"max\":\"inf\"")
+                && j.contains("\"rms\":\"nan\"")
+                && j.contains("\"min\":-2"),
+            "{j}"
+        );
     }
 
     #[test]
@@ -336,7 +440,11 @@ mod tests {
         s.scalar(1e308);
         assert_eq!(s.mean(), 1e308);
         s.scalar(-1e308);
-        assert!((s.mean() / (1e308 / 3.0) - 1.0).abs() < 1e-15, "{}", s.mean());
+        assert!(
+            (s.mean() / (1e308 / 3.0) - 1.0).abs() < 1e-15,
+            "{}",
+            s.mean()
+        );
         let mut s = Stats::new(false);
         s.scalar(f64::INFINITY);
         s.scalar(1.0);

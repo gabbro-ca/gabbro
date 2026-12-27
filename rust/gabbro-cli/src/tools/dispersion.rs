@@ -8,12 +8,12 @@
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
-use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::kernels::dispersion::{Branch, Dispersion};
 use gabbro_core::kernels::quantile::Notes;
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -83,8 +83,12 @@ pub struct Args {
 
 impl Args {
     fn step_with(&self, notes: Notes) -> Result<Step> {
-        let (Some(vmin), Some(vmax)) = (self.vmin, self.vmax) else { bail!("--vmin and --vmax must be given") };
-        let Some(nv) = self.nv else { bail!("--nv must be given, the count of phase velocities") };
+        let (Some(vmin), Some(vmax)) = (self.vmin, self.vmax) else {
+            bail!("--vmin and --vmax must be given")
+        };
+        let Some(nv) = self.nv else {
+            bail!("--nv must be given, the count of phase velocities")
+        };
         let d = Dispersion {
             vmin,
             vmax,
@@ -115,6 +119,8 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        cli::run_sided(Self::NAME, m, &self.common, &[self.x.as_deref()], |notes| self.step_with(notes))
+        cli::run_sided(Self::NAME, m, &self.common, &[self.x.as_deref()], |notes| {
+            self.step_with(notes)
+        })
     }
 }

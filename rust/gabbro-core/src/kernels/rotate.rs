@@ -6,7 +6,7 @@
 // Provenance: port of tools/rotate/main.c.
 
 use crate::kernels::pad::move_rows;
-use crate::{bail, Meta, Result};
+use crate::{Meta, Result, bail};
 
 /// A rotation settled on an input: its counts, and the samples each
 /// axis turns by, from 0 to one less than its count (axis 1 first).
@@ -31,7 +31,18 @@ impl Rotate {
         let rot = nin
             .iter()
             .enumerate()
-            .map(|(i, &n)| if n == 0 { 0 } else { asked.get(i).copied().flatten().unwrap_or(0).rem_euclid(n as i64) as usize })
+            .map(|(i, &n)| {
+                if n == 0 {
+                    0
+                } else {
+                    asked
+                        .get(i)
+                        .copied()
+                        .flatten()
+                        .unwrap_or(0)
+                        .rem_euclid(n as i64) as usize
+                }
+            })
             .collect();
         Ok(Rotate { nin, rot })
     }
@@ -89,16 +100,28 @@ mod tests {
     #[test]
     fn the_row_names_follow_their_rows() {
         let mut m = Meta::of_shape(&[3]);
-        m.keys = vec![Kv::new("key1", "a"), Kv::new("key3", "c"), Kv::new("key9", "x")];
+        m.keys = vec![
+            Kv::new("key1", "a"),
+            Kv::new("key3", "c"),
+            Kv::new("key9", "x"),
+        ];
         let r = Rotate::new(&m, &[Some(1)]).unwrap();
-        let keys: Vec<_> = r.meta(&m).keys.iter().map(|kv| format!("{}={}", kv.key, kv.val)).collect();
+        let keys: Vec<_> = r
+            .meta(&m)
+            .keys
+            .iter()
+            .map(|kv| format!("{}={}", kv.key, kv.val))
+            .collect();
         assert_eq!(keys, ["key1=c", "key2=a"]);
     }
 
     #[test]
     fn an_axis_past_the_input_is_refused_and_an_empty_one_turns_by_nothing() {
         let m = Meta::of_shape(&[3]);
-        assert_eq!(Rotate::new(&m, &[None, Some(1)]).unwrap_err().to_string(), "axis 2 outside the input's 1");
+        assert_eq!(
+            Rotate::new(&m, &[None, Some(1)]).unwrap_err().to_string(),
+            "axis 2 outside the input's 1"
+        );
         let r = Rotate::new(&Meta::of_shape(&[0, 2]), &[Some(5), Some(3)]).unwrap();
         assert_eq!(r.rot, [0, 1]);
     }

@@ -7,12 +7,18 @@
 // machine's figures come from the sysinfo crate, and gigabytes() follows
 // fmt_gb in tools/smooth/main.c.
 
-use sysinfo::{get_current_pid, MemoryRefreshKind, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
+use sysinfo::{
+    MemoryRefreshKind, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System, get_current_pid,
+};
 
 /// 70 percent of the tightest known limit, never under 64 MiB; 8 GiB when
 /// no limit is known.
 pub fn default_budget() -> u64 {
-    let lim = [physical_limit(), cgroup_limit(), slurm_limit()].into_iter().flatten().min().unwrap_or(8 << 30);
+    let lim = [physical_limit(), cgroup_limit(), slurm_limit()]
+        .into_iter()
+        .flatten()
+        .min()
+        .unwrap_or(8 << 30);
     ((lim as f64 * 0.7) as u64).max(64 << 20)
 }
 
@@ -41,7 +47,10 @@ pub fn gigabytes(bytes: f64, up: bool) -> String {
 /// The machine's memory, read for RAM alone (Linux, macOS, Windows, the
 /// BSDs).
 fn ram() -> Option<System> {
-    System::new_with_specifics(RefreshKind::nothing().with_memory(MemoryRefreshKind::nothing().with_ram())).ok()
+    System::new_with_specifics(
+        RefreshKind::nothing().with_memory(MemoryRefreshKind::nothing().with_ram()),
+    )
+    .ok()
 }
 
 /// Physical memory of the node.
@@ -62,8 +71,15 @@ pub fn available_memory() -> Option<u64> {
 pub fn cgroup_limit() -> Option<u64> {
     let pid = get_current_pid().ok()?;
     let mut s = System::new_with_specifics(RefreshKind::nothing()).ok()?;
-    s.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), false, ProcessRefreshKind::nothing());
-    s.process(pid)?.cgroup_limits().map(|c| c.total_memory).filter(|&t| t > 0)
+    s.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[pid]),
+        false,
+        ProcessRefreshKind::nothing(),
+    );
+    s.process(pid)?
+        .cgroup_limits()
+        .map(|c| c.total_memory)
+        .filter(|&t| t > 0)
 }
 
 /// The SLURM allocation, from the job environment: megabytes, or a
@@ -72,7 +88,10 @@ pub fn slurm_limit() -> Option<u64> {
     let env = |k: &str| std::env::var(k).ok().filter(|s| !s.is_empty());
     let mb = match env("SLURM_MEM_PER_NODE") {
         Some(n) => megabytes(&n)?,
-        None => megabytes(&env("SLURM_MEM_PER_CPU")?)? * env("SLURM_CPUS_ON_NODE")?.trim().parse::<f64>().ok()?,
+        None => {
+            megabytes(&env("SLURM_MEM_PER_CPU")?)?
+                * env("SLURM_CPUS_ON_NODE")?.trim().parse::<f64>().ok()?
+        }
     };
     (mb > 0.0).then_some((mb * 1048576.0) as u64)
 }

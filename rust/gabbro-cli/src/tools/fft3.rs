@@ -10,8 +10,8 @@ use std::num::NonZeroUsize;
 
 use gabbro_core::kernels::fft::Norm;
 use gabbro_core::kernels::fft3::{Dir, Fft3};
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -89,13 +89,23 @@ impl ToolArgs for Args {
     fn step(&self) -> Result<Step> {
         let dir = if self.inv {
             if self.n.is_some() || self.opt {
-                bail!("--n and --opt mean nothing on the inverse; the length stays what was transformed");
+                bail!(
+                    "--n and --opt mean nothing on the inverse; the length stays what was transformed"
+                );
             }
             Dir::Inverse
         } else {
-            Dir::Forward { n: self.n, opt: self.opt }
+            Dir::Forward {
+                n: self.n,
+                opt: self.opt,
+            }
         };
         let shift = self.no_shift.then_some(false);
-        Ok(steps::fft3(Fft3 { axis: self.axis.unwrap_or(2), dir, norm: self.norm, shift }))
+        Ok(steps::fft3(Fft3 {
+            axis: self.axis.unwrap_or(2),
+            dir,
+            norm: self.norm,
+            shift,
+        }))
     }
 }

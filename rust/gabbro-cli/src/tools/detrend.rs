@@ -7,12 +7,12 @@
 
 use std::path::PathBuf;
 
-use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::io::{Block, Reader, Sink, Source};
 use gabbro_core::kernels::detrend::{Kind, Params};
-use gabbro_core::pipeline::{side, steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, side, steps};
+use gabbro_core::{Positive, Result, bail, token};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -81,16 +81,32 @@ pub struct Args {
 }
 
 impl Args {
-    fn params(&self) -> Params {
-        Params {
+    /// The options as the kernel takes them. --knot is the spline's: the
+    /// running mean never reads it, as in C, so whatever it holds under
+    /// --type=gauss is let by, and only a spline holds it to a spacing.
+    fn params(&self) -> Result<Params> {
+        let knot = match (self.kind, self.knot) {
+            (Kind::Spline, Some(k)) if !k.is_finite() => {
+                bail!("--knot={} is not finite", token::double(k))
+            }
+            (Kind::Spline, Some(k)) => match Positive::new(k) {
+                Some(k) => Some(k),
+                None => bail!(
+                    "--knot={} must be positive, the spline's knot spacing in axis-1 units",
+                    token::double(k)
+                ),
+            },
+            _ => None,
+        };
+        Ok(Params {
             kind: self.kind,
-            knot: self.knot,
+            knot,
             smooth: self.smooth,
             npass: self.npass,
             conv: self.conv,
             taper: self.taper,
             subtract: !self.no_subtract,
-        }
+        })
     }
 
     fn budget(&self) -> Result<u64> {
@@ -114,18 +130,26 @@ impl ToolArgs for Args {
 
     fn step(&self) -> Result<Step> {
         if self.trendout.is_some() {
-            bail!("--trendout writes a second file, which a step of a chain cannot; run gb detrend alone for it");
+            bail!(
+                "--trendout writes a second file, which a step of a chain cannot; run gb detrend alone for it"
+            );
         }
-        steps::detrend(self.params())
+        steps::detrend(self.params()?)
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let Some(tpath) = self.trendout.as_deref() else {
-            return cli::run_step(Self::NAME, m, &self.common, self.mem, steps::detrend(self.params())?);
+            return cli::run_step(
+                Self::NAME,
+                m,
+                &self.common,
+                self.mem,
+                steps::detrend(self.params()?)?,
+            );
         };
         // the same-file rule first, as C's front end has it while it parses
         cli::side_outputs(&self.common, &[], &[("trendout", Some(tpath))])?;
-        let params = self.params();
+        let params = self.params()?;
         params.check()?;
         let budget = self.budget()?;
         let (inputs, output) = self.common.files(1)?;
@@ -138,11 +162,20 @@ impl ToolArgs for Args {
         let mut out_meta = meta.clone();
         out_meta.history.push(cli::stamp(Self::NAME, m, &inputs));
         let files = inp.files();
-        let mut out = self.common.writer(output.as_deref(), &out_meta, dtype, &files)?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &out_meta, dtype, &files)?;
         if let Some(note) = out.note() {
             eprintln!("detrend: {note}");
         }
-        let mut tout = side::writer(tpath, &out_meta, dtype, self.common.layout(), self.common.form(), &files)?;
+        let mut tout = side::writer(
+            tpath,
+            &out_meta,
+            dtype,
+            self.common.layout(),
+            self.common.form(),
+            &files,
+        )?;
         if let Some(note) = tout.note() {
             eprintln!("detrend: {note}");
         }

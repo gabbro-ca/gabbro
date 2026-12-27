@@ -10,16 +10,16 @@ use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use clap::ArgMatches;
-use gabbro_core::io::any::{reads_store, Reader};
+use gabbro_core::io::any::{Reader, reads_store};
 use gabbro_core::io::arrow::MAGIC;
-use gabbro_core::io::rsf::{parse, Dict, Encoding, Header, HDR_MAX, SEP};
+use gabbro_core::io::rsf::{Dict, Encoding, HDR_MAX, Header, SEP, parse};
 use gabbro_core::kernels::r#in::{AxisTokens, Report};
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, token, Dtype, Error, Meta, Result};
+use gabbro_core::{Dtype, Error, Meta, Result, bail, token};
 
 use crate::cli;
-use crate::tools::disfil::{report_begin, report_files};
 use crate::tools::ToolArgs;
+use crate::tools::disfil::{report_begin, report_files};
 
 /// Report the shape, format, and size of a file
 #[derive(clap::Parser)]
@@ -82,13 +82,21 @@ fn read_header(r: &mut dyn Read) -> Result<(Vec<u8>, bool)> {
 #[cfg(unix)]
 fn stdin_file() -> Option<File> {
     use std::os::fd::AsFd;
-    io::stdin().as_fd().try_clone_to_owned().ok().map(File::from)
+    io::stdin()
+        .as_fd()
+        .try_clone_to_owned()
+        .ok()
+        .map(File::from)
 }
 
 #[cfg(windows)]
 fn stdin_file() -> Option<File> {
     use std::os::windows::io::AsHandle;
-    io::stdin().as_handle().try_clone_to_owned().ok().map(File::from)
+    io::stdin()
+        .as_handle()
+        .try_clone_to_owned()
+        .ok()
+        .map(File::from)
 }
 
 #[cfg(not(any(unix, windows)))]
@@ -99,19 +107,35 @@ fn stdin_file() -> Option<File> {
 /// The header of `path` (the standard input for None), read alone.
 fn open_text(path: Option<&Path>) -> Result<HeaderText> {
     let file = match path {
-        Some(p) => Some(File::open(p).map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?),
+        Some(p) => Some(
+            File::open(p).map_err(|e| Error::io(format!("cannot open '{}': {e}", p.display())))?,
+        ),
         None => stdin_file(),
     };
     let Some(mut f) = file else {
         let (text, packed) = read_header(&mut io::stdin().lock())?;
-        return Ok(HeaderText { text, packed, offset: 0, file_len: None });
+        return Ok(HeaderText {
+            text,
+            packed,
+            offset: 0,
+            file_len: None,
+        });
     };
     let regular = f.metadata().is_ok_and(|m| m.is_file());
     let start = if regular { f.stream_position()? } else { 0 };
     let (text, packed) = read_header(&mut f)?;
-    let file_len = if regular { Some(f.metadata()?.len()) } else { None };
+    let file_len = if regular {
+        Some(f.metadata()?.len())
+    } else {
+        None
+    };
     let offset = start + text.len() as u64 + SEP.len() as u64;
-    Ok(HeaderText { text, packed, offset, file_len })
+    Ok(HeaderText {
+        text,
+        packed,
+        offset,
+        file_len,
+    })
 }
 
 /// The data_format of a header, and the type and form it names.
@@ -180,7 +204,9 @@ fn describe(path: Option<&Path>) -> Result<Described> {
     let src = path.map_or("stdin".to_string(), |p| p.display().to_string());
     let h = open_text(path)?;
     if h.text.starts_with(&MAGIC) {
-        bail!("'{src}' is an arrow stream, which gb in describes by its file name, not on the standard input");
+        bail!(
+            "'{src}' is an arrow stream, which gb in describes by its file name, not on the standard input"
+        );
     }
     if let Some(nul) = h.text.iter().position(|&c| c == 0) {
         bail!("header holds a NUL byte at offset {nul}");
@@ -190,7 +216,9 @@ fn describe(path: Option<&Path>) -> Result<Described> {
     let header = Header::read(&h.text)?;
     if header.ndim() == 0 {
         if h.text.is_empty() && !h.packed {
-            bail!("'{src}' is empty (0 bytes); an output redirected onto its input is the usual cause");
+            bail!(
+                "'{src}' is empty (0 bytes); an output redirected onto its input is the usual cause"
+            );
         }
         bail!("'{src}' is not an RSF header (no n1= line)");
     }
@@ -200,13 +228,19 @@ fn describe(path: Option<&Path>) -> Result<Described> {
     let ascii = header.encoding == Encoding::Ascii;
     let elements = header.size().unwrap_or(0);
     let esize = header.esize();
-    let bytes = if ascii { None } else { elements.checked_mul(esize as i64) };
+    let bytes = if ascii {
+        None
+    } else {
+        elements.checked_mul(esize as i64)
+    };
 
     // where the binary is, and how many bytes it holds
     let (pay, have): (Option<PathBuf>, Option<u64>) = if h.packed {
         (None, h.file_len.map(|len| len.saturating_sub(h.offset)))
     } else {
-        let Some(in_val) = dict.get("in") else { bail!("header has no in= key") };
+        let Some(in_val) = dict.get("in") else {
+            bail!("header has no in= key")
+        };
         if in_val == "stdin" {
             bail!("in=stdin but the stream holds no binary separator");
         }
@@ -222,13 +256,17 @@ fn describe(path: Option<&Path>) -> Result<Described> {
         (None, None) => None,
         (Some(p), None) => Some(format!("{name}: cannot read binary '{}'", p.display())),
         (pay, Some(have)) => {
-            let kind = pay.as_deref().and_then(|p| misfit(p, !ascii && elements != 0));
-            let where_ = pay.as_ref().map_or("the packed binary".to_string(), |p| p.display().to_string());
+            let kind = pay
+                .as_deref()
+                .and_then(|p| misfit(p, !ascii && elements != 0));
+            let where_ = pay
+                .as_ref()
+                .map_or("the packed binary".to_string(), |p| p.display().to_string());
             match (kind, bytes) {
                 (Some(kind), _) => Some(format!("{name}: in= names {kind}, not a file ({where_})")),
-                (None, Some(want)) if !ascii && have != want as u64 => {
-                    Some(format!("{name}: {where_} holds {have} bytes, header declares {want}"))
-                }
+                (None, Some(want)) if !ascii && have != want as u64 => Some(format!(
+                    "{name}: {where_} holds {have} bytes, header declares {want}"
+                )),
                 _ => None,
             }
         }
@@ -276,7 +314,9 @@ fn not_rsf(p: &Path) -> bool {
     // gone before its header is, and an arrow stream on one is refused
     // by name when the header is read
     let mut head = Vec::with_capacity(4);
-    p.is_file() && File::open(p).is_ok_and(|f| f.take(4).read_to_end(&mut head).is_ok()) && head == MAGIC
+    p.is_file()
+        && File::open(p).is_ok_and(|f| f.take(4).read_to_end(&mut head).is_ok())
+        && head == MAGIC
 }
 
 /// Describe a zarr store or an arrow file `p` from the header it opens
@@ -286,8 +326,16 @@ fn describe_meta(p: &Path) -> Result<Described> {
     // no sample is read, so no read of a store is held to any budget
     let r = Reader::open_within(Some(p), Some(u64::MAX))?;
     let (m, dtype): (Meta, Dtype) = (r.meta(), r.dtype());
-    let form = if matches!(r, Reader::Zarr(_)) { "zarr" } else { "arrow" };
-    let Some(elements) = m.counts().iter().try_fold(1i64, |acc, &n| acc.checked_mul(i64::try_from(n).ok()?)) else {
+    let form = if matches!(r, Reader::Zarr(_)) {
+        "zarr"
+    } else {
+        "arrow"
+    };
+    let Some(elements) = m
+        .counts()
+        .iter()
+        .try_fold(1i64, |acc, &n| acc.checked_mul(i64::try_from(n).ok()?))
+    else {
         bail!("'{}' holds more elements than an int64 counts", p.display());
     };
     let report = Report {
@@ -310,10 +358,17 @@ fn describe_meta(p: &Path) -> Result<Described> {
                 unit: a.unit.clone(),
             })
             .collect(),
-        keys: m.keys.iter().map(|kv| (kv.key.clone(), kv.val.to_string())).collect(),
+        keys: m
+            .keys
+            .iter()
+            .map(|kv| (kv.key.clone(), kv.val.to_string()))
+            .collect(),
         history: m.history.clone(),
     };
-    Ok(Described { report, problem: None })
+    Ok(Described {
+        report,
+        problem: None,
+    })
 }
 
 /// Each file in turn; one that cannot be read is said and the rest go on.
@@ -357,7 +412,11 @@ impl ToolArgs for Args {
                     }
                 }
             }
-            let text = if self.json { d.report.json("gabbro.in/1") } else { d.report.text() };
+            let text = if self.json {
+                d.report.json("gabbro.in/1")
+            } else {
+                d.report.text()
+            };
             if let Some(w) = w.as_mut() {
                 w.write_all(text.as_bytes())?;
                 w.flush()?;

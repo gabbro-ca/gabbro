@@ -10,8 +10,8 @@ use std::path::PathBuf;
 
 use clap::ArgMatches;
 use gabbro_core::kernels::beamsteer::{Beamsteer, PMAX};
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Positive, Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -44,8 +44,8 @@ pub struct Args {
     #[arg(long, value_name = "FILE")]
     pub recs: Option<PathBuf>,
     /// the grid's half-width in slowness, s/m; must be given and positive
-    #[arg(long)]
-    pub pmax: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub pmax: Option<Positive>,
     /// grid points per slowness axis; odd, at least 3 [default: 51]
     #[arg(long, value_parser = cli::count)]
     pub np: Option<NonZeroUsize>,
@@ -68,7 +68,10 @@ pub struct Args {
 /// clap's value parser for --ref: an index from zero, a negative one
 /// refused with the way to ask for the centroid.
 fn index(s: &str) -> std::result::Result<usize, String> {
-    let n: i128 = s.trim().parse().map_err(|_| format!("'{s}' is not an index"))?;
+    let n: i128 = s
+        .trim()
+        .parse()
+        .map_err(|_| format!("'{s}' is not an index"))?;
     if n < 0 {
         return Err(format!("{n} is negative; leave out --ref for the centroid"));
     }
@@ -80,8 +83,12 @@ const NP: NonZeroUsize = NonZeroUsize::new(51).unwrap();
 
 impl Args {
     fn steer(&self) -> Result<(Beamsteer, PathBuf)> {
-        let Some(recs) = self.recs.clone() else { bail!("--recs must be given, the receiver coordinates") };
-        let Some(pmax) = self.pmax else { bail!("{PMAX}") };
+        let Some(recs) = self.recs.clone() else {
+            bail!("--recs must be given, the receiver coordinates")
+        };
+        let Some(pmax) = self.pmax else {
+            bail!("{PMAX}")
+        };
         let b = Beamsteer {
             pmax,
             np: self.np.unwrap_or(NP),
@@ -108,6 +115,8 @@ impl ToolArgs for Args {
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
-        cli::run_sided(Self::NAME, m, &self.common, &[self.recs.as_deref()], |_| self.step())
+        cli::run_sided(Self::NAME, m, &self.common, &[self.recs.as_deref()], |_| {
+            self.step()
+        })
     }
 }

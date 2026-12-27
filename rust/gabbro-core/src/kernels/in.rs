@@ -144,7 +144,10 @@ impl Report {
         if let Some(v) = &self.in_val {
             s.push_str(&format!("    in={}\n", quote(v)));
         }
-        s.push_str(&format!("    esize={} type={} form={} \n", self.esize, self.kind, self.form));
+        s.push_str(&format!(
+            "    esize={} type={} form={} \n",
+            self.esize, self.kind, self.form
+        ));
         for (i, ax) in self.axes.iter().enumerate().map(|(i, a)| (i + 1, a)) {
             let mut line = format!("    n{i}={}", ax.n);
             pad_to(&mut line, COL_D);
@@ -179,8 +182,14 @@ impl Report {
     /// stored, the free keys under "keys" and the history lines under
     /// "history".
     pub fn json(&self, schema: &str) -> String {
-        let mut s = format!("{{\"schema\":\"{schema}\",\"file\":{}", json_str(&self.name));
-        s.push_str(&format!(",\"in\":{}", self.in_val.as_deref().map_or("null".into(), json_str)));
+        let mut s = format!(
+            "{{\"schema\":\"{schema}\",\"file\":{}",
+            json_str(&self.name)
+        );
+        s.push_str(&format!(
+            ",\"in\":{}",
+            self.in_val.as_deref().map_or("null".into(), json_str)
+        ));
         s.push_str(&format!(
             ",\"data_format\":{},\"type\":\"{}\",\"form\":\"{}\",\"esize\":{},\"ndim\":{},\"elements\":{}",
             self.data_format.as_deref().map_or("null".into(), json_str),
@@ -214,9 +223,18 @@ impl Report {
                 a
             })
             .collect();
-        let keys: Vec<String> = self.keys.iter().map(|(k, v)| format!("{}:{}", json_str(k), json_str(v))).collect();
+        let keys: Vec<String> = self
+            .keys
+            .iter()
+            .map(|(k, v)| format!("{}:{}", json_str(k), json_str(v)))
+            .collect();
         let history: Vec<String> = self.history.iter().map(|h| json_str(h)).collect();
-        s.push_str(&format!(",\"axes\":[{}],\"keys\":{{{}}},\"history\":[{}]}}\n", axes.join(","), keys.join(","), history.join(",")));
+        s.push_str(&format!(
+            ",\"axes\":[{}],\"keys\":{{{}}},\"history\":[{}]}}\n",
+            axes.join(","),
+            keys.join(","),
+            history.join(",")
+        ));
         s
     }
 }
@@ -235,7 +253,13 @@ mod tests {
             esize: 4,
             elements: 3,
             bytes: Some(12),
-            axes: vec![AxisTokens { n: 3, d: Some("4e-3".into()), o: Some("-0".into()), label: Some("Time".into()), unit: Some("s".into()) }],
+            axes: vec![AxisTokens {
+                n: 3,
+                d: Some("4e-3".into()),
+                o: Some("-0".into()),
+                label: Some("Time".into()),
+                unit: Some("s".into()),
+            }],
             keys: vec![("shot".into(), "7".into()), ("note".into(), "field".into())],
             history: vec!["# spike".into()],
         }
@@ -245,7 +269,10 @@ mod tests {
     fn the_text_lines_up_in_columns() {
         let t = one().text();
         // the fields of an axis start at columns 19, 34 and 48
-        let axis = format!("{:<19}{:<15}{:<14}label1=\"Time\" unit1=\"s\" ", "    n1=3", "d1=0.004", "o1=-0");
+        let axis = format!(
+            "{:<19}{:<15}{:<14}label1=\"Time\" unit1=\"s\" ",
+            "    n1=3", "d1=0.004", "o1=-0"
+        );
         assert_eq!(
             t,
             format!(
@@ -258,8 +285,16 @@ mod tests {
     #[test]
     fn the_json_carries_the_tokens_as_stored() {
         let j = one().json("gabbro.in/1");
-        assert!(j.contains("\"axes\":[{\"n\":3,\"d\":4e-3,\"o\":-0.0,\"label\":\"Time\",\"unit\":\"s\"}]"), "{j}");
-        assert!(j.contains("\"keys\":{\"shot\":\"7\",\"note\":\"field\"}"), "{j}");
+        assert!(
+            j.contains(
+                "\"axes\":[{\"n\":3,\"d\":4e-3,\"o\":-0.0,\"label\":\"Time\",\"unit\":\"s\"}]"
+            ),
+            "{j}"
+        );
+        assert!(
+            j.contains("\"keys\":{\"shot\":\"7\",\"note\":\"field\"}"),
+            "{j}"
+        );
         assert_eq!(json_num("abc"), "\"abc\"");
         assert_eq!(json_num("1."), "\"1.\"");
         assert_eq!(json_str("a\"b\u{1}"), "\"a\\\"b\\u0001\"");

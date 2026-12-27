@@ -4,9 +4,9 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/mask/main.c.
 
-use gabbro_core::kernels::mask::Mask;
-use gabbro_core::pipeline::{steps, Step};
 use gabbro_core::Result;
+use gabbro_core::kernels::mask::Mask;
+use gabbro_core::pipeline::{Step, steps};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -42,6 +42,9 @@ impl ToolArgs for Args {
     }
 
     fn step(&self) -> Result<Step> {
-        steps::mask(Mask { min: self.min, max: self.max })
+        steps::mask(Mask {
+            min: self.min,
+            max: self.max,
+        })
     }
 }

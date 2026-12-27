@@ -33,8 +33,3 @@ path = "src/bin/gb.rs"
 [dependencies]
 gabbro-core = { workspace = true }
 clap        = { workspace = true }
-
-[features]
-default = []
-# the hot sums reorder and fuse (gabbro-core's algebraic), opt-in
-algebraic = ["gabbro-core/algebraic"]

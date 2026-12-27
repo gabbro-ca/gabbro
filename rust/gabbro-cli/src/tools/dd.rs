@@ -4,13 +4,13 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/dd/main.c.
 
-use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::io::rsf::parse_data_format;
-use gabbro_core::kernels::dd::{type_named, TYPES};
+use gabbro_core::kernels::dd::{TYPES, type_named};
 use gabbro_core::kernels::quantile::Notes;
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Dtype, Encoding, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Dtype, Encoding, Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -66,14 +66,22 @@ impl ToolArgs for Args {
         if let Some((_, form)) = self.data_format
             && form != Encoding::Native
         {
-            bail!("as a step dd gives the type only; the output's form is said where the output is (--rsf-form)");
+            bail!(
+                "as a step dd gives the type only; the output's form is said where the output is (--rsf-form)"
+            );
         }
         Ok(self.dd(Notes::default()))
     }
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         // --data-format's form is --rsf-form's, with which it can't be given
-        let common = cli::Common { rsf_form: self.data_format.map(|(_, form)| form).or(self.common.rsf_form), ..self.common.clone() };
+        let common = cli::Common {
+            rsf_form: self
+                .data_format
+                .map(|(_, form)| form)
+                .or(self.common.rsf_form),
+            ..self.common.clone()
+        };
         let notes = Notes::default();
         cli::run_noted(Self::NAME, m, &common, self.dd(notes.clone()), &notes, &[])
     }

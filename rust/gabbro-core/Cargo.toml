@@ -23,6 +23,7 @@ bytemuck   = { workspace = true }
 num-complex = { workspace = true }
 memmap2 = { workspace = true }
 rayon   = { workspace = true }
+itertools = { workspace = true }
 realfft = { workspace = true }
 rustfft = { workspace = true }
 num-traits = { workspace = true }
@@ -36,13 +37,6 @@ arrow-buffer = { workspace = true }
 arrow-ipc    = { workspace = true }
 arrow-schema = { workspace = true }
 multiversion = { workspace = true }
-
-[features]
-# off by default: hot loops keep every IEEE rounding in order, so a build
-# gives the same bytes on every cpu; with it they may reorder and fuse
-# their float operations (Real::fadd), and the last bits follow the cpu
-default = []
-algebraic = []
 
 [target.'cfg(windows)'.dependencies]
 winapi-util = { workspace = true }

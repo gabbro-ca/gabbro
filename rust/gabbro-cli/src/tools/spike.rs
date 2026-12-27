@@ -8,7 +8,7 @@ use clap::ArgMatches;
 use gabbro_core::io::{Block, Sink};
 use gabbro_core::kernels::spike::Spike;
 use gabbro_core::pipeline::Step;
-use gabbro_core::{bail, Dtype, Result};
+use gabbro_core::{Dtype, Positive, Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -31,8 +31,8 @@ pub struct Args {
     #[arg(long, value_name = "AXIS=N", value_parser = cli::axis_value::<i64>)]
     pub n: Vec<(usize, i64)>,
     /// sampling interval on an axis, positive [default: 0.004 on axis 1, 0.1 on the others]
-    #[arg(long, value_name = "AXIS=D", value_parser = cli::axis_value::<f64>)]
-    pub d: Vec<(usize, f64)>,
+    #[arg(long, value_name = "AXIS=D", value_parser = cli::axis_positive)]
+    pub d: Vec<(usize, Positive)>,
     /// origin of an axis [default: 0]
     #[arg(id = "origin", long = "o", value_name = "AXIS=O", value_parser = cli::axis_value::<f64>)]
     pub o: Vec<(usize, f64)>,
@@ -57,8 +57,15 @@ pub struct Args {
 
 /// Per-axis text values as one entry per axis (None where not given).
 fn texts(name: &str, given: &[(usize, String)]) -> Result<Vec<Option<String>>> {
-    let at: Vec<(usize, usize)> = given.iter().enumerate().map(|(i, (ax, _))| (*ax, i)).collect();
-    Ok(cli::by_axis(name, &at)?.into_iter().map(|i| i.map(|i| given[i].1.clone())).collect())
+    let at: Vec<(usize, usize)> = given
+        .iter()
+        .enumerate()
+        .map(|(i, (ax, _))| (*ax, i))
+        .collect();
+    Ok(cli::by_axis(name, &at)?
+        .into_iter()
+        .map(|i| i.map(|i| given[i].1.clone()))
+        .collect())
 }
 
 /// One trace at a time, into a file or a pipe; no input is read.
@@ -88,7 +95,9 @@ impl ToolArgs for Args {
         let (_, output) = self.common.files(0)?;
         let mut meta = plan.meta.clone();
         meta.history.push(cli::stamp(Self::NAME, m, &[]));
-        let mut out = self.common.writer(output.as_deref(), &meta, Dtype::F32, &[])?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &meta, Dtype::F32, &[])?;
         if let Some(note) = out.note() {
             eprintln!("spike: {note}");
         }

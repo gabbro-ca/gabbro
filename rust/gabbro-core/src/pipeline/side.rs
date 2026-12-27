@@ -24,7 +24,7 @@ use crate::io::dtype::{Dtype, Precision};
 use crate::io::rsf::check_encoding;
 use crate::io::{Block, Encoding, Layout, Reader, Sink, Source, Writer};
 use crate::meta::Meta;
-use crate::{bail, Result};
+use crate::{Result, bail};
 
 /// A side file read whole: its header, the type its samples had, and the
 /// samples widened to f64 (a float widens exactly).
@@ -43,7 +43,11 @@ impl Side {
 
     /// The unit of axis 1, or "" when the file names none.
     pub fn unit1(&self) -> String {
-        self.meta.axes.first().and_then(|a| a.unit.clone()).unwrap_or_default()
+        self.meta
+            .axes
+            .first()
+            .and_then(|a| a.unit.clone())
+            .unwrap_or_default()
     }
 }
 
@@ -55,7 +59,11 @@ pub fn read_real(key: &str, path: &Path) -> Result<Side> {
 
 /// [`read_real`], refused by `check` on the file's header before any
 /// sample is read.
-pub fn read_real_if(key: &str, path: &Path, check: impl FnOnce(&Meta) -> Result<()>) -> Result<Side> {
+pub fn read_real_if(
+    key: &str,
+    path: &Path,
+    check: impl FnOnce(&Meta) -> Result<()>,
+) -> Result<Side> {
     read_from(key, path, Reader::open(Some(path))?, check)
 }
 
@@ -68,17 +76,30 @@ pub fn read_real_or_stdin(key: &str, path: &Path) -> Result<Side> {
 
 /// [`read_real_or_stdin`], refused by `check` on the file's header before
 /// any sample is read (a shape the tool cannot take, which may be large).
-pub fn read_real_or_stdin_if(key: &str, path: &Path, check: impl FnOnce(&Meta) -> Result<()>) -> Result<Side> {
+pub fn read_real_or_stdin_if(
+    key: &str,
+    path: &Path,
+    check: impl FnOnce(&Meta) -> Result<()>,
+) -> Result<Side> {
     let stdin = path == Path::new("-");
     read_from(key, path, Reader::open((!stdin).then_some(path))?, check)
 }
 
 /// The real samples of the file `path` that `r` has open, read whole once
 /// its type and `check` allow it.
-fn read_from(key: &str, path: &Path, mut r: Reader, check: impl FnOnce(&Meta) -> Result<()>) -> Result<Side> {
+fn read_from(
+    key: &str,
+    path: &Path,
+    mut r: Reader,
+    check: impl FnOnce(&Meta) -> Result<()>,
+) -> Result<Side> {
     let (meta, dtype) = (r.meta(), r.dtype());
     if Precision::of(dtype).is_none() {
-        bail!("--{key} must be float or double, and {} is {}", path.display(), dtype.name());
+        bail!(
+            "--{key} must be float or double, and {} is {}",
+            path.display(),
+            dtype.name()
+        );
     }
     check(&meta)?;
     let n: usize = meta.counts().iter().product();
@@ -90,7 +111,11 @@ fn read_from(key: &str, path: &Path, mut r: Reader, check: impl FnOnce(&Meta) ->
         Block::F64(v) => v,
         _ => bail!("--{key} was read as samples of the wrong type"),
     };
-    Ok(Side { meta, dtype, values })
+    Ok(Side {
+        meta,
+        dtype,
+        values,
+    })
 }
 
 /// The int file `path` named by `--key`, read whole, any shape: an int
@@ -101,10 +126,15 @@ pub fn read_ints(key: &str, path: &Path, what: &str) -> Result<Vec<i32>> {
     let mut r = Reader::open(Some(path))?;
     let (meta, dtype) = (r.meta(), r.dtype());
     if dtype != Dtype::I32 {
-        bail!("--{key} must be an int file of {what}, and {} is {}", path.display(), dtype.name());
+        bail!(
+            "--{key} must be an int file of {what}, and {} is {}",
+            path.display(),
+            dtype.name()
+        );
     }
     let mut v = vec![0i32; meta.counts().iter().product()];
-    r.read(bytemuck::cast_slice_mut(&mut v)).map_err(|_| crate::Error::new(format!("--{key} ended early")))?;
+    r.read(bytemuck::cast_slice_mut(&mut v))
+        .map_err(|_| crate::Error::new(format!("--{key} ended early")))?;
     r.end()?;
     Ok(v)
 }
@@ -119,7 +149,11 @@ pub fn offsets(path: &Path, n: usize) -> Result<(Vec<f64>, String)> {
         bail!("--x holds {} offsets for {n} traces", side.values.len());
     }
     if let Some(j) = side.values.iter().position(|x| !x.is_finite()) {
-        bail!("--x holds {} at trace {}, not an offset", crate::token::double(side.values[j]), j + 1);
+        bail!(
+            "--x holds {} at trace {}, not an offset",
+            crate::token::double(side.values[j]),
+            j + 1
+        );
     }
     let unit = side.unit1();
     Ok((side.values, unit))
@@ -155,7 +189,15 @@ pub fn int_block(v: &[i32]) -> Block {
 /// returns, so it is kept whatever the run does next; a failure leaves
 /// nothing behind. Returns the writer's note on where an RSF binary went,
 /// when it has one, for the tool to say.
-pub fn write(path: &Path, meta: &Meta, dtype: Dtype, block: Block, layout: Layout, form: Encoding, inputs: &[PathBuf]) -> Result<Option<String>> {
+pub fn write(
+    path: &Path,
+    meta: &Meta,
+    dtype: Dtype,
+    block: Block,
+    layout: Layout,
+    form: Encoding,
+    inputs: &[PathBuf],
+) -> Result<Option<String>> {
     let count: usize = meta.counts().iter().product();
     if block.bytes().len() != count * dtype.size() {
         bail!(
@@ -177,16 +219,29 @@ pub fn write(path: &Path, meta: &Meta, dtype: Dtype, block: Block, layout: Layou
 /// describes, to be written a block at a time (detrend's `--trendout`,
 /// as large as the output), its format and placement as [`write`]'s. The
 /// caller starts, writes and finishes it.
-pub fn writer(path: &Path, meta: &Meta, dtype: Dtype, layout: Layout, form: Encoding, inputs: &[PathBuf]) -> Result<Writer> {
+pub fn writer(
+    path: &Path,
+    meta: &Meta,
+    dtype: Dtype,
+    layout: Layout,
+    form: Encoding,
+    inputs: &[PathBuf],
+) -> Result<Writer> {
     // a store or a stream has no datapath and no form
-    let (layout, form) = if writes_rsf(path) { (layout, form) } else { (Layout::Auto, Encoding::Native) };
+    let (layout, form) = if writes_rsf(path) {
+        (layout, form)
+    } else {
+        (Layout::Auto, Encoding::Native)
+    };
     Writer::create_as(Some(path), meta, dtype, None, layout, form, inputs)
 }
 
 /// Whether the side output `path` is written as RSF, which alone has a
 /// datapath and a form: a store or an arrow stream has neither.
 fn writes_rsf(path: &Path) -> bool {
-    let stream = path.extension().is_some_and(|e| e == "arrows" || e == "arrow");
+    let stream = path
+        .extension()
+        .is_some_and(|e| e == "arrows" || e == "arrow");
     !(writes_store(path) || stream)
 }
 
@@ -212,8 +267,8 @@ pub fn check_form(key: &str, path: &Path, dtype: Dtype, form: Encoding) -> Resul
 mod tests {
     use super::*;
     use crate::axis::Axis;
-    use crate::io::rsf::{Layout, RsfOut};
     use crate::io::Sink;
+    use crate::io::rsf::{Layout, RsfOut};
 
     fn write(dir: &Path, name: &str, v: &[f32]) -> std::path::PathBuf {
         let p = dir.join(name);
@@ -255,7 +310,16 @@ mod tests {
         for name in ["k.rsf", "k.zarr", "k.arrows"] {
             let p = dir.join(name);
             // a layout is the RSF file's alone: a store or a stream ignores it
-            let note = super::write(&p, &m, Dtype::I32, int_block(&[0, 2, 5]), Layout::Packed, Encoding::Native, &[]).unwrap();
+            let note = super::write(
+                &p,
+                &m,
+                Dtype::I32,
+                int_block(&[0, 2, 5]),
+                Layout::Packed,
+                Encoding::Native,
+                &[],
+            )
+            .unwrap();
             assert!(note.is_none());
             let mut r = Reader::open(Some(&p)).unwrap();
             assert_eq!((r.dtype(), r.meta().counts()), (Dtype::I32, vec![3]));
@@ -264,23 +328,60 @@ mod tests {
             r.read(&mut b).unwrap();
             r.end().unwrap();
             assert_eq!(b, int_block(&[0, 2, 5]).bytes());
-            assert_eq!(matches!(r, Reader::Zarr(_)), name.ends_with(".zarr"), "{name}");
+            assert_eq!(
+                matches!(r, Reader::Zarr(_)),
+                name.ends_with(".zarr"),
+                "{name}"
+            );
         }
         // a block that is not what the header says is refused, and nothing is made
         let p = dir.join("short.rsf");
-        let e = super::write(&p, &m, Dtype::F32, Block::F32(vec![1.0]), Layout::Auto, Encoding::Native, &[]).unwrap_err().to_string();
-        assert!(e.contains("was handed 4 bytes for 3 samples of float32"), "{e}");
+        let e = super::write(
+            &p,
+            &m,
+            Dtype::F32,
+            Block::F32(vec![1.0]),
+            Layout::Auto,
+            Encoding::Native,
+            &[],
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            e.contains("was handed 4 bytes for 3 samples of float32"),
+            "{e}"
+        );
         assert!(!p.exists());
         // an input is never written over
         let x = dir.join("k.rsf");
         let held = std::fs::read(&x).unwrap();
-        assert!(super::write(&x, &m, Dtype::I32, int_block(&[1, 1, 1]), Layout::Auto, Encoding::Native, std::slice::from_ref(&x)).is_err());
+        assert!(
+            super::write(
+                &x,
+                &m,
+                Dtype::I32,
+                int_block(&[1, 1, 1]),
+                Layout::Auto,
+                Encoding::Native,
+                std::slice::from_ref(&x)
+            )
+            .is_err()
+        );
         assert_eq!(std::fs::read(&x).unwrap(), held);
         // read back as a side input of ints, and a float file refused
-        assert_eq!(read_ints("drop", &x, "window indices").unwrap(), vec![0, 2, 5]);
+        assert_eq!(
+            read_ints("drop", &x, "window indices").unwrap(),
+            vec![0, 2, 5]
+        );
         let f = write(&dir, "f.rsf", &[1.0]);
-        let e = read_ints("drop", &f, "window indices").unwrap_err().to_string();
-        assert!(e.contains("--drop must be an int file of window indices, and") && e.ends_with("is float32"), "{e}");
+        let e = read_ints("drop", &f, "window indices")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            e.contains("--drop must be an int file of window indices, and")
+                && e.ends_with("is float32"),
+            "{e}"
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

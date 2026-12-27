@@ -15,14 +15,14 @@ use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::ArgMatches;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::io::{Block, Reader, Sink, Source};
-use gabbro_core::token;
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::kernels::zerocross::{self, Fold, Kernel, Master, Scan, Sides, Zerocross};
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Dtype, Meta, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::token;
+use gabbro_core::{Dtype, Meta, Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -196,10 +196,20 @@ fn progress(mode: u8, done: usize, total: usize, t0: Instant) {
         return;
     }
     let now = t0.elapsed().as_secs_f64();
-    let left = if done > 0 { now * (total - done) as f64 / done as f64 } else { 0.0 };
-    let (cr, pad) = if mode == 2 { ("\r", "      ") } else { ("", "") };
+    let left = if done > 0 {
+        now * (total - done) as f64 / done as f64
+    } else {
+        0.0
+    };
+    let (cr, pad) = if mode == 2 {
+        ("\r", "      ")
+    } else {
+        ("", "")
+    };
     let nl = if mode == 2 && done < total { "" } else { "\n" };
-    eprint!("{cr}zerocross: {done} of {total} masters, {now:.0} s elapsed, about {left:.0} s left{pad}{nl}");
+    eprint!(
+        "{cr}zerocross: {done} of {total} masters, {now:.0} s elapsed, about {left:.0} s left{pad}{nl}"
+    );
 }
 
 /// Past `n` bytes of the input: a seek or a skip where it is RSF, reads
@@ -238,9 +248,14 @@ impl ToolArgs for Args {
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let recs = self.recs.as_deref();
         // the files the call names, as C's front end holds them as it parses
-        cli::side_clash(self.common.out.as_deref().or(self.common.o.as_deref()), &[recs])?;
+        cli::side_clash(
+            self.common.out.as_deref().or(self.common.o.as_deref()),
+            &[recs],
+        )?;
         cli::side_outputs(&self.common, &[recs], &self.outs())?;
-        let Some(recs) = recs else { bail!("--recs must be given") };
+        let Some(recs) = recs else {
+            bail!("--recs must be given")
+        };
         let z = self.options();
         z.check()?;
         let (inputs, output) = self.common.files(1)?;
@@ -251,7 +266,9 @@ impl ToolArgs for Args {
             eprintln!("zerocross: {note}");
         }
         let (meta, dtype) = (inp.meta(), inp.dtype());
-        let name = inputs[0].as_ref().map_or_else(|| "stdin".to_string(), |p| p.display().to_string());
+        let name = inputs[0]
+            .as_ref()
+            .map_or_else(|| "stdin".to_string(), |p| p.display().to_string());
         let vol = steps::zerocross_input(&meta, dtype, &name, &z)?;
         if let Some(note) = &vol.note {
             eprintln!("zerocross: {note}");
@@ -262,7 +279,10 @@ impl ToolArgs for Args {
         if pairs.same > 0 {
             eprintln!("zerocross: {}", zerocross::same_note(pairs.same));
         }
-        let sides = Sides { curves: self.curvesout.is_some() || self.maskout.is_some(), gvel: self.gvelout.is_some() };
+        let sides = Sides {
+            curves: self.curvesout.is_some() || self.maskout.is_some(),
+            gvel: self.gvelout.is_some(),
+        };
         let scan = Scan::new(&z, vol.kernel, vol.fold, vol.nt, vol.o1, vol.d1, sides)?;
         let npair = pairs.len();
 
@@ -276,7 +296,9 @@ impl ToolArgs for Args {
         let out_meta = stamped(scan.dots_meta(npair));
         let mut files = inp.files();
         files.push(recs.to_path_buf());
-        let mut out = self.common.writer(output.as_deref(), &out_meta, Dtype::C32, &files)?;
+        let mut out = self
+            .common
+            .writer(output.as_deref(), &out_meta, Dtype::C32, &files)?;
         if let Some(note) = out.note() {
             eprintln!("zerocross: {note}");
         }
@@ -304,9 +326,23 @@ impl ToolArgs for Args {
 
         // the masters, one slab at a time
         let (nrec, slabn) = (vol.nrec, vol.nrec * vol.nt);
-        let mut buf = if dtype == Dtype::F64 { Block::F64(vec![0.0; slabn]) } else { Block::F32(vec![0.0; slabn]) };
-        pass_over(&mut inp, vol.block * nrec * slabn * dtype.size(), buf.bytes_mut())?;
-        let mode = if self.common.verbose { 1 } else if std::io::stderr().is_terminal() { 2 } else { 0 };
+        let mut buf = if dtype == Dtype::F64 {
+            Block::F64(vec![0.0; slabn])
+        } else {
+            Block::F32(vec![0.0; slabn])
+        };
+        pass_over(
+            &mut inp,
+            vol.block * nrec * slabn * dtype.size(),
+            buf.bytes_mut(),
+        )?;
+        let mode = if self.common.verbose {
+            1
+        } else if std::io::stderr().is_terminal() {
+            2
+        } else {
+            0
+        };
         let t0 = Instant::now();
         let mut all = Master::default();
         let mut table = Vec::new();
@@ -345,13 +381,41 @@ impl ToolArgs for Args {
         // the side outputs, whole, in C's order, then the line that sums up
         let said = zerocross::summary(npair, &all, z.smin);
         let side = |path: &Option<PathBuf>, meta: Meta, dtype: Dtype, block: Block| match path {
-            Some(p) => cli::write_side(Self::NAME, &self.common, p, &stamped(meta), dtype, block, &files),
+            Some(p) => cli::write_side(
+                Self::NAME,
+                &self.common,
+                p,
+                &stamped(meta),
+                dtype,
+                block,
+                &files,
+            ),
             None => Ok(()),
         };
-        side(&self.curvesout, scan.curves_meta(npair, true), Dtype::C32, Block::C32(all.curves))?;
-        side(&self.maskout, scan.curves_meta(npair, false), Dtype::F32, Block::F32(all.mask))?;
-        side(&self.pairout, scan.pairs_meta(npair), Dtype::F32, Block::F32(table))?;
-        side(&self.gvelout, scan.gvel_meta(npair), Dtype::C32, Block::C32(all.gvel))?;
+        side(
+            &self.curvesout,
+            scan.curves_meta(npair, true),
+            Dtype::C32,
+            Block::C32(all.curves),
+        )?;
+        side(
+            &self.maskout,
+            scan.curves_meta(npair, false),
+            Dtype::F32,
+            Block::F32(all.mask),
+        )?;
+        side(
+            &self.pairout,
+            scan.pairs_meta(npair),
+            Dtype::F32,
+            Block::F32(table),
+        )?;
+        side(
+            &self.gvelout,
+            scan.gvel_meta(npair),
+            Dtype::C32,
+            Block::C32(all.gvel),
+        )?;
         if all.bad > 0 {
             eprintln!("zerocross: {}", zerocross::bad_note(all.bad));
         }

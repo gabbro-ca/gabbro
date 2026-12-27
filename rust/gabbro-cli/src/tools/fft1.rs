@@ -7,10 +7,10 @@
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use std::num::NonZeroUsize;
 
-use gabbro_core::kernels::fft1::Norm;
-use gabbro_core::pipeline::steps::{self, Fft1};
-use gabbro_core::pipeline::Step;
 use gabbro_core::Result;
+use gabbro_core::kernels::fft1::Norm;
+use gabbro_core::pipeline::Step;
+use gabbro_core::pipeline::steps::{self, Fft1};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -77,7 +77,14 @@ impl ToolArgs for Args {
         if self.inv && self.opt {
             eprintln!("fft1: --opt means nothing on the inverse; ignored");
         }
-        let dir = if self.inv { Fft1::Inverse { n1: self.n1 } } else { Fft1::Forward { n1: self.n1, opt: self.opt } };
+        let dir = if self.inv {
+            Fft1::Inverse { n1: self.n1 }
+        } else {
+            Fft1::Forward {
+                n1: self.n1,
+                opt: self.opt,
+            }
+        };
         Ok(steps::fft1(dir, self.norm))
     }
 }

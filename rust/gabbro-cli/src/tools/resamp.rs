@@ -9,8 +9,8 @@ use std::num::NonZeroUsize;
 use clap::ArgMatches;
 use gabbro_core::kernels::quantile::Notes;
 use gabbro_core::kernels::resamp::Resamp;
-use gabbro_core::pipeline::{steps, Step};
-use gabbro_core::{bail, Result};
+use gabbro_core::pipeline::{Step, steps};
+use gabbro_core::{Positive, Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -35,8 +35,8 @@ use crate::tools::ToolArgs;
 )]
 pub struct Args {
     /// the output sampling interval, in axis-1 units; must be given and positive
-    #[arg(long)]
-    pub d1: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub d1: Option<Positive>,
     /// the output origin, in axis-1 units; must lie inside the input's span [default: the input's o1]
     #[arg(long)]
     pub o1: Option<f64>,
@@ -49,8 +49,14 @@ pub struct Args {
 
 impl Args {
     fn resamp(&self) -> Result<Resamp> {
-        let Some(d1) = self.d1 else { bail!("no --d1 names the output sampling") };
-        Ok(Resamp { d1, o1: self.o1, n1: self.n1 })
+        let Some(d1) = self.d1 else {
+            bail!("no --d1 names the output sampling")
+        };
+        Ok(Resamp {
+            d1,
+            o1: self.o1,
+            n1: self.n1,
+        })
     }
 }
 
@@ -69,6 +75,13 @@ impl ToolArgs for Args {
 
     fn run(&self, m: &ArgMatches) -> Result<()> {
         let notes = Notes::default();
-        cli::run_noted(Self::NAME, m, &self.common, steps::resamp(self.resamp()?, notes.clone())?, &notes, &[])
+        cli::run_noted(
+            Self::NAME,
+            m,
+            &self.common,
+            steps::resamp(self.resamp()?, notes.clone())?,
+            &notes,
+            &[],
+        )
     }
 }

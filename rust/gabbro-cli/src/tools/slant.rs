@@ -9,9 +9,9 @@ use std::path::PathBuf;
 
 use clap::ArgMatches;
 use gabbro_core::kernels::quantile::Notes;
-use gabbro_core::pipeline::steps::{self, SlantArgs};
 use gabbro_core::pipeline::Step;
-use gabbro_core::Result;
+use gabbro_core::pipeline::steps::{self, SlantArgs};
+use gabbro_core::{Positive, Result};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -54,8 +54,8 @@ pub struct Args {
     #[arg(long)]
     pub p0: Option<f64>,
     /// slope step, in time per offset unit; forward only
-    #[arg(long)]
-    pub dp: Option<f64>,
+    #[arg(long, value_parser = cli::positive)]
+    pub dp: Option<Positive>,
     /// how many slopes; forward only
     #[arg(long, value_parser = cli::count)]
     pub np: Option<NonZeroUsize>,
@@ -113,6 +113,13 @@ impl ToolArgs for Args {
         let (_, output) = self.common.files(1)?;
         cli::side_clash(output.as_deref(), &[self.x.as_deref()])?;
         let notes = Notes::default();
-        cli::run_noted(Self::NAME, m, &self.common, steps::slant(self.slant(), notes.clone())?, &notes, &[self.x.as_deref()])
+        cli::run_noted(
+            Self::NAME,
+            m,
+            &self.common,
+            steps::slant(self.slant(), notes.clone())?,
+            &notes,
+            &[self.x.as_deref()],
+        )
     }
 }

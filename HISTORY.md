@@ -134,20 +134,53 @@ Newest entries appear at the top of each section.
 - `0c4f0d87d` (2026-12-27) rust: small corrections around the descriptor rule and the row of chunks
 - `fcdc424d2` (2026-12-27) rust: a report named as one of gb's own descriptors is written through it too
 - `23f32d322` (2026-12-27) rust: a descriptor is an output only when the caller passed it in, for writing
+- `6689e8088` (2026-12-27) rust: tests hold the interval check at firstmotion and zerocross and dip's bytes on a nan, and three comments are corrected
 - `b8f27ba78` (2026-12-27) rust: a descriptor is told in every spelling of its number the system takes
+- `6e64b7098` (2026-12-27) rust: the README and AGENTS.md say no more than the runs and the documents show
+- `5b258a0b7` (2026-12-27) rust: git blame skips the format commit made after the merges
+- `a5b88ab39` (2026-12-27) rust: cargo fmt over the crates, after the merges
+- `8c3bf1fd` (2026-12-26) Merge fix-684-bare: rust: a bare free key goes through a tool as it came, and a float key keeps its type
 - `0e3df0b1a` (2026-12-26) rust: the arrow cleanup handle cannot fail a run, and the name is compared without opening it
+- `c16eef67f` (2026-12-26) rust: the README names the hex and Latin-1 cases and follows the Python changes
+- `c9d3498d6` (2026-12-26) rust: the warning on a file object without its header text is put on the caller's line
 - `0e49c6cb7` (2026-12-26) rust: python refuses a compressed store no read of fits, as gb does, and does not read it through zarr-python
+- `35a0842d6` (2026-12-26) rust: the comments on the bare case name gb put as its other maker
+- `ff3092d7f` (2026-12-26) rust: Cube.replace and a pickled cube keep a bare token bare
+- `3bb898801` (2026-12-26) rust: an axis number in coord_<name>_axis is rewritten only when its axis moves
 - `687c38799` (2026-12-26) rust: the compressed store refusal names --mem only where one was given, and gb in describes any store
+- `91eccca02` (2026-12-26) rust: a file object's keys are typed from the header text it carries, not from the file at its path
 - `4ff6d37ac` (2026-12-26) docs: the chunk store spec and the --mem help say a compressed array is read a row of chunks at a time
+- `45d9456d2` (2026-12-26) docs: the chunk store spec says whose spelling a JSON number follows, and what crosses to main's writers
 - `d1e6a5e8f` (2026-12-26) rust: --dip of pwd and pwsmooth is opened under the chain's --mem
 - `79f6c7299` (2026-12-26) rust: a read of compressed chunks is counted with the chunks being decoded, and frees its last rows first
 - `ea16c26e2` (2026-12-26) rust: a failed arrow run cleans up a regular file wherever its path leads, /dev/shm included
 - `f4d482c57` (2026-12-26) rust: an output named as one of gb's own descriptors is written through it, in every format
+- `d50f577d7` (2026-12-26) rust: AGENTS.md says what CI runs, what gb repro promises and the two binding rules
+- `bdc54d385` (2026-12-26) rust: CLAUDE.md is not kept in the tree
+- `a6071489` (2026-12-26) Merge rust-agents: rust: cargo fmt, a rustfmt check in CI, and AGENTS.md for the port (#699)
+- `e898c8e11` (2026-12-26) rust: the README states the rule for free keys and where it leaves the C tools
+- `f8fe47485` (2026-12-26) docs: the chunk store spec says which keys of an RSF header are JSON numbers
+- `d1f7c0918` (2026-12-26) rust: a file handed over as a gabbro.io.rsf object gives the keys its path gives
+- `9b2877b39` (2026-12-26) rust: gb put keeps a zero-padded integer as typed
+- `941906cf2` (2026-12-26) rust: tests pin the output bytes of dip, pwd and pwsmooth
+- `36a9b0c0c` (2026-12-26) rust: a free key's float is written positionally, a whole number with .0, by one function
+- `807bed9de` (2026-12-26) rust: a bare free key that is not a number as the writer spells it is kept as read
+- `a9ae5def9` (2026-12-26) rust: the README and lanes.rs say what the fixed-order sums changed, and a leftover of the feature goes
+- `955e2360f` (2026-12-26) rust: tests hold the version's lanes suffix and that a plain multiply-add is not fused
+- `0d8f499d1` (2026-12-26) rust: the README, firstmotion's help and four comments say what the Positive type changed
+- `05ba899b5` (2026-12-26) rust: tests hold the header's interval check in stretch, resamp and matchfilter
+- `859ebf44c` (2026-12-26) rust: detrend ignores --knot under --type=gauss again, and deburst takes --ratio=inf
+- `efbdf3cd1` (2026-12-26) rust: an option held as a Positive is stamped in the history line as a float is
 - `34ddacf68` (2026-12-26) rust: the README says the /dev/stdout run was made on macOS only
+- `341efa49` (2026-12-26) Merge rust-iter: rust: the plane-wave kernels walk their traces as slices (#698)
 - `38805e17f` (2026-12-26) rust: the zarr budget test holds every case to its budget, and the 600 MiB row has a test of its own
 - `bb1cf1031` (2026-12-26) rust: a compressed zarr store whose row of chunks is past --mem is refused as it opens
+- `786aa8fb` (2026-12-26) Merge rust-positive: rust: a Positive type for intervals, checked by clap and Axis::interval (#697)
 - `bb4c44986` (2026-12-26) rust: a failed arrow run cleans up the file it opened, not whatever has its name by then
 - `f68e44d73` (2026-12-26) rust: a failed arrow run leaves a file reached through /dev or /proc as it was
+- `9bb9431a` (2026-12-26) Merge rust-noalg: rust: the algebraic feature goes, convolve and correlate on lanes (#696)
+- `c3035e41` (2026-12-26) Merge rust-lanes: rust: deco's sums in fixed lanes, the same bytes on every cpu (#695)
+- `3519b843` (2026-12-26) Merge rust-header-numbers: rust: a bare RSF header number reads back as a number (#684)
 - `37a83ed4` (2026-12-24) Merge rust into rust-zarr-arrow-guards: rust at 9f832d53 (#694, #693); HISTORY keeps both sides
 - `b0a8d8b4` (2026-12-24) Merge rust-zerocross-nonfinite: rust: zerocross leaves out and counts a trace holding a sample that is not finite, as the C tool does (#693)
 - `af861391` (2026-12-24) Merge rust-review-1224-fixes: rust: the fixes from the local review of 78fac1ce..297c8069 (#694)

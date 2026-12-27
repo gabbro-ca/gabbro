@@ -31,17 +31,26 @@ pub type Result<T> = std::result::Result<T, Error>;
 impl Error {
     /// An input or request the core refuses.
     pub fn new(msg: impl Into<String>) -> Self {
-        Error { kind: ErrorKind::Invalid, msg: msg.into() }
+        Error {
+            kind: ErrorKind::Invalid,
+            msg: msg.into(),
+        }
     }
 
     /// A file or stream that failed.
     pub fn io(msg: impl Into<String>) -> Self {
-        Error { kind: ErrorKind::Io, msg: msg.into() }
+        Error {
+            kind: ErrorKind::Io,
+            msg: msg.into(),
+        }
     }
 
     /// Memory that could not be had.
     pub fn out_of_memory(msg: impl Into<String>) -> Self {
-        Error { kind: ErrorKind::OutOfMemory, msg: msg.into() }
+        Error {
+            kind: ErrorKind::OutOfMemory,
+            msg: msg.into(),
+        }
     }
 
     pub fn kind(&self) -> ErrorKind {
@@ -55,7 +64,10 @@ impl Error {
     /// The same error, its message led by `who` (the step of a chain
     /// that made it).
     pub fn from_step(self, who: &str) -> Self {
-        Error { msg: format!("{who}: {}", self.msg), ..self }
+        Error {
+            msg: format!("{who}: {}", self.msg),
+            ..self
+        }
     }
 }
 
