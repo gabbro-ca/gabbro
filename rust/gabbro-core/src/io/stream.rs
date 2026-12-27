@@ -154,9 +154,13 @@ pub(crate) fn descriptor(path: &Path) -> Option<i32> {
             };
             let (Ok(dir), Some(name)) = (fs::canonicalize(dir), p.file_name()) else { return None };
             if holds_descriptors(&dir) {
-                // the number as the system writes it, so `01` is no name
-                let name = name.to_str()?;
-                return name.parse().ok().filter(|n: &i32| *n >= 0 && n.to_string() == name);
+                // digits and nothing else, as the systems read the name:
+                // the number as it is written, or another spelling of it
+                // that is there (macOS reads leading zeros, so /dev/fd/01
+                // is descriptor 1; Linux has no such name)
+                let name = name.to_str().filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))?;
+                let n: i32 = name.parse().ok()?;
+                return (n.to_string() == name || fs::symlink_metadata(dir.join(name)).is_ok()).then_some(n);
             }
             match fs::read_link(dir.join(name)) {
                 // a relative target is from the link's own directory
@@ -304,8 +308,14 @@ mod tests {
         }
         // a device, a name that is no number, and directories that only
         // look the part
-        for p in ["/dev/null", "/dev/fd/x", "/dev/fd/01", "/dev/fd", "/dev", "/devices/1", "dev/1", "1"] {
+        for p in ["/dev/null", "/dev/fd/x", "/dev/fd/+1", "/dev/fd/1 ", "/dev/fd/0x1", "/dev/fd", "/dev", "/devices/1", "dev/1", "1"] {
             assert_eq!(descriptor(Path::new(p)), None, "{p}");
+        }
+        // the number in every spelling the system takes: macOS reads
+        // leading zeros, and Linux has no such name
+        for p in ["/dev/fd/01", "/dev/fd/0002"] {
+            let n = p.rsplit('/').next().unwrap().parse().unwrap();
+            assert_eq!(descriptor(Path::new(p)), cfg!(target_os = "macos").then_some(n), "{p}");
         }
         // ordinary files, however they are named or reached: in a
         // directory called dev or fd, through a link to a directory, by a

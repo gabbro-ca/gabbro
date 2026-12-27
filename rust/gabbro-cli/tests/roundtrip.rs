@@ -683,6 +683,10 @@ fn an_output_named_as_a_descriptor_is_written_through_it_and_empties_nothing() {
     if cfg!(target_os = "linux") {
         names.push("/proc/self/fd/1");
     }
+    // macOS reads leading zeros in the number (Linux has no such name)
+    if cfg!(target_os = "macos") {
+        names.push("/dev/fd/01");
+    }
     for format in ["--format=rsf", "--format=arrow"] {
         // standard output itself, which the names are held to
         let (early, late, whole) = (after("", format, "early.arrows"), after("", format, "late.arrows"), after("", format, "good.arrows"));
