@@ -197,7 +197,9 @@ fn batch() -> u64 {
 
 /// Bytes one read or write of a store holds: a chunk per thread, as
 /// many as make about `CHUNK_BYTES` each, so a store's buffers stay near
-/// the pipeline's own blocks however large a store's chunks are.
+/// the pipeline's own blocks however large a store's chunks are. What
+/// can't be split is taken alone, and may be past it: one row of the
+/// slowest axis, a chunk written, or a row of chunks decoded whole.
 fn budget() -> usize {
     CHUNK_BYTES * batch() as usize
 }
@@ -931,19 +933,38 @@ mod tests {
     #[test]
     fn a_read_or_write_holds_at_most_its_budget() {
         let mib = 1usize << 20;
+        let budget = 256 * mib;
+        // the rows a read takes and the chunks a write stores, each held
+        // to the budget in bytes
+        let read = |chunk_rows: u64, row_bytes: usize| {
+            let rows = read_rows(chunk_rows, row_bytes, budget, 32, false);
+            assert!(rows as usize * row_bytes <= budget, "{rows} rows of {row_bytes} bytes");
+            rows
+        };
+        let write = |chunk_bytes: usize| {
+            let chunks = write_chunks(chunk_bytes, budget, 32);
+            assert!(chunks as usize * chunk_bytes <= budget, "{chunks} chunks of {chunk_bytes} bytes");
+            chunks
+        };
         // small chunks: one per thread, as before
-        assert_eq!(read_rows(4, 2 * mib, 256 * mib, 32, false), 128);
-        assert_eq!(write_chunks(8 * mib, 256 * mib, 32), 32);
-        // 600 MiB rows: one row a read, one chunk a write
+        assert_eq!(read(4, 2 * mib), 128);
+        assert_eq!(write(8 * mib), 32);
+        // zarr-python's 125-row chunks of 12 MiB rows: part of one chunk
+        assert_eq!(read(125, 12 * mib), 21);
+        // chunks that fit only a few at a time: whole ones
+        assert_eq!(read(10, 8 * mib), 30);
+        assert_eq!(write(80 * mib), 3);
+        // rows of no samples
+        assert_eq!(read(4, 0), 128);
+    }
+
+    #[test]
+    fn a_row_or_a_chunk_past_the_budget_is_taken_alone() {
+        let mib = 1usize << 20;
+        // 600 MiB rows under 256 MiB: a read takes whole rows and a write
+        // whole chunks, so each takes one, which is past the budget
         assert_eq!(read_rows(1, 600 * mib, 256 * mib, 32, false), 1);
         assert_eq!(write_chunks(600 * mib, 256 * mib, 32), 1);
-        // zarr-python's 125-row chunks of 12 MiB rows: part of one chunk
-        assert_eq!(read_rows(125, 12 * mib, 256 * mib, 32, false), 21);
-        // chunks that fit only a few at a time: whole ones
-        assert_eq!(read_rows(10, 8 * mib, 256 * mib, 32, false), 30);
-        assert_eq!(write_chunks(80 * mib, 256 * mib, 32), 3);
-        // rows of no samples
-        assert_eq!(read_rows(4, 0, 256 * mib, 32, false), 128);
     }
 
     #[test]
