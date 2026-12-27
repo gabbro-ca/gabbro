@@ -763,6 +763,28 @@ fn a_descriptor_not_passed_in_for_writing_is_refused_as_the_output_is_made() {
     assert_eq!(read_rsf(&dir.join("rw.rsf")).2.len(), 200 * 50);
 }
 
+/// A report (attr, disfil, in) named as a descriptor is written through
+/// it as any output is: after what the file held, with nothing emptied.
+#[cfg(unix)]
+#[test]
+fn a_report_named_as_a_descriptor_is_written_through_it() {
+    let dir = workdir("descriptor-report");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    let log = dir.join("app.log");
+    for tool in ["attr", "disfil", "in"] {
+        let plain = ok(gb(&dir, &[tool, "in.rsf"]).output().unwrap()).stdout;
+        assert!(!plain.is_empty(), "{tool}");
+        let whole = [&b"precious\n"[..], &plain].concat();
+        fs::write(&log, b"precious\n").unwrap();
+        let to = fs::OpenOptions::new().append(true).open(&log).unwrap();
+        ok(gb(&dir, &[tool, "in.rsf", "-o", "/dev/stdout"]).stdout(to).output().unwrap());
+        assert_eq!(fs::read(&log).unwrap(), whole, "{tool} -o /dev/stdout");
+        fs::write(&log, b"precious\n").unwrap();
+        ok(with_descriptor_3(&dir, "3>> app.log", &[tool, "in.rsf", "-o", "/dev/fd/3"]));
+        assert_eq!(fs::read(&log).unwrap(), whole, "{tool} -o /dev/fd/3");
+    }
+}
+
 #[test]
 fn smooth_and_bandpass_round_trip_through_files() {
     // the float tools through split files: smoothing a constant keeps it,

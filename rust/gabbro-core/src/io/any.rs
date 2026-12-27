@@ -236,9 +236,8 @@ impl Writer {
         // on Linux that open is a new one of the file behind it, which
         // making the output would empty. descriptor 1 is standard output
         // itself by another name, and any other is duplicated
-        let own = path.and_then(descriptor);
+        let own = path.map(own_descriptor).transpose()?.flatten();
         let held = match (path, own) {
-            (Some(p), Some(0)) => bail!("'{}' is standard input, which a tool reads; name another output", p.display()),
             (Some(p), Some(n)) if n != 1 => Some(duplicate(n, p)?),
             _ => None,
         };
@@ -333,6 +332,29 @@ impl Writer {
             Writer::Arrow(a) => a.finish(),
         }
     }
+}
+
+/// The descriptor of this process that the output `path` names, if it
+/// names one ([`descriptor`]). Standard input is read, and is refused.
+fn own_descriptor(path: &Path) -> Result<Option<i32>> {
+    match descriptor(path) {
+        Some(0) => bail!("'{}' is standard input, which a tool reads; name another output", path.display()),
+        n => Ok(n),
+    }
+}
+
+/// A text output at `path` (a report: attr, disfil, in), made now. A path
+/// that names one of this process's descriptors is written through it
+/// and never opened, as [`Writer::create_as`] has it for samples.
+pub fn create_text(path: &Path) -> Result<Box<dyn io::Write>> {
+    Ok(match own_descriptor(path)? {
+        Some(1) => Box::new(BufWriter::new(io::stdout())),
+        Some(n) => Box::new(BufWriter::new(duplicate(n, path)?)),
+        None => {
+            let f = File::create(path).map_err(|e| Error::io(format!("cannot create '{}': {e}", path.display())))?;
+            Box::new(BufWriter::new(f))
+        }
+    })
 }
 
 impl Sink for Writer {
