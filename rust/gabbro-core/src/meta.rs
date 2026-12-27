@@ -15,9 +15,10 @@ use crate::{bail, Result};
 /// own spelling (`42`, `0.5`, `2.0`). Text is a `Str`, written in quotes:
 /// what a caller set, and what a header carries in quotes. Any other bare
 /// token of a header (`0.50`, `1e5`, `007`, `inf`, `y`) is a `Bare`, the
-/// token as read: it is written back bare, character for character, and
-/// is a string to a store and to Python. `as_int` and `as_f64` read a
-/// number out of either kind of text.
+/// token as read, and so is an integer typed to `gb put` with leading
+/// zeros or past int64 ([`typed`]): it is written bare, character for
+/// character, and is a string to a store and to Python. `as_int` and
+/// `as_f64` read a number out of either kind of text.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Int(i64),
