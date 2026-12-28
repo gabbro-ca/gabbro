@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3e8307c62` (2026-12-27) rust: departures lists main's new checks the port fails on purpose
 - `8edc0e4e` (2026-12-27) Merge main into rust: main at 2ddbe898 (#585 to #702); HISTORY keeps both sides
 - `bfe02e7f` (2026-12-27) Merge adr-0083-cpu-features: ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken (#702)
 - `122e99346` (2026-12-27) ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken
