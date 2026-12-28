@@ -402,13 +402,17 @@ of them is double, the phase velocity, every side map and
    $\cos 2\psi$, $\sin 2\psi$, $s$, $s\cos 2\psi$, $s\sin 2\psi$,
    $\cos^2 2\psi$, $\sin^2 2\psi$, $\cos 2\psi \sin 2\psi$, $s^2$,
    in station order; the phase fits also mark which of eight 45
-   degree sectors of $\psi$ over the full circle they fall in.
+   degree sectors of $\psi$ over the full circle they fall in. The
+   sum of $1$ is $m$, the station fits; the cell also counts $n$,
+   the sources with a fit in it, each once however many of its
+   stations are there. $n$ is the cell's `hitsout=` (issue #677).
 8. **Per cell and band** with $n \ge$ `nmin` sources: $s_0$ the mean
-   slowness and the scatter $\sqrt{\langle s^2\rangle - s_0^2}/s_0$;
+   slowness over the $m$ fits and the scatter
+   $\sqrt{\langle s^2\rangle - s_0^2}/s_0$;
    when at least $\lceil 8\thinspace\mathrm{cov}\rceil$ sectors are marked
    (the phase's marks serve both maps) and the $3 \times 3$ normal
    system of $s = s_0 + \alpha\cos 2\psi + \beta\sin 2\psi$ has a
-   determinant above $10^{-12} n^3$, its solution by Cramer's rule
+   determinant above $10^{-12} m^3$, its solution by Cramer's rule
    replaces $s_0$, and gives the anisotropy
    $\sqrt{\alpha^2 + \beta^2}/s_0$ and the fast azimuth
    $\operatorname{atan2}(\beta, \alpha)/2 + 90$ degrees. The

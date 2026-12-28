@@ -1,6 +1,6 @@
 # ADR 0070: Phase 11 opens beside phase 10, acoustic first
 
-**Status:** accepted
+**Status:** accepted, amended by ADR 0082 (2026-12-21)
 **Date:** 2026-10-30
 **Deciders:** aaronjgirard
 **Related:** ADR 0015 (phase 11 placed after 1.0), ADR 0014 and
@@ -9,7 +9,7 @@ ADR 0069 (the two-team protocol, accepted 2026-12-03), `PLAN.md` sect. 5.4 and
 sect. 8, `docs/design/overthrust-model-pin.md`,
 `docs/design/cwp-cteam-audit.md`, `docs/phase-10-handoff.md`
 
-Updated 2026-12-03 14:56 MST
+Updated 2026-12-23 23:15 MST
 
 ## Context
 
@@ -61,6 +61,58 @@ the small Kirchhoff for QC contemplated in ADR 0031; ETRI after RTM,
 since it shares the elastic engine and the imaging condition.
 Inversion, in `gabbro-inversion`: LSRTM and the FWI gradient once
 the adjoints exist, beside the TDBayes track already recorded there.
+
+*Amended 2026-12-20 11:03 MST, the maintainer's ruling of 2026-12-20, which places
+what the order above did not name
+(`docs/design/wave-suite.md` sect. 2 says where the record holds
+each):*
+
+- *Attenuation, the viscoelastic line of Powell (2017): after item 4
+  and before item 5, so that it is written once for the 2-D and the
+  3-D tools; sooner, as an addition to the 2-D elastic tool, only
+  if the FWI work of ADR 0079 asks for it.*
+- *The double absorbing boundary of the same thesis: with item 5, on
+  the fully staggered grid, gated against the measured reflection of
+  the layer the tools have.*
+- *The plane-wave encode and inject tools (Young, 2022, CWP-990):
+  after RTM 2-D and before RTM 3-D, since encoding is what makes
+  the 3-D runs affordable in shots.*
+- *The extended imaging condition: part of ETRI's specification.*
+- *One-way migration: last in `gabbro-image`, after ETRI. It shares
+  nothing with the finite-difference engines and no part of the
+  exit needs it.*
+
+*Amended 2026-12-21 09:48 MST, the maintainer's word of 2026-12-21 (issue #522),
+which puts post-stack time migration first in `gabbro-image`:*
+
+- *Post-stack time migration of a 2-D stack goes ahead of RTM 2-D,
+  since a stack in time needs no wave engine and does not wait for
+  `gabbro-wave`: phase shift (Gazdag, 1978) first, then Kirchhoff
+  time migration, then Stolt (1978). `gabbro-image`'s
+  `docs/specs/time-migration-v1.md` holds their specification.*
+
+*Amended 2026-12-21 11:56 MST, the maintainer's rulings of 2026-12-21 (ADR 0082): the small Kirchhoff for QC above is that Kirchhoff time migration. LSRTM goes to `gabbro-image`, right after RTM 2-D and ahead of the plane-wave tools and RTM 3-D, and not to `gabbro-inversion`, which keeps the FWI gradient beside TDBayes. Kirchhoff depth migration goes to `gabbro-image` too, not yet placed in the order.*
+
+*Amended 2026-12-23 23:15 MST, the maintainer's four rulings of 2026-12-21 10:54 MST,
+made while `gabbro-wave` built what the adjoints need from items 1 to 3
+(a free surface and velocity receivers for `acoustic2d`, pressure and
+stress receivers for `elastic2d`, wavefield snapshots for both, and a
+double-precision build):*
+
+- *A writer session may read the merged documents of step 0's re-pin
+  on the core's `main` (`docs/design/cwp-cteam-audit.md` as pinned at
+  `b355e42`, and `docs/design/wave-suite.md` sect. 2.3), and never the
+  reader's notes, drafts or branches.*
+- *Item 4 is two new tools in `gabbro-wave`, `acoustic3d` and
+  `elastic3d`, sharing `src/wave` with the 2-D tools, which stay as
+  they are.*
+- *The adjoint propagation is written in `gabbro-wave`, beside the
+  forward loop it transposes, and its dot-product test is a gate
+  there. `gabbro-image` keeps the dot-product test of the RTM
+  operator, and `gabbro-inversion` the FWI gradient (ADR 0079).*
+- *The adjusted free-surface stencils of Kristek and others (2002) go
+  into `elastic2d` after the five additions above and before
+  `elastic3d`, at order 4 only.*
 
 **Method.** The literature first, as `PLAN.md` sect. 8 says; the
 reader-team specifications of ADR 0069 once it is accepted, for what
