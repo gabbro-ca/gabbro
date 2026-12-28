@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `47ac41db` (2026-12-28) Merge main into copied-keys-as-read: main at a248d405 (#721); HISTORY keeps both sides
 - `1ff6f91a` (2026-12-28) Merge site-ci-wait: site: a commit ci never ran on deploys at once, not after 90 minutes (#721)
 - `e3bdd9c6` (2026-12-27) Merge main into copied-keys-as-read: main at 6fe23cb8 (#710, #716); HISTORY keeps both sides
 - `b40722399` (2026-12-27) rsf-v1: a copied key keeps the same value, as read, bare or quoted, and an axis number a tool renumbers is its own (#708)
