@@ -179,6 +179,13 @@ int gb_tool_histogram(int argc, char **argv)
         }
         k = (int)((v - lo) / width);
         if (k >= nbin) k = nbin - 1;    /* the top bin is closed */
+        if (cnt[k] == INT32_MAX) {
+            fprintf(stderr, "histogram: bin %d holds more than %ld values, "
+                    "more than its int32 count holds; give more bins or "
+                    "less data\n", k + 1, (long)INT32_MAX);
+            rc = 1;
+            goto done;
+        }
         cnt[k]++;
     }
     if (dropped > 0)

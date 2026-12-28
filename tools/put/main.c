@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -10,6 +10,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -148,7 +149,18 @@ int gb_tool_put(int argc, char **argv)
 
         if (universal(key)) continue;
 
-        iv = strtoll(val, &end, 10);
+        errno = 0;
+        iv    = strtoll(val, &end, 10);
+        if (end != val && *end == '\0' && errno == ERANGE) {
+            /* an integer past int64 keeps its digits as typed: strtoll
+             * gave the end of the range, and it was stored (issue
+             * #601). a long id comes back as it went in. */
+            if (gb_put_text(out, key, val, &e) != 0) {
+                rc = gbcli_fail("put", &e);
+                goto done;
+            }
+            continue;
+        }
         if (end != val && *end == '\0') {
             if (gb_put_int64(out, key, (int64_t)iv, &e) != 0) {
                 rc = gbcli_fail("put", &e);

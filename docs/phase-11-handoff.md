@@ -1,6 +1,6 @@
 # Phase 11 handoff: wave modelling and imaging
 
-Updated 2026-12-20 09:27 MST
+Updated 2026-12-21 11:56 MST
 
 The prompt for whoever runs the next piece of phase 11, human or
 agent: read this first. Written 2026-12-20 09:27 MST, with items 1 to 3 of ADR 0070
@@ -9,7 +9,9 @@ phase.
 
 Read before touching anything: ADR 0070 (the phase, its order and its
 exit), ADR 0069 (the two roles), ADR 0079 (FWI on `gabbro-wave`'s
-engines), ADR 0015 (what 1.0 promises), ADR 0014 and ADR 0016 (the
+engines), ADR 0082 (all migration and imaging in `gabbro-image`, time
+migration first and LSRTM right after RTM 2-D), ADR 0015 (what 1.0
+promises), ADR 0014 and ADR 0016 (the
 sibling family and its pin), ADR 0075 (outside engines at arm's
 length), `CLEANROOM.md`, `PLAN.md` sect. 8's phase 11 entry and
 sect. 9, `docs/design/wave-suite.md` (the map), and in `gabbro-wave`
@@ -96,13 +98,17 @@ Modelling, in `gabbro-wave`:
    settled the partition pattern for `xcorr`.
 5. Topography through the mimetic fully-staggered-grid line. Last.
 
-Imaging, in `gabbro-image`: RTM 2-D on the acoustic engine (the
-dot-product test first, a point diffractor second, the Marmousi check
-by hand once); RTM 3-D and the Overthrust gate; the small Kirchhoff
-for QC (ADR 0031); ETRI after RTM.
+Imaging, in `gabbro-image`: post-stack time migration of a 2-D stack
+first (phase shift, then Kirchhoff and Stolt; the maintainer's word of
+2026-12-21, issue #522), its Kirchhoff the small Kirchhoff for QC of
+ADR 0031 (ADR 0082); RTM 2-D on the acoustic engine (the dot-product
+test first, a point diffractor second, the Marmousi check by hand
+once); LSRTM right after it (ADR 0082); RTM 3-D and the Overthrust
+gate; ETRI after RTM. Kirchhoff depth migration goes here too
+(ADR 0082), not yet placed in the order.
 
-Inversion, in `gabbro-inversion`: LSRTM and the FWI gradient once the
-adjoints exist; FWI by ADR 0079.
+Inversion, in `gabbro-inversion`: the FWI gradient once the adjoints
+exist; FWI by ADR 0079.
 
 What RTM 2-D and the FWI gradient need from `gabbro-wave` first, none
 of it built: wavefield snapshots or checkpoints, and for the elastic
@@ -148,10 +154,13 @@ the engines give and do not give.
 
 For the maintainer, each also in `wave-suite.md` sect. 6:
 
-1. Where the viscoelastic line with the double absorbing boundary
+1. ~~Where the viscoelastic line with the double absorbing boundary
    (Powell, 2017), one-way migration, the plane-wave encode and
    inject tools (Young, 2022) and the extended imaging condition go
-   in the order above.
+   in the order above.~~ Ruled 2026-12-20 and recorded in ADR 0070:
+   attenuation after item 4, the double absorbing boundary with item
+   5, the plane-wave tools between RTM 2-D and RTM 3-D, the extended
+   imaging condition with ETRI, one-way migration last.
 2. Whether `flush=y` stays the default of both tools: it was his
    choice on 2026-12-20 that it does, and a 3-D tool should ask
    again, since the factor it buys on the cpu differs by scheme (1.3

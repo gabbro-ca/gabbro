@@ -63,42 +63,6 @@ static void put(float *fv, double *dv, int64_t k, double x)
     else            fv[k] = (float)x;
 }
 
-/* running sums of stk^2 (hx, tx) and of nrg (hy, ty) inside blocks of
- * w samples: h* forward from each block's start, t* back from its end,
- * the axis end closing the last block. */
-static void block_sums(const double *stk, const double *nrg, int n1,
-                       int64_t w, double *hx, double *hy, double *tx,
-                       double *ty)
-{
-    int64_t b, e, i;
-
-    for (b = 0; b < n1; b = e) {
-        e     = b + w < n1 ? b + w : n1;
-        hx[b] = stk[b] * stk[b];
-        hy[b] = nrg[b];
-        for (i = b + 1; i < e; i++) {
-            hx[i] = hx[i - 1] + stk[i] * stk[i];
-            hy[i] = hy[i - 1] + nrg[i];
-        }
-        tx[e - 1] = stk[e - 1] * stk[e - 1];
-        ty[e - 1] = nrg[e - 1];
-        for (i = e - 2; i >= b; i--) {
-            tx[i] = tx[i + 1] + stk[i] * stk[i];
-            ty[i] = ty[i + 1] + nrg[i];
-        }
-    }
-}
-
-/* the sum over [lo, hi], at most w samples, from those samples' terms
- * alone: the tail of one block and the head of the next, or inside
- * one block a head from its start or a tail to the axis end. */
-static double win_sum(const double *h, const double *t, int64_t lo,
-                      int64_t hi, int64_t w)
-{
-    if (lo / w != hi / w) return t[lo] + h[hi];
-    return lo % w == 0 ? h[hi] : t[lo];
-}
-
 int gb_tool_velan(int argc, char **argv)
 {
     gb_args   a;
@@ -113,7 +77,7 @@ int gb_tool_velan(int argc, char **argv)
     double   *nrg  = NULL;
     double   *pfx  = NULL;
     double   *pfy  = NULL;
-    double   *tlx  = NULL;      /* a double gather's block tails */
+    double   *tlx  = NULL;      /* the block tails */
     double   *tly  = NULL;
     double   *xoff = NULL;      /* the offsets of x=, when given */
     const char *xpath, *xu;
@@ -242,8 +206,6 @@ int gb_tool_velan(int argc, char **argv)
     if (dbl) {
         ddat = malloc((size_t)total * sizeof *ddat);
         dres = malloc((size_t)nrest * (size_t)n1 * (size_t)nv * sizeof *dres);
-        tlx  = malloc((size_t)n1 * sizeof *tlx);
-        tly  = malloc((size_t)n1 * sizeof *tly);
     } else {
         data = malloc((size_t)total * sizeof *data);
         res  = malloc((size_t)nrest * (size_t)n1 * (size_t)nv * sizeof *res);
@@ -252,9 +214,11 @@ int gb_tool_velan(int argc, char **argv)
     nrg   = malloc((size_t)n1 * sizeof *nrg);
     pfx   = malloc(((size_t)n1 + 1) * sizeof *pfx);
     pfy   = malloc(((size_t)n1 + 1) * sizeof *pfy);
-    if ((dbl ? ddat == NULL || dres == NULL || tlx == NULL || tly == NULL
-             : data == NULL || res == NULL) ||
-        stk == NULL || nrg == NULL || pfx == NULL || pfy == NULL) {
+    tlx   = malloc((size_t)n1 * sizeof *tlx);
+    tly   = malloc((size_t)n1 * sizeof *tly);
+    if ((dbl ? ddat == NULL || dres == NULL : data == NULL || res == NULL) ||
+        stk == NULL || nrg == NULL || pfx == NULL || pfy == NULL ||
+        tlx == NULL || tly == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -305,20 +269,16 @@ int gb_tool_velan(int argc, char **argv)
             }
 
             /* windowed semblance, the window clipped at the ends of
-             * the axis. A float gather's window sums are differences
-             * of prefix sums, as they always were. A double gather's
-             * add the window's own terms only, through running sums
-             * inside blocks of the window's length, so a quiet window
-             * after a loud one keeps double accuracy. */
-            if (dbl) {
-                block_sums(stk, nrg, n1, w, pfx, pfy, tlx, tly);
-            } else {
-                pfx[0] = pfy[0] = 0.0;
-                for (i = 0; i < n1; i++) {
-                    pfx[i + 1] = pfx[i] + stk[i] * stk[i];
-                    pfy[i + 1] = pfy[i] + nrg[i];
-                }
-            }
+             * the axis. the window sums add the window's own terms
+             * only, through running sums inside blocks of the window's
+             * length, so a quiet window after a loud one keeps double
+             * accuracy. a float gather's were differences of prefix
+             * sums over the whole trace, and such a window scored 0
+             * (issue #622); a float panel is now the double one
+             * narrowed. */
+            for (i = 0; i < n1; i++) stk[i] *= stk[i];
+            gb_block_sums(stk, n1, w, pfx, tlx);
+            gb_block_sums(nrg, n1, w, pfy, tly);
             for (i = 0; i < n1; i++) {
                 int64_t lo  = (int64_t)i - rect + 1;
                 int64_t hi  = (int64_t)i + rect - 1;
@@ -326,13 +286,8 @@ int gb_tool_velan(int argc, char **argv)
 
                 if (lo < 0)      lo = 0;
                 if (hi > n1 - 1) hi = n1 - 1;
-                if (dbl) {
-                    ssq   = win_sum(pfx, tlx, lo, hi, w);
-                    nrg_w = (double)n2 * win_sum(pfy, tly, lo, hi, w);
-                } else {
-                    ssq   = pfx[hi + 1] - pfx[lo];
-                    nrg_w = (double)n2 * (pfy[hi + 1] - pfy[lo]);
-                }
+                ssq   = gb_win_sum(pfx, tlx, lo, hi, w);
+                nrg_w = (double)n2 * gb_win_sum(pfy, tly, lo, hi, w);
                 put(res, dres, (rest * nv + k) * n1 + i,
                     nrg_w > 0.0 ? ssq / nrg_w : 0.0);
             }

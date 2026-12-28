@@ -949,6 +949,35 @@ def test_report_output(build, work):
 ## ---- attr ----------------------------------------------------------
 ## the statistics against numpy's, on data numpy generated.
 
+def test_attr_json_nonfinite(build, work):
+    '''
+    attr json=y wrote bare nan and inf, so one non-finite sample made
+    the whole report unparseable (issue #599). A statistic that is not
+    finite is now the string "nan", "inf" or "-inf", and the report is
+    json a strict parser reads.
+    '''
+    src = work / 'ajn_in.rsf'
+    write_input(src, np.array([1.0, np.nan, np.inf, -2.0], dtype='=f4'), [rsf.Axis(4, 1.0, 0.0, None, None)])
+    p   = run(build, 'attr', 'json=y', src)
+    why = ''
+    try:
+        rep = json.loads(p.stdout, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+    except ValueError as exc:
+        rep = None
+        why = str(exc)
+    check('attr json=y on 1 nan inf -2 is strict json',
+          p.returncode == 0 and rep is not None, p.stderr if p.returncode else f'{why}: {p.stdout!r}')
+    if rep is None:
+        return
+    check('attr json=y writes nan and inf as the strings "nan" and "inf", and the finite ones as numbers',
+          rep['rms'] == 'nan' and rep['max'] == 'inf' and rep['min'] == -2 and rep['total'] == 4,
+          str(rep))
+    write_input(src, np.array([1.0, -np.inf], dtype='=f4'), [rsf.Axis(2, 1.0, 0.0, None, None)])
+    p = run(build, 'attr', 'json=y', src)
+    check('attr json=y writes -inf as the string "-inf"',
+          p.returncode == 0 and json.loads(p.stdout)['min'] == '-inf', p.stdout + p.stderr)
+
+
 def test_attr(build, work):
     rng = np.random.default_rng(20260828)
     arr = rng.standard_normal((3, 50)).astype('=f4')
@@ -1656,6 +1685,26 @@ def test_derived_origins(build, work):
 
 
 ## ---- put -----------------------------------------------------------
+
+def test_put_long_int(build, work):
+    '''
+    put read an integer with strtoll and did not check ERANGE, so one
+    past int64 was stored as 9223372036854775807 (issue #601). It is
+    now kept as typed, every digit, unquoted.
+    '''
+    src, out = work / 'pli_in.rsf', work / 'pli_out.rsf'
+    write_input(src, np.zeros((2, 8), dtype='=f4'),
+                [rsf.Axis(8, 1.0, 0.0, None, None), rsf.Axis(2, 1.0, 0.0, None, None)])
+    p = run(build, 'put', 'x=12345678901234567891', 'y=-99999999999999999999', 'z=42', src, out=out)
+    hdr = out.read_text(errors='replace') if p.returncode == 0 else ''
+    check('put keeps an integer past int64 as typed, and one inside it as before',
+          p.returncode == 0 and all(re.search(rf'(^|\s){re.escape(kv)}(\s|$)', hdr) for kv in
+                                    ('x=12345678901234567891', 'y=-99999999999999999999', 'z=42')),
+          p.stderr if p.returncode else hdr[-400:])
+    h = rsf.RsfFile(out).header if p.returncode == 0 else {}
+    check('the python reader reads the long integer back with every digit',
+          str(h.get('x')) == '12345678901234567891', str(h.get('x')))
+
 
 def test_put(build, work):
     rng = np.random.default_rng(20260902)
@@ -2738,6 +2787,43 @@ def test_file_key_tools(build, work):
     q      = call([build / 'gbdetrend', 'ft_in.rsf', 'ft_o.rsf', 'trendout=ft_x.rsf', 'out=ft_x.rsf'])
     check('[control] scale and detrend say the two sentences of the same-file rule',
           p.stderr == 'scale: ' + s_out and q.stderr == 'detrend: ' + s_side, f'{p.stderr!r} {q.stderr!r}')
+    ## [control] standard output to another file than the side output
+    ## writes both, as before (issue #610)
+    with open(work / 'ft_st_out.rsf', 'wb') as fh:
+        p = subprocess.run([str(build / 'gbdetrend'), 'ft_in.rsf', 'trendout=ft_st_trend.rsf', 'knot=2'],
+                           stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.PIPE, text=True, env=env, cwd=work)
+    check('[control] detrend trendout=t > o, two files, writes both',
+          p.returncode == 0 and (work / 'ft_st_out.rsf').stat().st_size > 0
+          and (work / 'ft_st_trend.rsf').exists(), f'exit {p.returncode}: {p.stderr[-300:]!r}')
+    for name in ('ft_st_out.rsf', 'ft_st_trend.rsf'):
+        (work / name).unlink(missing_ok=True)
+    ## [control] with the output in a file, standard output carries no
+    ## data, and a side output named as the file it is redirected to is
+    ## one file written once, by out= or by position, in C and in the
+    ## python tools' side_clash (the ultrareview of 2026-12-24). the
+    ## file's own name, since on macOS /dev/stdout stats as the device
+    for how in (['out=ft_st_out.rsf'], ['ft_st_out.rsf']):
+        with open(work / 'ft_st_trend.rsf', 'wb') as fh:
+            p = subprocess.run([str(build / 'gbdetrend'), 'ft_in.rsf', *how, 'trendout=ft_st_trend.rsf', 'knot=2'],
+                               stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.PIPE, text=True, env=env,
+                               cwd=work)
+        check(f'[control] detrend {how[0]} trendout=t > t writes the trend to t',
+              p.returncode == 0 and (work / 'ft_st_out.rsf').stat().st_size > 0
+              and (work / 'ft_st_trend.rsf').stat().st_size > 0, f'exit {p.returncode}: {p.stderr[-300:]!r}')
+        for name in ('ft_st_out.rsf', 'ft_st_trend.rsf'):
+            (work / name).unlink(missing_ok=True)
+    probe = ('import sys; from gabbro.cliargs import side_clash; '
+             'sys.stderr.write(repr([side_clash(o, p, ["qout"]) for o, p in ('
+             '({"out": "o.rsf", "qout": "ft_st_py.txt"}, ["in.rsf"]), '
+             '({"qout": "ft_st_py.txt"}, ["in.rsf", "o.rsf"]), '
+             '({"qout": "ft_st_py.txt"}, ["in.rsf"]))]))')
+    with open(work / 'ft_st_py.txt', 'wb') as fh:
+        p = subprocess.run([sys.executable, '-B', '-c', probe], stdin=subprocess.DEVNULL, stdout=fh,
+                           stderr=subprocess.PIPE, text=True, cwd=work,
+                           env=dict(env, PYTHONPATH=str(HERE.parent.parent / 'python')))
+    check('[control] side_clash refuses the file stdout goes to only when the output goes there too',
+          p.returncode == 0 and p.stderr == "[None, None, ('qout', 'ft_st_py.txt')]", p.stderr[-300:])
+    (work / 'ft_st_py.txt').unlink(missing_ok=True)
     before = sorted(f.name for f in work.iterdir())
 
     def refused(what, argv, want, stdin=None):
@@ -2753,6 +2839,11 @@ def test_file_key_tools(build, work):
         for f in work.iterdir():
             if f.name not in before:
                 f.unlink()
+
+    def to_stdout(argv, name):
+        with open(work / name, 'wb') as fh:
+            return subprocess.run([str(a) for a in argv], stdin=subprocess.DEVNULL, stdout=fh,
+                                  stderr=subprocess.PIPE, text=True, env=env, cwd=work)
 
     for tool, params in sorted(keys.items()):
         d     = json.loads(call([build / f'gb{tool}', '--describe']).stdout)
@@ -2788,6 +2879,17 @@ def test_file_key_tools(build, work):
             for what, argv, val in forms:
                 refused(f'{tool} {key}= {what} is refused in the sentence of a side output, and nothing is written',
                         argv, said % val)
+            ## the file standard output is redirected to, which the shell
+            ## made before the tool ran: the output replaced the side
+            ## output at exit 0 (issue #610)
+            st = work / 'ft_st.rsf'
+            p  = to_stdout([build / 'gb', tool, *pos, f'{key}=ft_st.rsf'], st.name)
+            check(f'{tool} {key}= the file standard output goes to is refused in the sentence of a side output, '
+                  f'and nothing is written',
+                  p.returncode == 1 and p.stderr == said % 'ft_st.rsf' and st.stat().st_size == 0
+                  and all(f.read_bytes() == b for f, b in keep.items()),
+                  f'exit {p.returncode}, {st.stat().st_size} bytes: {p.stderr[-300:]!r}')
+            st.unlink()
         ## two side outputs of one call that name one file: the second
         ## written won at exit 0, and the call could never give both.
         ## the later of the two in the tool's table is the one named.
@@ -4236,6 +4338,150 @@ def test_agc(build, work):
           p.returncode == 0 and np.all(read_output(out) == 0.0), p.stderr)
     p = run(build, 'agc', 'rect1=6', srcs, out=out)
     check('agc F04 refuses a window of 11 on 10 samples', p.returncode != 0)
+
+
+## ---- a parameter a tool computes with is finite -------------------
+## agc level=, deco eps= and mutter v0= (through its slope 1/v0) were
+## taken when not finite: agc and mutter wrote inf or nan at exit 0,
+## and deco blamed singular normal equations (issues #600, #602, #608).
+## the refusal quotes the value as typed.
+
+def test_agc_level_finite(build, work):
+    src, out = work / 'agcl_in.rsf', work / 'agcl_out.rsf'
+    write_input(src, np.ones((2, 8), dtype='=f4'),
+                [rsf.Axis(8, 1.0, 0.0, None, None), rsf.Axis(2, 1.0, 0.0, None, None)])
+    for v in ('inf', 'nan'):
+        p = run(build, 'agc', 'rect1=3', f'level={v}', src, out=out)
+        check(f'agc refuses level={v} and writes nothing',
+              p.returncode == 1 and p.stderr == f'agc: level={v} is not finite\n' and not out.exists(),
+              f'exit {p.returncode}: {p.stderr!r}')
+    p = run(build, 'agc', 'rect1=3', 'level=2', src, out=out)
+    check('[control] agc level=2 on ones writes twos',
+          p.returncode == 0 and np.allclose(read_output(out), 2.0), p.stderr)
+
+
+def test_deco_eps_finite(build, work):
+    rng      = np.random.default_rng(20261224)
+    src, out = work / 'decoe_in.rsf', work / 'decoe_out.rsf'
+    write_input(src, rng.standard_normal((2, 32)).astype('=f4'),
+                [rsf.Axis(32, 0.004, 0.0, 'Time', 's'), rsf.Axis(2, 1.0, 0.0, None, None)])
+    for v in ('nan', 'inf'):
+        p = run(build, 'deco', 'nf=2', f'eps={v}', src, out=out)
+        check(f'deco refuses eps={v} as not finite, not as singular equations, and writes nothing',
+              p.returncode == 1 and p.stderr == f'deco: eps={v} is not finite\n' and not out.exists(),
+              f'exit {p.returncode}: {p.stderr!r}')
+    p = run(build, 'deco', 'nf=2', 'eps=0.01', src, out=out)
+    check('[control] deco eps=0.01 runs', p.returncode == 0 and out.exists(), p.stderr)
+
+
+def test_mutter_v0_slope(build, work):
+    src, out = work / 'mutv_in.rsf', work / 'mutv_out.rsf'
+    write_input(src, np.ones((3, 16), dtype='=f4'),
+                [rsf.Axis(16, 0.004, 0.0, 'Time', 's'), rsf.Axis(3, 10.0, 0.0, 'Offset', 'm')])
+    p = run(build, 'mutter', 'v0=1e-320', 'tlen=1', src, out=out)
+    check('mutter refuses a v0 whose slope 1/v0 is not finite, and writes nothing',
+          p.returncode == 1 and not out.exists()
+          and p.stderr == 'mutter: v0=1e-320 is too small a velocity: its slope 1/v0 is not finite\n',
+          f'exit {p.returncode}: {p.stderr!r}')
+    p = run(build, 'mutter', 'v0=1500', 'tlen=1', src, out=out)
+    check('[control] mutter v0=1500 runs and writes no nan',
+          p.returncode == 0 and np.all(np.isfinite(read_output(out))), p.stderr)
+
+
+## ---- agc's boxes from their own samples ----------------------------
+## each box was a difference of two prefix sums over the whole line, so
+## one nan zeroed every later sample, and after loud samples the quiet
+## ones lost their squares to the rounding of the prefix and got no
+## gain, on axis 1 and on a slower axis through the running sums of
+## its slide (issue #617). now each box is summed from its own samples.
+
+def agc_boxes(arr, rect):
+    '''agc by explicit clipped boxes in float64: arr is (..., n2, n1)
+    with rect (r1, r2, ...) from the fastest axis.'''
+    x  = arr.astype('=f8')
+    ss = x * x
+    cn = np.ones_like(ss)
+    for k, r in enumerate(rect):
+        ax = x.ndim - 1 - k
+        if r == 1:
+            continue
+        n  = x.shape[ax]
+        for s in (ss, cn):
+            src = np.moveaxis(s, ax, 0).copy()
+            dst = np.moveaxis(s, ax, 0)
+            for i in range(n):
+                lo, hi = max(0, i - r + 1), min(n - 1, i + r - 1)
+                dst[i] = src[lo:hi + 1].sum(axis=0)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        return np.where(ss > 0, x / np.sqrt(ss / cn), 0.0)
+
+
+def test_agc_boxes(build, work):
+    src, out = work / 'agcb_in.rsf', work / 'agcb_out.rsf'
+    t1 = rsf.Axis(12, 1.0, 0.0, None, None)
+    one = rsf.Axis(1, 1.0, 0.0, None, None)
+
+    ## a nan zeroes the boxes that hold it, and no other
+    v = np.ones((1, 12), dtype='=f4')
+    v[0, 5] = np.nan
+    write_input(src, v, [t1, one])
+    p   = run(build, 'agc', 'rect1=3', src, out=out)
+    exp = np.ones(12)
+    exp[3:8] = 0.0
+    check('agc rect1=3: one nan zeroes samples 3 to 7, the boxes that hold it, and leaves the rest 1',
+          p.returncode == 0 and np.array_equal(read_output(out).reshape(-1), exp),
+          p.stderr if p.returncode else f'{read_output(out).reshape(-1)}')
+
+    ## after 1000 samples of 1e9 the ones that follow still get gain
+    v = np.ones((1, 1040), dtype='=f4')
+    v[0, :1000] = 1e9
+    write_input(src, v, [rsf.Axis(1040, 1.0, 0.0, None, None), one])
+    p = run(build, 'agc', 'rect1=5', src, out=out)
+    check('agc rect1=5: the quiet samples after 1000 of 1e9 are at level 1',
+          p.returncode == 0 and np.array_equal(read_output(out).reshape(-1)[1004:], np.ones(36)),
+          p.stderr if p.returncode else f'{read_output(out).reshape(-1)[1030:]}')
+
+    ## the same on axis 2, through the slide
+    v = np.ones((12, 4), dtype='=f4')
+    v[5, 0] = np.nan
+    write_input(src, v, [rsf.Axis(4, 1.0, 0.0, None, None), t1])
+    p   = run(build, 'agc', 'rect2=3', src, out=out)
+    exp = np.ones((12, 4))
+    exp[3:8, 0] = 0.0
+    check('agc rect2=3: one nan zeroes traces 3 to 7 of its sample, and leaves the rest 1',
+          p.returncode == 0 and np.array_equal(read_output(out), exp),
+          p.stderr if p.returncode else f'{read_output(out)[:, 0]}')
+    v = np.ones((1040, 2), dtype='=f4')
+    v[:1000] = 1e9
+    write_input(src, v, [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(1040, 1.0, 0.0, None, None)])
+    p = run(build, 'agc', 'rect2=5', src, out=out)
+    check('agc rect2=5: the quiet traces after 1000 of 1e9 are at level 1',
+          p.returncode == 0 and np.array_equal(read_output(out)[1004:], np.ones((36, 2))),
+          p.stderr if p.returncode else f'{read_output(out)[1030:]}')
+
+    ## random data against explicit boxes, a slow axis of one block, of
+    ## whole blocks and of a cut last block (L = 7)
+    rng = np.random.default_rng(20261224)
+    for n2 in (7, 14, 23):
+        for rect in ((3, 4), (1, 4), (3, 1)):
+            v = (rng.standard_normal((3, n2, 9)) * 10.0 ** rng.uniform(-3, 3, (3, n2, 1))).astype('=f4')
+            write_input(src, v, [rsf.Axis(9, 1.0, 0.0, None, None), rsf.Axis(n2, 1.0, 0.0, None, None),
+                                 rsf.Axis(3, 1.0, 0.0, None, None)])
+            p   = run(build, 'agc', f'rect1={rect[0]}', f'rect2={rect[1]}', src, out=out)
+            exp = agc_boxes(v, rect)
+            got = read_output(out) if p.returncode == 0 else None
+            check(f'agc rect1={rect[0]} rect2={rect[1]} on {n2} traces equals explicit boxes',
+                  got is not None and np.allclose(got, exp, rtol=1e-6, atol=1e-6),
+                  p.stderr if got is None else f'max diff {np.abs(got - exp).max()}')
+    v = rng.standard_normal((5, 4, 9)).astype('=f4')
+    write_input(src, v, [rsf.Axis(9, 1.0, 0.0, None, None), rsf.Axis(4, 1.0, 0.0, None, None),
+                         rsf.Axis(5, 1.0, 0.0, None, None)])
+    p   = run(build, 'agc', 'rect1=2', 'rect2=2', 'rect3=3', src, out=out)
+    exp = agc_boxes(v, (2, 2, 3))
+    got = read_output(out) if p.returncode == 0 else None
+    check('agc rect1=2 rect2=2 rect3=3 equals explicit boxes',
+          got is not None and np.allclose(got, exp, rtol=1e-6, atol=1e-6),
+          p.stderr if got is None else f'max diff {np.abs(got - exp).max()}')
 
 
 ## ---- gain ----------------------------------------------------------
@@ -6759,6 +7005,46 @@ def velan_ref(arr, t, x, vgrid, rect, direct=False):
     return out
 
 
+def test_velan_float_blocks(build, work):
+    '''
+    A float gather's window sums were differences of prefix sums over
+    the whole trace, so after loud samples a quiet window scored 0
+    (issue #622). They are now the double gather's blocked sums, and a
+    float panel is the double one narrowed, to the bit.
+    '''
+    n1, n2 = 400, 4
+    loud   = np.ones((n2, n1), dtype='=f4')
+    loud[:, :100] = 1e9
+    axes   = [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'), rsf.Axis(n2, 1.0, 0.0, 'Offset', 'm')]
+    src, src8 = work / 'vfb_loud.rsf', work / 'vfb_loud8.rsf'
+    out, out8 = work / 'vfb_out.rsf', work / 'vfb_out8.rsf'
+    write_input(src, loud, axes)
+    write_double(src8, loud.astype('=f8'), axes)
+    args = ['v0=100000', 'dv=1', 'nv=1', 'rect=5']
+    p = run(build, 'velan', *args, src, out=out)
+    q = run(build, 'velan', *args, src8, out=out8)
+    check('velan on the loud gather runs, float and double', p.returncode == 0 and q.returncode == 0,
+          p.stderr + q.stderr)
+    if p.returncode or q.returncode:
+        return
+    got = read_output(out).reshape(-1)
+    check('velan: a quiet window of a float gather after loud samples scores 1, as the double one does',
+          np.array_equal(got[380:385], np.ones(5, dtype='=f4')), f'{got[380:385]}')
+    rng = np.random.default_rng(20261224)
+    arr = (rng.standard_normal((2, 12, 120)) * 10.0 ** rng.uniform(-2, 2, (2, 12, 1))).astype('=f4')
+    axes = [rsf.Axis(120, 0.004, 0.0, 'Time', 's'), rsf.Axis(12, 25.0, 50.0, 'Offset', 'm'),
+            rsf.Axis(2, 1.0, 0.0, None, None)]
+    write_input(src, arr, axes)
+    write_double(src8, arr.astype('=f8'), axes)
+    args = ['v0=1500', 'dv=100', 'nv=8', 'rect=7']
+    p = run(build, 'velan', *args, src, out=out)
+    q = run(build, 'velan', *args, src8, out=out8)
+    check('velan: a float panel is the double one narrowed, to the bit',
+          p.returncode == 0 and q.returncode == 0
+          and np.array_equal(read_output(out), read_output(out8).astype('=f4')),
+          p.stderr + q.stderr)
+
+
 def test_velan(build, work):
     rng = np.random.default_rng(20260923)
     n1, n2, d1, d2 = 50, 6, 0.004, 50.0
@@ -6990,6 +7276,48 @@ def slant_adj(mm, t, x, p):
             np.add.at(out[j], m, (1 - f) * src)
             np.add.at(out[j], m + 1, f * src)
     return out[:, 1:-1]
+
+
+def test_slant_double_sums(build, work):
+    '''
+    A float gather's lines were summed into float, so small traces
+    beside a loud one were lost (issue #623). They are summed in
+    double for either type, and a float panel is the double one
+    narrowed, to the bit, the forward and inv=y alike.
+    '''
+    g = np.ones((65, 4), dtype='=f4')
+    g[0] = 1e8
+    axes = [rsf.Axis(4, 0.004, 0.0, 'Time', 's'), rsf.Axis(65, 1.0, 0.0, 'Offset', 'm')]
+    src, src8 = work / 'sds_g.rsf', work / 'sds_g8.rsf'
+    out, out8 = work / 'sds_f.rsf', work / 'sds_f8.rsf'
+    write_input(src, g, axes)
+    p = run(build, 'slant', 'p0=0', 'dp=1', 'np=1', src, out=out)
+    check('slant: one trace of 1e8 and 64 of 1 stack at slope 0 to 100000064',
+          p.returncode == 0 and np.array_equal(read_output(out).reshape(-1), np.full(4, 100000064.0, '=f4')),
+          p.stderr if p.returncode else f'{read_output(out).reshape(-1)}')
+    rng = np.random.default_rng(20261224)
+    arr = (rng.standard_normal((48, 64)) * 10.0 ** rng.uniform(-3, 3, (48, 1))).astype('=f4')
+    axes = [rsf.Axis(64, 0.004, 0.0, 'Time', 's'), rsf.Axis(48, 10.0, 0.0, 'Offset', 'm')]
+    write_input(src, arr, axes)
+    write_double(src8, arr.astype('=f8'), axes)
+    fwd = ['p0=-0.0005', 'dp=0.00002', 'np=50']
+    p = run(build, 'slant', *fwd, src, out=out)
+    q = run(build, 'slant', *fwd, src8, out=out8)
+    check('slant: a float panel is the double one narrowed, to the bit',
+          p.returncode == 0 and q.returncode == 0
+          and np.array_equal(read_output(out), read_output(out8).astype('=f4')), p.stderr + q.stderr)
+    if p.returncode or q.returncode:
+        return
+    pd     = work / 'sds_pd.rsf'
+    bf, bd = work / 'sds_bf.rsf', work / 'sds_bd.rsf'
+    pf     = out
+    p = run(build, 'dd', 'type=double', out, out=pd)
+    check('[control] dd widens the panel, keys and all', p.returncode == 0, p.stderr)
+    p = run(build, 'slant', 'inv=y', pf, out=bf)
+    q = run(build, 'slant', 'inv=y', pd, out=bd)
+    check('slant inv=y: a float adjoint is the double one narrowed, to the bit',
+          p.returncode == 0 and q.returncode == 0
+          and np.array_equal(read_output(bf), read_output(bd).astype('=f4')), p.stderr + q.stderr)
 
 
 def test_slant(build, work):
@@ -7321,6 +7649,19 @@ def test_nmo_x(build, work):
         check('nmo x= moves a ramp laid on hyperbolas at irregular offsets to its zero-offset time',
               live.sum() > 100 and np.allclose(got[live], flat[live], rtol=0, atol=2e-3),
               f'{live.sum()} samples, max diff {np.max(np.abs(got[live] - flat[live]))}')
+
+    ## a velocity rising from zero time folds the corner at the far
+    ## offsets, and the line that says so names the offset x= gives, as
+    ## the band line and inmo's lines do, not o2 + j d2 (issue #587)
+    csrc, cout = work / 'nmo_x_corner.rsf', work / 'nmo_x_corner_out.rsf'
+    write_input(csrc, rng.standard_normal((1, xoff.size, 60)).astype('=f4'),
+                [rsf.Axis(60, 0.004, 0.0, 'Time', 's'), rsf.Axis(xoff.size, 1.0, 0.0, None, None)])
+    p    = run(build, 'nmo', f'vel={vsrc}', f'x={xsrc}', csrc, out=cout)
+    xf   = xoff.astype('=f4').astype('=f8')
+    want = nmo_corner_line(t, xf, vel)
+    check('nmo x= names the offset x= gives in its folded-corner line',
+          p.returncode == 0 and want is not None and p.stderr == nmo_stderr(t, xf, vel),
+          f'wanted "{want}": {p.stderr}')
 
     ## a nan offset is refused, as a nan o2 or d2 is
     nsrc = work / 'nmo_x_nan.rsf'
@@ -7654,6 +7995,36 @@ def test_slant_x(build, work):
     check('slant inv=y refuses an x= whose count is not the traces it restores',
           p.returncode == 1 and p.stderr == f'slant: x= holds {X_KEEP.size - 1} offsets for '
           f'{X_KEEP.size} traces\n' and not out.exists(), p.stderr)
+
+
+## ---- slant inv=y on a gather with d2=0 -----------------------------
+## a gather read from SU or SEG-Y often has d2=0 and its offsets in a
+## file: the forward with x= records slant_d2=0, and the adjoint
+## refused its own panel as "empty" (issue #607). with x= the offsets
+## are x='s and dx goes into the header alone; without x= a dx of 0
+## is refused, by what it is.
+
+def test_slant_inv_d2_zero(build, work):
+    rng  = np.random.default_rng(20261224)
+    n1   = 16
+    g, x = work / 'slz_g.rsf', work / 'slz_x.rsf'
+    f, b = work / 'slz_f.rsf', work / 'slz_b.rsf'
+    nb   = work / 'slz_nb.rsf'
+    write_input(g, rng.standard_normal((3, n1)).astype('=f4'),
+                [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'), rsf.Axis(3, 0.0, 0.0, 'Offset', 'm')])
+    write_input(x, np.array([100.0, 250.0, 400.0], dtype='=f4'), [rsf.Axis(3, 1.0, 0.0, None, None)])
+    p = run(build, 'slant', f'x={x}', 'p0=-0.0004', 'dp=0.0002', 'np=5', g, out=f)
+    check('slant x= on a gather with d2=0 runs', p.returncode == 0, p.stderr)
+    if p.returncode:
+        return
+    q = run(build, 'slant', 'inv=y', f'x={x}', f, out=b)
+    check('slant inv=y x= restores its own panel of a gather with d2=0',
+          q.returncode == 0 and rsf.RsfFile(b).axes[1].n == 3, f'exit {q.returncode}: {q.stderr!r}')
+    r = run(build, 'slant', 'inv=y', f, out=nb)
+    check('slant inv=y without x= on that panel refuses dx=0 by what it is, and writes nothing',
+          r.returncode == 1 and not nb.exists()
+          and r.stderr.endswith('slant: the offset axis to restore has dx=0; give x= for its offsets\n'),
+          f'exit {r.returncode}: {r.stderr!r}')
 
 
 ## ---- the trace axis of a SEG-Y read --------------------------------
@@ -9198,6 +9569,44 @@ def test_eventmask(build, work):
           and out_format(mout) == 'native_float', p.stderr)
 
 
+def test_winselect_nan(build, work):
+    '''
+    A nan window has no rank (issue #630): the comparator returned 0
+    for it, so qsort's order was undefined and the windows kept were
+    arbitrary, or the level was nan and the tool refused. It is left
+    out of the level and never kept; the windows kept are those the
+    other windows rank.
+    '''
+    rng = np.random.default_rng(20261224)
+    n1, nw = 40, 12
+    src, out, kout = work / 'wsn_in.rsf', work / 'wsn_out.rsf', work / 'wsn_idx.rsf'
+    axes = [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'), rsf.Axis(1, 1.0, 0.0, None, None),
+            rsf.Axis(nw, 1.0, 0.0, 'Window', 's')]
+    bad = 0
+    for trial in range(20):
+        arr = (rng.standard_normal((nw, 1, n1)) * rng.uniform(0.5, 5.0, (nw, 1, 1))).astype('=f4')
+        w   = int(rng.integers(nw))
+        arr[w, 0, int(rng.integers(n1))] = np.nan
+        write_input(src, arr, axes)
+        rms   = np.sqrt(np.mean(arr.astype('=f8') ** 2, axis=(1, 2)))
+        rest  = np.delete(rms, w)
+        for keep in (20, 50, 80):
+            level = np.percentile(rest, keep)
+            idx   = np.nonzero(rms <= level)[0]
+            p     = run(build, 'winselect', f'keep={keep}', f'keepout={kout}', src, out=out)
+            if p.returncode != 0 or not np.array_equal(read_output(kout), idx):
+                bad += 1
+    check('winselect with one nan window keeps the windows the other eleven rank, in 60 calls',
+          bad == 0, f'{bad} of 60 differ or refuse')
+    arr = np.full((3, 1, n1), np.nan, dtype='=f4')
+    write_input(src, arr, axes[:2] + [rsf.Axis(3, 1.0, 0.0, 'Window', 's')])
+    none = work / 'wsn_none.rsf'
+    p    = run(build, 'winselect', 'keep=50', src, out=none)
+    check('winselect refuses an input whose every window is nan, by what it is',
+          p.returncode == 1 and p.stderr == 'winselect: every window left has a nan statistic, so none can be '
+          'ranked\n' and not none.exists(), f'exit {p.returncode}: {p.stderr!r}')
+
+
 def test_winselect(build, work):
     rng = np.random.default_rng(20260916)
     n1, n2 = 50, 4
@@ -9483,6 +9892,25 @@ def spline_trend_ref(y, knot_samples, smooth_samples, npass, conv):
         if np.sqrt(np.mean(s ** 2)) <= conv * max(np.sqrt(np.mean(y ** 2)), 1e-30):
             break
     return trend
+
+
+def test_detrend_knot_between(build, work):
+    '''
+    smooth=0 took the sample nearest each knot, so a knot between
+    samples left a line's slope times the distance in the residual
+    (issue #616). The knot value is now the trace there, linear between
+    the samples on either side, and a line comes off at any spacing.
+    '''
+    n1, d1 = 600, 0.5
+    src, out = work / 'dkb_in.rsf', work / 'dkb_out.rsf'
+    line = (0.01 * d1 * np.arange(n1) + 3.0).astype('=f4')
+    write_input(src, line[None, :], [rsf.Axis(n1, d1, 0.0, 'Time', 's'), rsf.Axis(1, 1.0, 0.0, None, None)])
+    for knot in ('17.3', '17.5', '11.1'):
+        p = run(build, 'detrend', f'knot={knot}', 'smooth=0', src, out=out)
+        got = read_output(out) if p.returncode == 0 else None
+        check(f'detrend knot={knot} smooth=0 takes a line off to float rounding',
+              got is not None and np.abs(got).max() < 1e-5,
+              p.stderr if got is None else f'max residual {np.abs(got).max()}')
 
 
 def test_detrend(build, work):
@@ -16566,6 +16994,8 @@ def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref, stackr=800.0, stac
     dist  = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])
     acc   = np.zeros((2, len(fks), ny, nx, 10))
     sec   = np.zeros((len(fks), ny, nx), dtype=int)
+    srcs  = np.zeros((2, len(fks), ny, nx), dtype=int)     # sources reaching each cell
+    last  = np.full((2, len(fks), ny, nx), -1)
     for m in range(n):
         rr   = dist[m]
         x    = (vol[m].astype('=f4') if f32 else vol[m]).astype('=f8')
@@ -16651,18 +17081,21 @@ def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref, stackr=800.0, stac
                     c2, s2 = np.cos(2 * psi), np.sin(2 * psi)
                     acc[which, k, iy, ix] += [1, c2, s2, s, s * c2, s * s2, c2 * c2, s2 * s2,
                                               c2 * s2, s * s]
+                    if last[which, k, iy, ix] != m:
+                        last[which, k, iy, ix] = m
+                        srcs[which, k, iy, ix] += 1
                     if which == 0:
                         sec[k, iy, ix] |= 1 << min(max(int(np.floor((psi + np.pi) /
                                                                     (2 * np.pi) * 8)), 0), 7)
     out = {key: np.zeros((len(fks), ny, nx)) for key in EK_KEYS}
-    out['hits'] = acc[0, ..., 0].copy()
+    out['hits'] = srcs[0].astype(float)
     need = int(cov * 8.0 + 0.999)
     for which, (vk, sk, ak, fk_) in enumerate((('phase', 'scatter', 'anis', 'fast'),
                                               ('group', 'groupscatter', 'groupanis',
                                                'groupfast'))):
         for idx in np.ndindex(len(fks), ny, nx):
             A = acc[(which,) + idx]
-            if A[0] < nmin:
+            if srcs[(which,) + idx] < nmin:
                 continue
             s0  = A[3] / A[0]
             var = A[9] / A[0] - s0 * s0
@@ -16707,6 +17140,42 @@ def ek_run(build, work, tag, vp, rp, *args, threads=None, side=True):
         return p, None
     keys = EK_KEYS if side else ('phase',)
     return p, {k: read_output(outs[k]) for k in keys}
+
+
+def test_eikonal_hits_sources(build, work):
+    ## hitsout= and nmin= count sources, not station fits: they added 1
+    ## for each station's fit, so 25 sources gave a cell 173 hits and
+    ## one source with nmin=2 mapped every cell (issue #677)
+    xsrc, ysrc, c = 3172.0, 1324.0, 1000.0
+    gx, gy = np.meshgrid(np.arange(5) * 200.0, np.arange(5) * 200.0)
+    xy  = np.column_stack([gx.ravel(), gy.ravel()])
+    n   = len(xy)
+    o1, dt, n1 = -10.0, 0.02, 1001
+    lag = o1 + dt * np.arange(n1)
+    d   = np.hypot(xy[:, 0] - xsrc, xy[:, 1] - ysrc)
+    vol = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(n):
+            if r != m:
+                vol[m, r] = ek_wavelet(lag, (d[m] - d[r]) / c, 4.0, 0.5)
+    rp   = sl_recs(work, 'ekh', xy)
+    vp   = sl_volume(work, 'ekh', vol, o1, dt)
+    cp   = ft_curve(work, 'ekh', [1.0, 8.0], [1000.0, 1000.0])
+    base = [f'ref={cp}', 'fmin=4', 'fmax=4', 'nf=1', 'vmin=500', 'vmax=2000', 'phi0=0',
+            'srcmode=point', f'xsrc={xsrc}', f'ysrc={ysrc}', 't0mute=0',
+            'nx=2', 'ny=2', 'dx=500', 'dy=500', 'ox=-50', 'oy=-50']
+    p, got = ek_run(build, work, 'ekh_all', vp, rp, *base, 'nmin=3')
+    hits = None if got is None else got['hits'].ravel()
+    check('eikonal hitsout= of 25 sources counts sources: each cell at most 25, some cell above 3',
+          hits is not None and hits.max() <= n and hits.max() > 3, p.stderr if hits is None else hits)
+    p, got = ek_run(build, work, 'ekh_one', vp, rp, *base, 'nmin=2', 'master=12')
+    ok = got is not None
+    check('eikonal one source with nmin=2 maps no cell, and its hits are at most 1',
+          ok and got['hits'].max() <= 1 and not got['phase'].any() and ' 0 of 4 cells' in p.stderr,
+          p.stderr if not ok else f"hits {got['hits'].ravel()}, map {got['phase'].ravel()}")
+    p, got = ek_run(build, work, 'ekh_one1', vp, rp, *base, 'nmin=1', 'master=12')
+    check('[control] eikonal one source with nmin=1 maps the cells it reaches',
+          got is not None and got['phase'].any(), p.stderr)
 
 
 def test_eikonal(build, work):
@@ -16845,9 +17314,11 @@ def test_eikonal(build, work):
     write_double(rq, xy32, axr)
     write_double(cq, curve, axc)
     tms = {}
+    ## one master is one source: nmin=1 maps its cells (issue #677)
+    one = [x for x in base if not x.startswith('nmin=')] + ['nmin=1']
     for tag, rx, cx in (('f', rp, cp), ('q', rq, cq)):
         tf6 = work / f'ek6_{tag}_times.rsf'
-        p, got = ek_run(build, work, f'e6{tag}', vp, rx, *base, f'ref={cx}', 'stackr=300',
+        p, got = ek_run(build, work, f'e6{tag}', vp, rx, *one, f'ref={cx}', 'stackr=300',
                         'master=24', f'timesout={tf6}')
         if got is not None:
             tms[tag] = (got, read_output(tf6), out_format(tf6))
@@ -17552,6 +18023,44 @@ def test_timeshift(build, work):
     pr  = run(build, 'timeshift', src, out=work / 'ts_t6c_o.rsf')
     check('timeshift T6 a call with no shifts= is refused', pr.returncode == 1 and 'shifts=' in pr.stderr
           and not (work / 'ts_t6c_o.rsf').exists(), pr.stderr)
+
+
+def test_pickheatmap_ref_zero_bins(build, work):
+    ## the curve pickpanel writes, zero outside its range, taken as ref=:
+    ## its zero bins were read as a reference of 0 m/s and the picks
+    ## there lost or moved; now they are left out and counted, as ftan,
+    ## eikonal and pickdisp read the same file (issue #680)
+    A   = rsf.Axis
+    nz  = 28
+    fq  = 0.5 + 0.25 * np.arange(nz)
+    dp  = work / 'hmz_dots.rsf'
+    with rsf.create(dp, axes=[A(nz), A(1), A(1)], dtype='complex64',
+                    data_format='native_complex') as w:
+        w.array[:] = (fq + 1j * 840.0).reshape(1, 1, nz)
+    pp  = work / 'hmz_pairs.rsf'
+    write_input(pp, np.array([[0, 1, 0, 0, 2000, 0]], '=f4'), [A(6), A(1)])
+    cv  = np.where((np.arange(nz) >= 6) & (np.arange(nz) < 20), 840.0, 0.0)
+    cps = {}
+    for tag, v in (('curve', cv), ('flat', np.full(nz, 840.0)), ('none', np.zeros(nz))):
+        cps[tag] = work / f'hmz_{tag}.rsf'
+        write_input(cps[tag], v.astype('=f4'), [A(nz, 0.25, 0.5, 'Frequency', 'Hz')])
+    P   = ['pairs=' + str(pp), 'fmin=0.5', 'fmax=7.25', 'nf=28']
+    p, pk, _, rv = hm_run(build, work, 'hmz_c', dp, *P, f'ref={cps["curve"]}')
+    p2, pk2, _, _ = hm_run(build, work, 'hmz_f', dp, *P, f'ref={cps["flat"]}')
+    ok = pk is not None and pk2 is not None
+    check('pickheatmap ref= of a pickpanel curve says on stderr that its zero bins are left out',
+          ok and f'ref={cps["curve"]}: 14 of its 28 frequency bins are zero, outside the curve, '
+          f'and left out\n' in p.stderr, p.stderr)
+    check('pickheatmap ref= of a pickpanel curve: no reference of 0 m/s, the curve held at its ends',
+          ok and np.allclose(rv, 840.0), rv)
+    check('pickheatmap ref= of a pickpanel curve picks as the curve without its zero bins does',
+          ok and np.array_equal(pk, pk2) and np.all(pk > 0), (pk, pk2) if ok else p.stderr + p2.stderr)
+    out = work / 'hmz_none_out.rsf'
+    p   = run(build, 'pickheatmap', *P, f'ref={cps["none"]}', dp, out=out)
+    check('pickheatmap refuses a ref= zero at every frequency and writes nothing',
+          p.returncode == 1 and not out.exists()
+          and p.stderr == 'pickheatmap: ref= is zero at every frequency: no curve to follow\n',
+          f'exit {p.returncode}: {p.stderr!r}')
 
 
 def test_pickheatmap(build, work):
@@ -22635,6 +23144,7 @@ def main():
         test_smooth(build, work)
         test_in_keys(build, work)
         test_attr(build, work)
+        test_attr_json_nonfinite(build, work)
         test_report_output(build, work)
         test_cat(build, work)
         test_transp(build, work)
@@ -22642,6 +23152,7 @@ def main():
         test_reverse(build, work)
         test_derived_origins(build, work)
         test_put(build, work)
+        test_put_long_int(build, work)
         test_scale(build, work)
         test_scale_l2(build, work)
         test_add(build, work)
@@ -22668,12 +23179,15 @@ def main():
         test_fft3(build, work)
         test_taper(build, work)
         test_agc(build, work)
+        test_agc_level_finite(build, work)
+        test_agc_boxes(build, work)
         test_gain(build, work)
         test_clip(build, work)
         test_threshold(build, work)
         test_cut(build, work)
         test_mask(build, work)
         test_mutter(build, work)
+        test_mutter_v0_slope(build, work)
         test_resamp(build, work)
         test_stretch(build, work)
         test_wavelet(build, work)
@@ -22686,24 +23200,29 @@ def main():
         test_filter(build, work)
         test_envelope(build, work)
         test_deco(build, work)
+        test_deco_eps_finite(build, work)
         test_nmo(build, work)
         test_inmo(build, work)
         test_inmo_blocks(build, work)
         test_velan(build, work)
+        test_velan_float_blocks(build, work)
         test_dix(build, work)
         test_slant(build, work)
+        test_slant_double_sums(build, work)
         test_nmo_x(build, work)
         test_inmo_x(build, work)
         test_mutter_x(build, work)
         test_mutter_tmute(build, work)
         test_velan_x(build, work)
         test_slant_x(build, work)
+        test_slant_inv_d2_zero(build, work)
         test_trace_axis(build, work)
         test_pwd(build, work)
         test_dip(build, work)
         test_pwsmooth(build, work)
         test_eventmask(build, work)
         test_winselect(build, work)
+        test_winselect_nan(build, work)
         test_deburst(build, work)
         test_psd(build, work)
         test_dispersion(build, work)
@@ -22733,7 +23252,9 @@ def main():
         test_geometry(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
+        test_eikonal_hits_sources(build, work)
         test_pickheatmap(build, work)
+        test_pickheatmap_ref_zero_bins(build, work)
         test_matchfilter(build, work)
         test_pickclean(build, work)
         test_timeshift(build, work)
@@ -22757,6 +23278,7 @@ def main():
         test_datavec(build, work)
         test_refrhead(build, work)
         test_detrend(build, work)
+        test_detrend_knot_between(build, work)
         test_threads(build, work)
         test_offgather(build, work)
         test_offgather_hand(build, work)
