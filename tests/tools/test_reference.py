@@ -18553,6 +18553,54 @@ def test_pickclean(build, work):
         pr = run(build, 'pickclean', *args, work / 'pc_c4.rsf', out=bad)
         check(f'pickclean C5 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
 
+    ## C6: a span= that is not a positive number or inf is refused in one line that points at the manual, before
+    ## any output
+    said = ('pickclean: span={} must be a positive number, or inf for the whole curve: a band of frequency in the '
+            'units of axis 1, of the slope\'s line and the running median, 8 bins when not given; "Frequency and '
+            'span" in the manual says how to choose it\n')
+    for tok in ('nan', '0', '-1'):
+        bad = work / 'pc_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'pickclean', 'dev=0.1', f'span={tok}', work / 'pc_c4.rsf', out=bad)
+        check(f'pickclean C6 refuses span={tok} in one line, with no output left',
+              pr.returncode == 1 and pr.stderr == said.format(tok) and not bad.exists(),
+              f'exit {pr.returncode}: {pr.stderr}')
+
+    ## C7: a span of twice the curve's width or more: every pick's window holds both ends, and from 2n - 1 picks on
+    ## its median is one. span=100 (401 picks on a curve of 113, unclamped in numpy) equals the page's rules, and
+    ## spans of 1e30, 1e308 and inf, whose counts of picks are past any integer, give its curve bit for bit; under
+    ## dev= they reached a conversion of a double past size_t, undefined in C (C11 6.3.1.4)
+    a = c0.copy()
+    a[50] *= 1.3
+    a[80] *= 0.75
+    wide = dict(dev=0.1, span=100.0)
+    pr, ref = clean('c7', a, wide)
+    want = pc_reference(f, a.astype('=f4').astype('=f8'), wide)
+    check('pickclean C7 span=100, a window of 401 picks on a curve of 113, equals the page\'s rules in numpy',
+          ref is not None and np.allclose(ref, want, rtol=1e-6, atol=0) and ref[50] == 0 and ref[80] == 0
+          and int((ref > 0).sum()) == int((want > 0).sum()) >= 100,
+          f'{pr.stderr} {None if ref is None else (ref > 0).sum()} {(want > 0).sum()}')
+    for tok in ('1e30', '1e308', 'inf'):
+        pr, got = clean('c7b', a, dict(dev=0.1, span=tok))
+        check(f'pickclean C7 span={tok} runs and gives the curve of span=100, each window the whole curve',
+              pr.returncode == 0 and pr.stderr == '' and got is not None and ref is not None
+              and np.array_equal(got, ref), f'exit {pr.returncode}: {pr.stderr}')
+
+    ## C8: axis 1 must be a finite frequency: d1=inf, d1=1e308 (whose last bin is past a double) and o1=nan are
+    ## refused in one line, with no output left
+    c0[:10].astype('=f4').tofile(work / 'pc_hdr.bin')
+    tail = ('a curve needs o1, d1 and the last bin, o1 + (n1 - 1) d1, finite and d1 above 0, as pickpanel writes '
+            'it; "Frequency and span" in the manual says what axis 1 holds\n')
+    for o1, d1, what in (('2', 'inf', 'd1=inf'), ('2', '1e308', 'its last bin is inf'), ('nan', '0.25', 'o1=nan')):
+        src = work / 'pc_hdr.rsf'
+        src.write_text(f'n1=10 d1={d1} o1={o1} esize=4 data_format="native_float" in="{work / "pc_hdr.bin"}"\n')
+        bad = work / 'pc_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'pickclean', 'dev=0.1', src, out=bad)
+        check(f'pickclean C8 refuses a curve of o1={o1} d1={d1} in one line, with no output left',
+              pr.returncode == 1 and pr.stderr == f'pickclean: axis 1 is not a finite frequency ({what}): {tail}'
+              and not bad.exists(), f'exit {pr.returncode}: {pr.stderr}')
+
 
 ## ---- fbpick: first breaks of a gather -----------------------------------
 
