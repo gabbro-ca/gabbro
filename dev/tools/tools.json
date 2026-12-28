@@ -4671,7 +4671,7 @@
    "name": "spray",
    "binary": "gbspray",
    "summary": "Replicate data along a new axis.",
-   "description": "Every value is copied n times along the new axis. The axes\nfrom axis= up move up by one, and epoch<i>, coord<i>, and the\naxis coord_<name>_axis names move with them. Along axis 1\nthe rows of a header table move to axis 2, each repeated n\ntimes, so their names key1=, key2=, ... are dropped, and one\nline on stderr says so (issue #483). Works on any element\ntype; the binary is moved by raw bytes, one block\nbelow the new axis at a time.\n",
+   "description": "Every value is copied n times along the new axis. The axes\nfrom axis= up move up by one, and epoch<i>, coord<i>, and the\naxis coord_<name>_axis names move with them; one naming an\naxis past the last moves up too, so it names no axis of the\noutput either (issue #653). Along axis 1\nthe rows of a header table move to axis 2, each repeated n\ntimes, so their names key1=, key2=, ... are dropped, and one\nline on stderr says so (issue #483). Works on any element\ntype; the binary is moved by raw bytes, one block\nbelow the new axis at a time.\n",
    "params": [
     {
      "name": "axis",
