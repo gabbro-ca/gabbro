@@ -3097,42 +3097,47 @@ fn a_refusal_of_the_parser_is_one_line_that_names_the_tool() {
         (
             GB,
             &["firstmotion", "--before=0"][..],
-            "firstmotion: invalid value '0' for '--before=<BEFORE>': 0 is not a finite number above zero\n",
+            "firstmotion: invalid value '0' for '--before=<BEFORE>': 0 is not a finite number above zero; gb firstmotion --help lists what it takes\n",
         ),
         (
             GB,
             &["resamp", "--d1", "0"][..],
-            "resamp: equal sign is needed when assigning values to '--d1=<D1>'\n",
+            "resamp: equal sign is needed when assigning values to '--d1=<D1>'; gb resamp --help lists what it takes\n",
         ),
         (
             GB,
             &["detrend", "--type=bogus"][..],
-            "detrend: invalid value 'bogus' for '--type=<type>' [possible values: spline, gauss]\n",
+            "detrend: invalid value 'bogus' for '--type=<type>' [possible values: spline, gauss]; gb detrend --help lists what it takes\n",
         ),
         (
             GB,
             &["nosie"][..],
-            "gb: unrecognized subcommand 'nosie' (a similar subcommand exists: 'noise')\n",
+            "gb: unrecognized subcommand 'nosie' (a similar subcommand exists: 'noise'); gb --help lists the tools\n",
         ),
         (
             GABBRO,
             &["nosie"][..],
-            "gabbro: unrecognized subcommand 'nosie' (a similar subcommand exists: 'noise')\n",
+            "gabbro: unrecognized subcommand 'nosie' (a similar subcommand exists: 'noise'); gabbro --help lists the tools\n",
         ),
         (
             GB,
             &["chain", "--", "resamp", "--d1=0"][..],
-            "chain: resamp: invalid value '0' for '--d1=<D1>': 0 is not a finite number above zero\n",
+            "chain: resamp: invalid value '0' for '--d1=<D1>': 0 is not a finite number above zero; gb resamp --help lists what it takes\n",
         ),
         (
             GB,
             &["firstmotion", "--before=a  b"][..],
-            "firstmotion: invalid value 'a  b' for '--before=<BEFORE>': 'a  b' is not a number\n",
+            "firstmotion: invalid value 'a  b' for '--before=<BEFORE>': 'a  b' is not a number; gb firstmotion --help lists what it takes\n",
         ),
         (
             GB,
             &["chain", "--", "resamp", "--help"][..],
             "chain: resamp: a step takes no --help or --version; run gb resamp --help\n",
+        ),
+        (
+            GB,
+            &["chain", "--", "nosie"][..],
+            "chain: no tool named 'nosie'; gb --help lists the tools\n",
         ),
     ] {
         let o = gb_as(bin, &dir, args)

@@ -50,11 +50,14 @@ fn refuse(e: &clap::Error) -> ! {
             .and_then(|a| std::path::Path::new(a).file_stem())
             .map_or("gabbro".into(), |a| a.to_string_lossy().into_owned())
     };
-    let who = args
+    let tool = args
         .get(1)
         .and_then(|a| a.to_str())
-        .filter(|a| tools::find(a).is_some())
-        .map_or_else(program, str::to_string);
-    eprintln!("{who}: {}", cli::clap_line(e));
+        .filter(|a| tools::find(a).is_some());
+    let line = cli::clap_line(e);
+    match tool {
+        Some(t) => eprintln!("{t}: {line}; {} {t} --help lists what it takes", program()),
+        None => eprintln!("{0}: {line}; {0} --help lists the tools", program()),
+    }
     std::process::exit(1);
 }

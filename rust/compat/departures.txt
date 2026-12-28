@@ -69,7 +69,8 @@ pwd (the dip file must be float or double): a native_int file still gets "run dd
 pwd (the dip file must be float or double): a complex file is refused with the truth, never "run dd first"
 
 # a value that must be finite and above zero is refused by the option's
-# own parser, in clap's three lines, before the tool runs
+# own parser before the tool runs, in one line of clap's wording that
+# names the tool and points to its --help
 firstmotion refuses before=0 in one line
 firstmotion refuses before=-1 in one line
 firstmotion refuses before=nan in one line

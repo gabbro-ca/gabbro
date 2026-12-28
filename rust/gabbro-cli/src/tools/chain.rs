@@ -72,7 +72,9 @@ pub fn parse<S: AsRef<str>>(words: &[S], inputs: &[Option<PathBuf>]) -> Result<P
         let Some(&name) = seg.first() else {
             bail!("an empty step (two ':' in a row, or one at an end)")
         };
-        let tool = find(name).ok_or_else(|| Error::new(format!("no tool named '{name}'")))?;
+        let tool = find(name).ok_or_else(|| {
+            Error::new(format!("no tool named '{name}'; gb --help lists the tools"))
+        })?;
         let Some(step_of) = tool.step else {
             bail!("{name} cannot be a step")
         };
@@ -82,7 +84,10 @@ pub fn parse<S: AsRef<str>>(words: &[S], inputs: &[Option<PathBuf>]) -> Result<P
                     "{name}: a step takes no --help or --version; run gb {name} --help"
                 ))
             } else {
-                Error::new(format!("{name}: {}", cli::clap_line(&e)))
+                Error::new(format!(
+                    "{name}: {}; gb {name} --help lists what it takes",
+                    cli::clap_line(&e)
+                ))
             }
         })?;
         let given = |id: &str| {
