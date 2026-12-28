@@ -20,6 +20,11 @@
 ## the first, in a concurrency group per run, and the next one cancelled
 ## it: 79 cancelled runs in a week, each a notice to whoever pushed.
 ## one job a run needs no group.
+##
+## nightly.yml's report job asks the same script (--ask) whether a
+## rerun is coming, and files no issue on a yes. the script answers for
+## this workflow as it is: a change here to which runs start the job
+## is a change to make to that answer too.
 
 name: macos rerun
 
