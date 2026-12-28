@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a0296664` (2026-12-28) Merge fix-zerocross: zerocross and pickheatmap: a zero lag past axis 1 is refused, a ratio window past the trace holds no peak, and no pick is below reflo= (#728)
 - `29008fbf` (2026-12-28) Merge fix-docs: in, filter and the docs: gbin reads a pipe to its end, filter's manual gives pad=y's residue as measured, and the last math spans render on GitHub (#731)
 - `c8cca2dce` (2026-12-27) tests: the smoke suite runs #655's pair, so ci's sanitizer build catches a read past zerocross's buffers
 - `3a10b43b1` (2026-12-27) pickheatmap: no pick of either kind is below reflo=, and the parabola moves a pick at most half a cell
