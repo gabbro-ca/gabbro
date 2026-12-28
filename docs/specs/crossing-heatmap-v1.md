@@ -1,6 +1,6 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-12-27 22:44 MST
+Updated 2026-12-27 22:47 MST
 
 **Changed 2026-12-14 00:14 MST (issue #471, decided on the maintainer's rules
 2026-12-13): `zerocross` takes a double volume, read as float.** A
@@ -200,10 +200,16 @@ velocities $c_j = c_{min} + j\thinspace\Delta c$, $j < n_c$.
    $\omega$ `refwt=`. The window is `hwdn=` below and
    `hwup=` above it, never below `reflo=`; only values above a tenth
    of the map's maximum count. `pick=max` takes the window's largest
-   value and refines it by the parabola through its neighbours;
+   value and refines it by the parabola through its neighbours,
+   which moves it at most half a cell, as `ftan`'s does;
    `pick=draw` draws a cell with probability in proportion to its
    value and a velocity uniformly inside it, by the program's stream
-   (item 7). A pick more than `slopetol=` above $c_{last}$ is
+   (item 7). The window's lowest cell is the first at or above
+   `reflo=`, a refined pick below `reflo=` is held at it, and a draw
+   in a cell that reaches below `reflo=` is uniform over the part at
+   or above it, so no pick of either kind is below `reflo=`; the
+   window admitted the cell below, and neither the parabola nor the
+   draw was held to it (2026-12-27 22:47 MST, issue #676). A pick more than `slopetol=` above $c_{last}$ is
    skipped; one inside $[v_{min}, v_{max}]$ is kept and becomes
    $c_{last}$.
 6. **The quality** (`qout=`). On the map without the prior,
@@ -291,6 +297,11 @@ the comb's slowest 716 m/s.
   picks of `pickdisp` and of this tool, one built for `pickdisp`, and
   one of two rows, while one, three and four rows pick as before. A
   refusal leaves nothing.
+- **H15** (issue #676, added 2026-12-27 22:47 MST): ten dots at 450 m/s with
+  `cheight=4`, and at 600 m/s with `cheight=1.2`, under `reflo=650`:
+  no pick of `pick=max` or `pick=draw` is below 650, where with
+  `reflo=100` they are. H1's numpy pick clips its parabola and holds
+  the floor as the tool does.
 
 By hand, the maintainer's REV1 port `c1_common.py`, which reproduced
 the delivered `pw_tobs_A` entry by entry (`report/FINDINGS.md` sect.

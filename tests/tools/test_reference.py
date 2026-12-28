@@ -17709,7 +17709,7 @@ def hm_pick(dp, dist, ref_v, P, tfrq, stream, kz=None):
         return tobs, qual
     flr = HM_F32(HM_F32(0.1) * gmax)
     c_last, npick = ref_v[0], 0
-    jflr = int(np.floor((P['reflo'] - cmin) / dc))
+    jflr = int(np.ceil((P['reflo'] - cmin) / dc))
     for i in range(nf):
         cp = ref_v[i] if npick == 0 else HM_F32(P['refwt'] * ref_v[i] +
                                                  HM_F32(HM_F32(1.0) - P['refwt']) * c_last)
@@ -17728,7 +17728,10 @@ def hm_pick(dp, dist, ref_v, P, tfrq, stream, kz=None):
                 ym, y0, yp = hmap[jbst - 1, i], hmap[jbst, i], hmap[jbst + 1, i]
                 dn = HM_F32(HM_F32(ym - HM_F32(2.0) * y0) + yp)
                 if dn < HM_F32(-1e-10):
-                    vel = HM_F32(vel + HM_F32(HM_F32(HM_F32(0.5) * HM_F32(ym - yp)) / dn) * dc)
+                    fr = HM_F32(HM_F32(HM_F32(0.5) * HM_F32(ym - yp)) / dn)
+                    fr = min(max(fr, HM_F32(-0.5)), HM_F32(0.5))
+                    vel = HM_F32(vel + HM_F32(fr * dc))
+            vel = max(vel, HM_F32(P['reflo']))
         else:
             above = np.where(col > flr, col, HM_F32(0.0))
             wsum = HM_F32(0.0)
@@ -17745,7 +17748,13 @@ def hm_pick(dp, dist, ref_v, P, tfrq, stream, kz=None):
                     break
             if jbst < 0:
                 continue
-            vel = HM_F32(cmin + HM_F32(HM_F32(HM_F32(jbst) + stream.urand()) - HM_F32(0.5)) * dc)
+            u  = stream.urand()
+            lo = HM_F32(cmin + HM_F32(HM_F32(HM_F32(jbst) - HM_F32(0.5)) * dc))
+            hi = HM_F32(cmin + HM_F32(HM_F32(HM_F32(jbst) + HM_F32(0.5)) * dc))
+            if lo < HM_F32(P['reflo']):
+                vel = HM_F32(HM_F32(P['reflo']) + HM_F32(u * HM_F32(hi - HM_F32(P['reflo']))))
+            else:
+                vel = HM_F32(cmin + HM_F32(HM_F32(HM_F32(HM_F32(jbst) + u) - HM_F32(0.5)) * dc))
         if npick > 0 and vel > c_last + P['slopetol']:
             continue
         if P['vmin'] <= vel <= P['vmax']:
@@ -18061,6 +18070,37 @@ def test_pickheatmap_ref_zero_bins(build, work):
           p.returncode == 1 and not out.exists()
           and p.stderr == 'pickheatmap: ref= is zero at every frequency: no curve to follow\n',
           f'exit {p.returncode}: {p.stderr!r}')
+
+
+def test_pickheatmap_reflo_floor(build, work):
+    ## the window admitted the cell below reflo=, the parabola moved a
+    ## pick at the window's edge by more than half a cell, and the draw's
+    ## jitter reached below its cell: seven of ten picks were 152 m/s
+    ## under reflo=650 (issue #676). now no pick of either kind is below
+    ## reflo=, and the parabola moves a pick at most half a cell
+    A   = rsf.Axis
+    nz  = 10
+    pp  = work / 'hmf_pairs.rsf'
+    write_input(pp, np.array([[0, 1, 0, 0, 2000, 0]], '=f4'), [A(6), A(1)])
+    rp  = work / 'hmf_ref.rsf'
+    write_input(rp, np.full(nz, 644.0, '=f4'), [A(nz, 0.1, 1.0, 'Frequency', 'Hz')])
+    P   = [f'pairs={pp}', f'ref={rp}', 'fmin=1', 'fmax=1.9', f'nf={nz}', 'cmin=200',
+           'cmax=5000', 'nc=401']
+    for c0, ch in ((450.0, 'cheight=4'), (600.0, 'cheight=1.2')):
+        dp = work / f'hmf_dots{c0:.0f}.rsf'
+        with rsf.create(dp, axes=[A(nz), A(1), A(1)], dtype='complex64',
+                        data_format='native_complex') as w:
+            w.array[:] = (np.linspace(1.0, 1.9, nz) + 1j * c0).reshape(1, 1, nz)
+        for pick in ('max', 'draw'):
+            p, pk, _, _ = hm_run(build, work, f'hmf_{c0:.0f}{pick}', dp, *P, ch, 'reflo=650',
+                                 f'pick={pick}')
+            v = None if pk is None else pk[pk > 0]
+            check(f'pickheatmap pick={pick}, dots at {c0:.0f} m/s, {ch}: no pick below reflo=650',
+                  v is not None and v.size > 0 and v.min() >= 650.0,
+                  p.stderr if v is None else v)
+        p, pk, _, _ = hm_run(build, work, f'hmf_{c0:.0f}lo', dp, *P, ch, 'reflo=100')
+        check(f'[control] pickheatmap dots at {c0:.0f} m/s, {ch}, reflo=100: picks below 650',
+              pk is not None and (pk[pk > 0] < 650.0).any(), None if pk is None else pk)
 
 
 def test_pickheatmap(build, work):
@@ -23290,6 +23330,7 @@ def main():
         test_eikonal_hits_sources(build, work)
         test_pickheatmap(build, work)
         test_pickheatmap_ref_zero_bins(build, work)
+        test_pickheatmap_reflo_floor(build, work)
         test_matchfilter(build, work)
         test_pickclean(build, work)
         test_timeshift(build, work)
