@@ -3606,6 +3606,13 @@ check "zerocross finds no crossing in a volume of zeros" \
     "$("$GB"spike n1=41 n2=2 n3=2 o1=-2 d1=0.1 mag=0 | "$GB"zerocross recs="$WORK/zc_recs.rsf" smin=0 out="$WORK/zc_dots.rsf" 2>&1 >/dev/null | grep -v note)"
 check "zerocross refuses a volume without its stations" "1" \
     "$("$GB"spike n1=41 n2=2 n3=2 o1=-2 d1=0.1 | "$GB"zerocross out="$WORK/zc_dots.rsf" > /dev/null 2>&1; echo $?)"
+# two stations 100 km apart on a 10 s causal trace: the ratio window
+# starts past the trace, where the tool read past its buffers (issue
+# #655, which the sanitizer build catches); it holds no peak now
+"$GB"spike n1=2 n2=2 k1=1 k2=2 mag=100000 pack=y > "$WORK/zc_far.rsf"
+check "zerocross keeps no crossing whose ratio window lies past the trace" \
+    "zerocross: 1 pair(s), 13 crossings, 0 kept, the rest below smin=" \
+    "$("$GB"spike n1=401 n2=2 n3=2 o1=-10 d1=0.05 pack=y | "$GB"noise seed=1 pack=y | "$GB"zerocross recs="$WORK/zc_far.rsf" fmin=0.5 fmax=2 out="$WORK/zc_dots.rsf" 2>&1 >/dev/null | grep -v note)"
 
 # a straight ray is a thin one too, and the description says where
 # that fails, as tomography-v1.md D1 ordered; the registry answers
