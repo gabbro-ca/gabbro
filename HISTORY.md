@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1092169dd` (2026-12-27) rust: departures lists agc's, deco's, slant's and matchfilter's refusals in the port's words
 - `c21ebc485` (2026-12-27) rust: the README says which C faults it names main has since fixed
 - `3e8307c62` (2026-12-27) rust: departures lists main's new checks the port fails on purpose
 - `8edc0e4e` (2026-12-27) Merge main into rust: main at 2ddbe898 (#585 to #702); HISTORY keeps both sides
