@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `634121c70` (2026-12-28) ci: a macos rerun pass whose rerun someone else made first ends green
 - `ae58acde6` (2026-12-28) ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass
 - `7d3075df` (2026-12-28) Merge copied-keys-as-read: a tool that copies a header writes each free key as it was read, bare or quoted (#708) (#725)
 - `60753c23` (2026-12-28) Merge pickclean-span-range: pickclean: an infinite or huge span= takes the whole curve, and a span= not positive or an axis 1 not finite is refused (#719)
