@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7e6ce838` (2026-12-28) Merge main into pickclean-span-range: main at a248d405 (#716, #721); HISTORY keeps both sides
 - `1ff6f91a` (2026-12-28) Merge site-ci-wait: site: a commit ci never ran on deploys at once, not after 90 minutes (#721)
 - `7e924f348` (2026-12-27) site: a commit ci never ran on deploys at once, not after 90 minutes
 - `f93a1ff1` (2026-12-27) Merge adr-0083-nan-bits: ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN (#716)
