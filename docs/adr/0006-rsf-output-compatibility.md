@@ -5,7 +5,7 @@
 **Deciders:** aaronjgirard
 **Related:** ADR 0004 (flow engine), `docs/specs/rsf-v1.md`
 
-Updated 2026-09-26 07:23 MDT
+Updated 2026-12-27 21:09 MST
 
 ## Context
 
@@ -168,6 +168,18 @@ nearest 15-significant-digit decimal before it is stored
 drift goes, fifteen real digits stay, and a value the user typed is
 never touched. The writer itself is unchanged, so `read(write(x))`
 is still `x` for every double.
+
+## Amendment (2026-12-27): a typed value a double cannot hold is kept
+
+The maintainer's ruling of 2026-12-27, recorded 21:09 MST: "what
+a user typed is converted on the way to the header" holds for the
+Rust core's `gb put` except where the conversion would drop digits a
+double cannot hold. There the typed token is kept, in the header and
+in the history line alike: `put t0=1362117600.123456789` writes that
+token and not the formatter's `1362117600.1234567`, while a value the
+double holds is converted as before (`0.50` is `0.5`, `1e-3` is
+`0.001`). The rule is for a free key, an axis's own keys are as they
+were, and the C tool still converts every typed number.
 
 ## References
 
