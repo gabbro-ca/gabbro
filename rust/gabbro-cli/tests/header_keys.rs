@@ -227,6 +227,89 @@ fn put_writes_one_token_in_the_header_and_in_the_history_line() {
 }
 
 #[test]
+fn put_converts_a_float_a_double_holds_and_keeps_one_it_does_not() {
+    let dir = workdir("put-digits");
+    input(&dir);
+    // the value typed, the header's token and the history line's
+    let cases = [
+        // the double holds the number, whatever its form: converted
+        ("0.50", "0.5", "0.5"),
+        ("1e-3", "0.001", "0.001"),
+        ("5.", "5.0", "5.0"),
+        (".5", "0.5", "0.5"),
+        ("1E5", "100000.0", "100000.0"),
+        ("1e20", "100000000000000000000.0", "100000000000000000000.0"),
+        ("0.1", "0.1", "0.1"),
+        ("2013.10", "2013.1", "2013.1"),
+        // it does not hold every digit typed: kept as typed
+        (
+            "1362117600.123456789",
+            "1362117600.123456789",
+            "1362117600.123456789",
+        ),
+        (
+            "0.10000000000000001",
+            "0.10000000000000001",
+            "0.10000000000000001",
+        ),
+        (
+            "123456789012345678.5",
+            "123456789012345678.5",
+            "123456789012345678.5",
+        ),
+        // the rest as before
+        ("007", "007", "007"),
+        ("+5", "5", "5"),
+        (
+            "12345678901234567891",
+            "12345678901234567891",
+            "12345678901234567891",
+        ),
+        ("1e999", "\"1e999\"", "1e999"),
+        ("0x10", "\"0x10\"", "0x10"),
+        ("NAN", "nan", "nan"),
+        ("inf", "inf", "inf"),
+    ];
+    let given: Vec<String> = cases
+        .iter()
+        .enumerate()
+        .map(|(i, (v, ..))| format!("--k{i}={v}"))
+        .collect();
+    let given: Vec<&str> = given.iter().map(String::as_str).collect();
+    ok(
+        &dir,
+        &[&["put"][..], &given[..], &["h.rsf", "u.rsf"][..]].concat(),
+    );
+    let lines = header(&dir.join("u.rsf"));
+    let stamp = lines
+        .iter()
+        .rfind(|l| l.starts_with("# put "))
+        .expect("a put line");
+    let stamped: Vec<&str> = stamp.split(' ').skip(3).take(cases.len()).collect();
+    let want: Vec<String> = cases
+        .iter()
+        .enumerate()
+        .map(|(i, (.., s))| format!("k{i}:{s}"))
+        .collect();
+    assert_eq!(stamped, want);
+    let held: Vec<String> = cases
+        .iter()
+        .enumerate()
+        .map(|(i, (_, h, _))| format!("k{i}={h}"))
+        .collect();
+    let keys = |path: &str| -> Vec<String> {
+        free_keys(&dir.join(path))
+            .into_iter()
+            .filter(|l| l.starts_with('k') && !l.starts_with("key"))
+            .collect()
+    };
+    assert_eq!(keys("u.rsf"), held);
+    // and a pass through a tool keeps every one of them so
+    ok(&dir, &["cp", "u.rsf", "v.rsf"]);
+    assert_eq!(keys("v.rsf"), held);
+}
+
+#[test]
 fn rows_takes_a_name_as_the_header_spells_it() {
     let dir = workdir("rows");
     input(&dir);
