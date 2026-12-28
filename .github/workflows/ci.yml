@@ -345,6 +345,12 @@ jobs:
       - name: the slurm step wrapper takes each path
         run: sh scripts/ci_slurm.sh self-test
 
+      ## the script of the macos rerun, against a stand-in gh: what a
+      ## pass reruns and leaves, and each answer it gives the nightly's
+      ## report job (--ask).
+      - name: the macos rerun takes each path
+        run: sh scripts/ci_macos_rerun.sh self-test
+
   ## no toolchain is installed in any of these jobs. the c core has no
   ## library dependencies and the makefile path has no build-tool
   ## dependencies either, so a runner's stock compiler and make are
