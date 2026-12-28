@@ -97,6 +97,7 @@ attr refuses a file beside -i in one line, printing and writing nothing
 mutter refuses an x= of 6 offsets for 7 traces
 mutter refuses a tmute= of 5 times for 24 traces, 8 to a gather
 mutter refuses a nan in tmute=
+mutter refuses a v0 whose slope 1/v0 is not finite, and writes nothing
 dispersion refuses a two-sided gather without offsets= (D1)
 dispersion #551 refuses a gather left one trace by its nan offsets
 dispersion #551 refuses a two-sided gather without offsets=
@@ -134,6 +135,8 @@ winselect rmsout= the file of drop= is refused in the sentence of a side output,
 winselect keepout= and rmsout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
 winselect keepout= and rmsout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+winselect keepout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
 firstmotion S6 a run with no up= is refused with the line of sect. 3, word for word
 firstmotion S6 a run with up=2 is refused with the line of sect. 3, word for word
 firstmotion S6 a run with up=0 is refused with the line of sect. 3, word for word
@@ -163,6 +166,7 @@ firstmotion polout= the input of -i is refused in the sentence of a side output,
 firstmotion polout= the output is refused in the sentence of a side output, and nothing is written
 firstmotion polout= the file of picks= is refused in the sentence of a side output, and nothing is written
 firstmotion polout= the file of events= is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
 matchfilter specout= the output of out= is refused in the sentence of a side output, and nothing is written
 matchfilter specout= the input is refused in the sentence of a side output, and nothing is written
 matchfilter specout= the input of -i is refused in the sentence of a side output, and nothing is written
@@ -172,12 +176,14 @@ eventmask maskout= the output of out= is refused in the sentence of a side outpu
 eventmask maskout= the input is refused in the sentence of a side output, and nothing is written
 eventmask maskout= the input of -i is refused in the sentence of a side output, and nothing is written
 eventmask maskout= the output is refused in the sentence of a side output, and nothing is written
+eventmask maskout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
 detrend trendout= the output of out= is refused in the sentence of a side output, and nothing is written
 detrend trendout= the input is refused in the sentence of a side output, and nothing is written
 detrend trendout= the input of -i is refused in the sentence of a side output, and nothing is written
 detrend trendout= the output is refused in the sentence of a side output, and nothing is written
 detrend trendout= a hard link to the input is refused, nothing is written and the input keeps its bytes
 detrend ./o1.rsf trendout=o1.rsf, a file not there yet is refused, nothing is written and the input keeps its bytes
+detrend trendout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
 # the two refusals by case run only where a directory folds case (macOS);
 # where it tells case apart the suite's control runs instead, with
 # knot=2 on d1=100 data, a knot closer than a sample, which the port refuses
@@ -190,6 +196,12 @@ detrend ./o1.rsf trendout=o1.rsf, a file not there yet is refused, nothing is wr
 # made from the sentence written out (#615), not from this call
 [control] detrend refuses a trendout= that is its input, in one sentence
 [control] scale and detrend say the two sentences of the same-file rule
+# the controls of #610 call detrend with knot=2 on d1=100 data, a knot
+# closer than a sample, which the port refuses where C runs
+# (rust/README.md); every platform runs them
+[control] detrend trendout=t > o, two files, writes both
+[control] detrend out=ft_st_out.rsf trendout=t > t writes the trend to t
+[control] detrend ft_st_out.rsf trendout=t > t writes the trend to t
 
 # an option of fixed choices is refused by clap, which names the option
 # and lists its values, where C's sentence says "is not one of"
@@ -220,6 +232,10 @@ zerocross gvelout= the input is refused in the sentence of a side output, and no
 zerocross gvelout= the input of -i is refused in the sentence of a side output, and nothing is written
 zerocross gvelout= the output is refused in the sentence of a side output, and nothing is written
 zerocross gvelout= the file of recs= is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
 zerocross curvesout= and maskout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
 zerocross curvesout= and maskout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
 zerocross curvesout= and maskout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
