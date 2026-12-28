@@ -80,8 +80,31 @@ firstmotion refuses snr=0 in one line
 firstmotion refuses snr=-3 in one line
 firstmotion refuses snr=inf in one line
 
+# deco's refusal of an eps that is not finite names the whole rule,
+# --eps= must be finite and not negative, where C's says only that
+# eps= is not finite
+deco refuses eps=nan as not finite, not as singular equations, and writes nothing
+deco refuses eps=inf as not finite, not as singular equations, and writes nothing
+
+# slant --inv's refusal of dx 0 without --x names the offsets it would
+# restore (x0 + j dx, one for every trace) and how to give them (--x),
+# where C's names the axis to restore
+slant inv=y without x= on that panel refuses dx=0 by what it is, and writes nothing
+
+# matchfilter refuses a missing --green before it looks at the side
+# outputs, so these calls, which give no green=, get that refusal where
+# C's checks specout= first and says the side output's sentence
+matchfilter specout= the output of out= is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the input is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the input of -i is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the output is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+
 # a refusal names the option the way the rust command line spells it
-# (--count where C's says count=)
+# (--count where C's says count=), and agc's says --level= must be
+# finite where C's says level= is not finite, the same fact
+agc refuses level=inf and writes nothing
+agc refuses level=nan and writes nothing
 stack refuses count=live with op=argmax, in one line
 scale refuses norm= with axis=0
 dip refuses p0=1e39, past the whole trace
@@ -167,10 +190,6 @@ firstmotion polout= the output is refused in the sentence of a side output, and 
 firstmotion polout= the file of picks= is refused in the sentence of a side output, and nothing is written
 firstmotion polout= the file of events= is refused in the sentence of a side output, and nothing is written
 firstmotion polout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
-matchfilter specout= the output of out= is refused in the sentence of a side output, and nothing is written
-matchfilter specout= the input is refused in the sentence of a side output, and nothing is written
-matchfilter specout= the input of -i is refused in the sentence of a side output, and nothing is written
-matchfilter specout= the output is refused in the sentence of a side output, and nothing is written
 matchfilter specout= the file of green= is refused in the sentence of a side output, and nothing is written
 eventmask maskout= the output of out= is refused in the sentence of a side output, and nothing is written
 eventmask maskout= the input is refused in the sentence of a side output, and nothing is written
