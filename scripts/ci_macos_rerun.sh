@@ -36,7 +36,9 @@
 set -eu
 
 ## the self-test's stand-in gh: its answers are files of STUB_DIR, as gh
-## prints them after --jq. a rerun is written to rerun.log.
+## prints them after --jq. a rerun is written to rerun.log; with busy
+## there, github refuses it as a run already running, and the run's
+## attempt is then the one in busy.
 stub_gh='#!/bin/sh
 echo "$*" >> "$STUB_DIR/gh.log"
 if [ -e "$STUB_DIR/down" ]; then
@@ -44,13 +46,19 @@ if [ -e "$STUB_DIR/down" ]; then
     exit 1
 fi
 if [ "$1" = run ] && [ "$2" = rerun ]; then
+    if [ -e "$STUB_DIR/busy" ]; then
+        echo "run $3 cannot be rerun; This workflow is already running" >&2
+        exit 1
+    fi
     echo "$3" >> "$STUB_DIR/rerun.log"
     exit 0
 fi
 url=
+now=no
 for a in "$@"; do
     case $a in
         repos/*) url=$a ;;
+        .run_attempt) now=yes ;;
     esac
 done
 case $url in
@@ -62,7 +70,7 @@ case $url in
     */actions/workflows/*/runs)
         cat "$STUB_DIR/newest" ;;
     */actions/runs/*)
-        cat "$STUB_DIR/info" ;;
+        if [ "$now" = yes ]; then cat "$STUB_DIR/busy"; else cat "$STUB_DIR/info"; fi ;;
     *)
         echo "gh stub: no answer for $*" >&2
         exit 1 ;;
@@ -171,6 +179,14 @@ self_test() {
     night 1 "$mac" 8
     ask
     expect 'a pass: a run a newer one replaced is not rerun'         '[ "$rc" = 0 ] && [ "$(reruns)" -eq 0 ]'
+    night 1 "$mac"
+    echo 2 > "$STUB_DIR/busy"
+    ask
+    expect 'a pass: a run someone else reran first is left to them'  '[ "$rc" = 0 ] && echo "$out" | grep -q "someone else"'
+    night 1 "$mac"
+    echo 1 > "$STUB_DIR/busy"
+    ask
+    expect 'a pass: a rerun refused for another reason fails'        '[ "$rc" != 0 ]'
 
     echo "ci_macos_rerun self-test: $((checks - fails)) of $checks checks passed"
     [ "$fails" -eq 0 ]
@@ -261,5 +277,15 @@ case $mode in
     --dry-run) echo "macos rerun: would rerun run $run (dry run)"; exit 0 ;;
     --ask)     echo "macos rerun: would rerun run $run (asked)";   exit 0 ;;
 esac
-gh run rerun "$run" --failed -R "$repo"
+## a rerun github refuses because the run is already running again
+## was made by someone else first (a person, or a session's gh run
+## rerun): that one is theirs, and its end starts the next pass
+if ! gh run rerun "$run" --failed -R "$repo"; then
+    now=$(gh api "repos/$repo/actions/runs/$run" --jq .run_attempt)
+    if [ "$now" -gt "$att" ]; then
+        echo "macos rerun: run $run is at attempt $now already, rerun by someone else; left to it"
+        exit 0
+    fi
+    exit 1
+fi
 echo "macos rerun: run $run rerun; the end of attempt $((att + 1)) starts the next pass"
