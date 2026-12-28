@@ -23,6 +23,7 @@ import io
 import json
 import sys
 import tempfile
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -267,6 +268,14 @@ def main():
                 'from=rsf', 'to=zarr', str(cube), str(plain))
         check((plain / 'keep.txt').read_text() == 'mine\n',
               'the refusal did not leave the directory alone')
+        ## nor is a zarr group, which may hold other arrays.
+        held = tmp / 'held.zarr'
+        zarr.create_group(str(held), overwrite=True).create_array(
+            'vx', shape=(2,), dtype='f4')[:] = 1.0
+        refuses('a zarr group as the output', 'zarr group',
+                'from=rsf', 'to=zarr', str(cube), str(held))
+        check((held / 'vx' / 'zarr.json').exists(),
+              'the refusal did not leave the group alone')
 
         ## the full exit chain in miniature: segy -> rsf -> zarr ->
         ## rsf -> segy, byte-identical at the end.
@@ -291,19 +300,98 @@ def main():
         check(end.read_bytes() == line.read_bytes(),
               'the four-leg chain is not byte-identical')
 
-        ## a chunk missing from the store is refused by name, never
-        ## read as zeros (the 2026-09-26 review, F7); a group, and an
-        ## attribute value that is not a string, are refusals by name
-        ## rather than tracebacks (F8).
+        ## a chunk never written reads as the fill value, as zarr has
+        ## it: zarr-python leaves out a chunk of zeros and keeps one of
+        ## negative zeros, and the store converts back bit for bit
+        ## (spec, 2026-12-23; the reader refused it before, the
+        ## 2026-09-26 review's F7). a group, and an attribute value
+        ## that is not a string, are refusals by name rather than
+        ## tracebacks (F8).
+        sparse = tmp / 'sparse.rsf'
+        svals = vals.copy()
+        svals[0:2, 0:2, 0:2] = 0.0
+        svals[0:2, 2:4, 0:2] = -0.0
+        with rsf.create(sparse, axes, dtype='float32', pack=True) as w:
+            w.array[:] = svals
         part = tmp / 'part.zarr'
         ok('rsf to zarr, chunked', 'from=rsf', 'to=zarr', 'chunk=2,2,2',
-           str(cube), str(part))
+           str(sparse), str(part))
+        pz = zarr.open_array(str(part), mode='r')
+        check(pz.nchunks_initialized == pz.nchunks - 1,
+              f'{pz.nchunks_initialized} of {pz.nchunks} chunks stored; '
+              f'one, of zeros, should be left out')
+        pr = tmp / 'part.rsf'
+        ok('a chunk never written', 'from=zarr', 'to=rsf', str(part),
+           str(pr), 'pack=y')
+        check(pr.exists() and np.asarray(rsf.open(pr).array[:]).tobytes()
+              == svals.tobytes(),
+              'a store with a chunk left out did not come back bit for bit')
+
+        ## a chunk lost after the store was finished (a partial copy, an
+        ## object store's loss) is said on stderr against the count its
+        ## writer stored, never read as zeros without a word (F7, the
+        ## ultrareview of 2026-12-24); a chunk left out because it was
+        ## all zeros is not. a warning, not a refusal: zarr-python drops
+        ## a chunk another writer fills with zeros, and the count cannot
+        ## tell the two apart.
         chunks = sorted(q for q in part.glob('c/**/*') if q.is_file())
-        check(len(chunks) > 1, f'expected several chunk files, got {len(chunks)}')
         chunks[len(chunks) // 2].unlink()
-        refuses('a missing chunk', 'chunks are missing',
-                'from=zarr', 'to=rsf', str(part), str(tmp / 'part.rsf'),
-                'pack=y')
+        rc, err = run('from=zarr', 'to=rsf', str(part), str(tmp / 'lost.rsf'),
+                      'pack=y')
+        check(rc == 0 and f'1 of the {len(chunks)} chunks its writer stored '
+              f'are not there, and read as zeros' in err,
+              f'a chunk lost since: rc={rc}, stderr={err.strip()!r}')
+        muted = tmp / 'muted.zarr'
+        with zarr_store.create(muted, axes, dtype='float32',
+                               chunks=(2, 2, 2)) as w:
+            w.array[:] = vals
+        za = zarr.open_array(str(muted), mode='r+')
+        za[0:2, 0:2, 0:2] = 0.0
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter('always')
+            fm = zarr_store.open(muted)
+            mv = np.asarray(fm.array[:])
+        want = vals.copy()
+        want[0:2, 0:2, 0:2] = 0.0
+        check(mv.tobytes() == want.tobytes() and len(said) == 1
+              and 'filled them with zeros' in str(said[0].message),
+              f'a store another writer zeroed a chunk of: {[str(x.message) for x in said]}')
+
+        ## a store whose writer never closed (a run killed part way)
+        ## keeps finished: false and is refused; so is one whose write
+        ## raised. written whole, it reads. the state is not in the
+        ## history, so a last line that ends in ' (unfinished)' is
+        ## only a line (the ultrareview of 2026-12-24).
+        died = tmp / 'died.zarr'
+        w = zarr_store.create(died, axes, dtype='float32',
+                              history='# spike 1.2 n1:5', chunks=(2, 2, 2))
+        w.array[0:1] = vals[0:1]
+        refuses('a run that died', f"didn't finish (its {zarr_store.PKG} "
+                "attribute says finished: false), so samples it had not "
+                "written yet would read as zeros", 'from=zarr', 'to=rsf', str(died),
+                str(tmp / 'died.rsf'), 'pack=y')
+        bare = tmp / 'bare.zarr'
+        try:
+            with zarr_store.create(bare, axes, dtype='float32'):
+                raise RuntimeError('a write that fails')
+        except RuntimeError:
+            pass
+        refuses('a write that raised', "didn't finish", 'from=zarr',
+                'to=rsf', str(bare), str(tmp / 'bare.rsf'), 'pack=y')
+        with zarr_store.create(bare, axes, dtype='float32') as w:
+            w.array[:] = vals
+        fb = zarr_store.open(bare)
+        check(fb.history == [] and (np.asarray(fb.array[:]) == vals).all(),
+              f'a store written whole after a failed write: {fb.history}')
+        named = tmp / 'named.zarr'
+        line = '# convert from=rsf to=zarr < shots (unfinished)'
+        with zarr_store.create(named, axes, dtype='float32',
+                               history=[line]) as w:
+            w.array[:] = vals
+        fn = zarr_store.open(named)
+        check(fn.history == [line] and (np.asarray(fn.array[:]) == vals).all(),
+              f'a finished store whose last line ends in (unfinished): '
+              f'{fn.history}')
         grp = tmp / 'grp.zarr'
         zarr.create_group(str(grp), overwrite=True)
         refuses('a zarr group', 'not a zarr array',

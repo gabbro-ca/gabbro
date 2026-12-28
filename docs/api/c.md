@@ -258,6 +258,12 @@ int gb_put_int64 (gb_file *f, const char *key, int64_t     val, gb_error *err);
 int gb_put_float (gb_file *f, const char *key, double      val, gb_error *err);
 int gb_put_string(gb_file *f, const char *key, const char *val, gb_error *err);
 
+/* a value written as given, unquoted: one bare token, with no space,
+ * quote or = in it, so a number past what gb_put_int64 and
+ * gb_put_float hold keeps every digit (issue #601). anything else is
+ * refused; gb_put_string quotes it. */
+int gb_put_text  (gb_file *f, const char *key, const char *val, gb_error *err);
+
 /* keys in the order they were first assigned. */
 int         gb_key_count(const gb_file *f);
 const char *gb_key_at   (const gb_file *f, int idx);

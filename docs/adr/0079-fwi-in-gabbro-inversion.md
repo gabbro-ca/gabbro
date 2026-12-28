@@ -9,7 +9,7 @@
 (the sibling layout), ADR 0075 (outside engines run at arm's length),
 `docs/design/dependency-policy.md`, `docs/design/gpu-device-story.md`
 
-Updated 2026-12-19 08:36 MST
+Updated 2026-12-23 23:15 MST
 
 ## Context
 
@@ -69,6 +69,14 @@ in a session of their own. Then, in `gabbro-inversion`:
 5. multiscale frequency staging;
 6. validation on synthetic models whose answers are known (a
    checkerboard recovered, and a model recovered from its own data).
+
+*Amended 2026-12-23 23:15 MST, the maintainer's ruling of 2026-12-21 10:54 MST
+(ADR 0070, amended the same day): the adjoint propagation that step 1
+runs is not written here. It is written in `gabbro-wave`, beside the
+forward loop it transposes, and its dot-product test is a gate there.
+Step 1 here is the gradient built on it, and its gates stay here.
+`gabbro-image` keeps
+the dot-product test of the RTM operator.*
 
 **1.0's promise is unchanged:** a passive and continuous processing
 framework. No FWI item gates the release.

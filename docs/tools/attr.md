@@ -28,7 +28,7 @@ is of one file: a second is refused.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `want=` | enum | `-` | print one statistic bare: rms, mean, norm, variance, stddev, min, max, nonzero, or total |
-| `json=` | bool | false | emit a json object instead |
+| `json=` | bool | false | emit a json object instead; a statistic that is nan or infinite is the string "nan", "inf" or "-inf", since json has no such number |
 
 ## Examples
 

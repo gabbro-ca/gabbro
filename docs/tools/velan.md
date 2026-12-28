@@ -23,11 +23,10 @@ or after zero, offset on axis 2; a third axis means one panel per
 gather. The whole gather is held in memory, and the panel beside
 it. Float or double data; run dd first for anything else. The
 stack, the energy and their sums are double either way, and the
-panel keeps the gather's type: double in, double out. With a double
-gather each window is summed from its own samples alone, so a quiet
-window late in a decaying trace keeps double accuracy; a float
-gather's window sums are differences of running sums over the whole
-trace and lose accuracy there.
+panel keeps the gather's type: double in, double out. Each window is
+summed from its own samples alone, so a quiet window late in a
+decaying trace keeps double accuracy, and a float panel is the
+double one narrowed.
 
 When axis 2 is still the trace number of a SEG-Y or SU read
 (label2="Trace" and no unit2, as convert leaves it), the tool

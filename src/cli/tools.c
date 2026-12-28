@@ -123,9 +123,9 @@ static const char desc_agc[] =
     "zero, not inf. At least one rect must be 2 or more; a window\n"
     "wider than its axis is refused. The input streams. With rect1\n"
     "alone it is held a block of traces at a time; a window on a\n"
-    "higher axis k holds rectk blocks of axes 1..k-1, each sample\n"
-    "held in double with two running sums in double, twenty-four\n"
-    "bytes a sample, so memory grows with rectk and not with the\n"
+    "higher axis k holds rectk blocks of axes 1..k-1 in double and\n"
+    "4 rectk - 1 blocks of running sums in double, about forty bytes\n"
+    "a held sample, so memory grows with rectk and not with the\n"
     "length of axis k. Float or double data; run dd first for\n"
     "anything else. The arithmetic is double either way, and the\n"
     "output keeps the input's type: double in, double out.\n";
@@ -155,7 +155,10 @@ static const gb_param params_attr[] = {
     { "want", "enum", NULL,
       "print one statistic bare: rms, mean, norm, variance, stddev, "
       "min, max, nonzero, or total", "rms,mean,norm,variance,stddev,min,max,nonzero,total", NULL },
-    { "json", "bool", "false", "emit a json object instead", NULL, NULL },
+    { "json", "bool", "false",
+      "emit a json object instead; a statistic that is nan or "
+      "infinite is the string \"nan\", \"inf\" or \"-inf\", since json "
+      "has no such number", NULL, NULL },
 };
 static const char desc_attr[] =
     "For complex data the scalar statistics are taken over\n"
@@ -2253,7 +2256,7 @@ static const char desc_eikonal[] =
     "the slowness and its azimuth go to the station's cell. Per cell and\n"
     "band with at least nmin= sources: the velocity, the inverse of the\n"
     "mean slowness; the scatter, the standard deviation of the slowness\n"
-    "over the sources over its mean; and when the phase azimuths fill at\n"
+    "over the station fits over its mean; and when the phase azimuths fill at\n"
     "least cov= of eight 45 degree sectors, the fit s = s0 + a cos 2psi +\n"
     "b sin 2psi, whose s0 gives the velocity instead, its amplitude\n"
     "sqrt(a^2 + b^2)/s0 the anisotropy and 90 degrees plus half the angle\n"
@@ -2278,7 +2281,8 @@ static const char desc_eikonal[] =
     "on axis 2 at the cell centres, frequency on axis 3, the phase\n"
     "velocity in m/s, zero where a cell has fewer than nmin= sources;\n"
     "groupout= the group velocity, scatterout= and groupscatterout= the\n"
-    "scatters, hitsout= the sources in each cell's phase sums, anisout=,\n"
+    "scatters, hitsout= the sources in each cell's phase sums (a source counts once,\n"
+    "however many of its stations the cell holds), anisout=,\n"
     "fastout=, groupanisout= and groupfastout= the anisotropy and fast\n"
     "azimuth where the fit was made, zero elsewhere. The sources run in\n"
     "sequence, a master's slab at a time, and their stations in parallel\n"
@@ -5674,10 +5678,13 @@ static const gb_param params_pickheatmap[] = {
       "curve, n2 = 3 its third row, n2 >= 4 its third and fourth "
       "rows (an HVSR envelope's median and 95th percentile) blended "
       "by p95wt=; m/s, or km/s when its largest value is below 50, "
-      "which stderr says. Refused: two or more rows on an axis 2 "
-      "labelled Pair (the picks of pickdisp, ftan and this tool), "
-      "n1 = 2 with axis 1 not in Hz (a pickdisp or ftan reference), "
-      "and n2 = 2", NULL, "in" },
+      "which stderr says; a bin of zero, as pickpanel writes "
+      "outside its curve, is outside the curve and is left out and "
+      "counted on stderr, the curve held at its ends past them. "
+      "Refused: a curve zero at every frequency, two or more rows "
+      "on an axis 2 labelled Pair (the picks of pickdisp, ftan and "
+      "this tool), n1 = 2 with axis 1 not in Hz (a pickdisp or ftan "
+      "reference), and n2 = 2", NULL, "in" },
     { "recs",     "string", NULL,
       "station coordinates for pairout= when pairs= has n1 = 3: "
       "float, n1 = 2 (x, y in metres), n2 = stations", NULL, "in" },
@@ -7226,10 +7233,10 @@ static const char desc_slant[] =
     "or takes x0=/dx=/nx= when the keys are absent; a contradiction is\n"
     "refused. The whole input is held in memory, and the output\n"
     "beside it. Float or double data, and the output keeps the\n"
-    "input's type: a double input is held and its lines summed in\n"
-    "double, the forward and inv=y alike, where a float one sums them\n"
-    "into float traces, as it always has. Run dd first for anything\n"
-    "else.\n"
+    "input's type. The lines are summed in double for either type, the\n"
+    "forward and inv=y alike, and a float output is rounded once as it\n"
+    "is written, so a float result is the double one narrowed. Run dd\n"
+    "first for anything else.\n"
     "\n"
     "When axis 2 of the forward's input is still the trace number of a\n"
     "SEG-Y or SU read (label2=\"Trace\" and no unit2, as convert leaves\n"
@@ -8269,11 +8276,10 @@ static const char desc_velan[] =
     "gather. The whole gather is held in memory, and the panel beside\n"
     "it. Float or double data; run dd first for anything else. The\n"
     "stack, the energy and their sums are double either way, and the\n"
-    "panel keeps the gather's type: double in, double out. With a double\n"
-    "gather each window is summed from its own samples alone, so a quiet\n"
-    "window late in a decaying trace keeps double accuracy; a float\n"
-    "gather's window sums are differences of running sums over the whole\n"
-    "trace and lose accuracy there.\n"
+    "panel keeps the gather's type: double in, double out. Each window is\n"
+    "summed from its own samples alone, so a quiet window late in a\n"
+    "decaying trace keeps double accuracy, and a float panel is the\n"
+    "double one narrowed.\n"
     "\n"
     "When axis 2 is still the trace number of a SEG-Y or SU read\n"
     "(label2=\"Trace\" and no unit2, as convert leaves it), the tool\n"

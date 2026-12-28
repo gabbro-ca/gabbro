@@ -1,6 +1,6 @@
 # ADR 0031: Phase 5 defers the imaging tools, and its exit count is read against the deferral
 
-**Status:** accepted; where imaging eventually lands is superseded by ADR 0015
+**Status:** accepted; where imaging eventually goes is superseded by ADR 0015, and its hold is lifted in full by ADR 0082 (2026-12-21)
 **Date:** 2026-09-06 (ruled), 2026-09-07 (the exit read against it at the phase 5 gate)
 **Deciders:** aaronjgirard
 **Related:** `docs/phase-5-progress.md` (2026-09-06),
@@ -8,7 +8,7 @@
 `docs/phase-6-handoff.md` sect. 1, `PLAN.md` sect. 5.4 and sect. 8
 (phases 5 and 11), ADR 0015
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-12-21 11:56 MST
 
 Backfilled on 2026-09-26 from `docs/phase-5-progress.md` (the
 paragraph on "Aaron's ruling of 2026-09-06") and

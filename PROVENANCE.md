@@ -18,6 +18,8 @@ Updated 2026-12-14 00:20 MST
 Updated 2026-12-14 15:37 MST
 Updated 2026-12-16 23:41 MST
 Updated 2026-12-17 12:11 MST
+Updated 2026-12-20 10:38 MST
+Updated 2026-12-20 11:07 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -1851,3 +1853,129 @@ have their line here too.
              ADR 0077); the README beside them states the
              credit, the hashes and the proof that the cut gives what
              the whole hour gives.
+
+## The audit's re-pin at `3678185`, a reader's header scan (2026-12-20)
+
+### docs/design/cwp-cteam-audit.md (the section "The re-pin at `3678185`"), docs/design/wave-suite.md sect. 2.3
+- source:    the maintainer's `CWP_CTEAM` tree at commit
+             `367818564a2980653969b8759aebb554314a5eac` (2026-10-26),
+             read from the object store of `~/CWP_CTEAM` with
+             `git show 3678185:<path>`; the checkout stood at
+             `b355e42` and was not changed. Compared with the earlier
+             pin `6811150` by `git diff --name-status 6811150 3678185`
+             (244 paths).
+- consulted: 2026-12-20
+- by:        aaronjgirard, through an agentic reader session under
+             ADR 0069 (the step 0 reader of 2026-12-20, session
+             `ffcdc6b8`). The session writes no code, in this
+             repository or a sibling, now or later.
+- what:      headers and filenames only, for the rows of the audit:
+             licence and copyright lines, author lines, declared
+             derivations, RSF includes, line counts, file modes and
+             blob identities. No algorithm, parameter set or method
+             was taken, and no specification was written.
+- files:     (1) the leading comment block (at most 30 lines) and the
+             keyword lines of the first 150 lines of 54 of the 59 added
+             or changed text files outside `hsethi/`, `yikang/` and
+             `yidan/` (the other five, `.gitignore`, `README.md`,
+             `deploy/bash.generic_example`, `docs/INSTALL.md` and
+             `docs/SETUP.md`, were not printed; the keyword lines of
+             all 29 changed files were compared between the pins by
+             a hash): `cwp_gpu/kernelwfld3dgpu.cu`,
+             `cwp_gpu/SConstruct`; `coren/Mefdtrips3dgpu_fixed.cu`,
+             `coren/Mewefd2dgpu_strain.cu`, `coren/SConstruct`;
+             `claude/Mefdtrips3dgpu.cu`, `Mxcorr_allcomp_gpu.cu`,
+             `kernelxcorr_allcomp.cu`, `xcorr_frame.h`,
+             `test_xcorr_frame.c`; the ten added files and seven
+             changed files of `ifdgfield/` (four of the added are
+             symbolic links, whose targets were read, not followed);
+             the five added and five changed files of `agirard/`;
+             the two added and four changed files of `utils/`; and
+             the infrastructure files (`.github/`, `CONTRIBUTING.md`,
+             `deploy/`, `docs/`, `install_into_m8r.sh`).
+             (2) the first comment lines and the keyword lines of the
+             first 150 lines of every file of `yidan/` (32), every
+             file of `yikang/` (100), and the 29 source files of
+             `hsethi/mfd/C` and `hsethi/mfd/CUDA`; lines 1 to 12 of
+             `yikang/fastRSF/Mfdmodel.f90`.
+             (3) to name vendored software: the first 4 lines of
+             `hsethi/mfd/mamec/LICENSE`, the first 6 of its
+             `README.md`, the first 3 of `hsethi/mfd/lsode/opkda1.f`
+             and `opkda2.f`, the first 5 of
+             `hsethi/nvshmem_0.3.0/COPYRIGHT.txt`.
+             (4) the first two lines and the include line of
+             `fdutil.c` in `adesh/ETRI`, `claude`, `coren`,
+             `cwp_gpu` and `jshragge`, and of `jshragge/omputil.c`.
+             (5) file names only: `git grep -l` over the tree at both
+             pins for two licence phrases and one derivation phrase;
+             the paths of `3678185..b355e42`.
+- past a header: the keyword grep prints single matching lines, and
+             some lie below a header in files a rule flags. In full:
+             `claude/Mefdtrips3dgpu.cu` lines 730 and 1335,
+             `coren/Mefdtrips3dgpu_fixed.cu` lines 659 and 1146 and
+             `coren/Mewefd2dgpu_strain.cu` line 728 (one comment line
+             each; the first run of the grep had no 150-line limit);
+             `ifdgfield/Mifdg.c` line 387 (the text of one refusal);
+             `yidan/Mdeburstnew2.c` line 112, `Mdeburstnew4.c` line
+             134, `Mfdeb.c` lines 73 and 74, `Mtfdeb.c` lines 83 and
+             84 (one comment or one declaration line each);
+             `hsethi/mfd/C/src/pml.c` lines 79, 93 and 143,
+             `pml_new.c` lines 75, 89 and 139 and
+             `hsethi/mfd/CUDA/src/mfd2d_kernels.cu` lines 97 and 111
+             (the same one-line comment, a page of a reference); and
+             the one line of the RSF library's start-up call in each
+             program of `yidan/` and `hsethi/mfd`.
+- Madagascar's notice: five of the files scanned carry the
+             University of Texas at Austin notice, which the scan
+             could learn only by printing their headers. What it
+             printed of them: the one-line titles and the notice
+             lines of `yidan/deburst.c`, `yidan/icai1.c` and
+             `yidan/Mdeburst_test.c`; the first ten lines of the
+             leading comment of `utils/Mattr_omp.c` (its description
+             and four lines of a sample of output) and of
+             `utils/Mtransp_tiled.c` (its description), with their
+             notice lines. Nothing more of them was read, and the
+             audit holds them shut to every role.
+- copied?:   no code and no body text. The audit's rows quote licence,
+             author and derivation lines of the headers, as its
+             earlier rows do.
+
+### docs/design/cwp-cteam-audit.md (the section "The re-pin at `b355e42`"), docs/design/wave-suite.md sect. 2.3
+- source:    the maintainer's `CWP_CTEAM` tree at commit
+             `b355e4251475cbd7b4e3c1da8ce10082e70059f1` (2026-12-03),
+             the head of its `main` on 2026-12-20, read with
+             `git show b355e42:<path>`. Compared with the pin before
+             it by `git diff --name-status 3678185 b355e42` (41
+             paths).
+- consulted: 2026-12-20
+- by:        aaronjgirard, through the same reader session as the
+             entry above (session `ffcdc6b8`), on the maintainer's
+             word of that day to re-pin at the tree's head.
+- what:      headers and filenames only, for the rows of the audit,
+             as in the entry above. The headers of `e3dtopo/` state
+             its method at length; none of it is carried into the
+             audit or the map, and no specification was written.
+- files:     (1) the leading comment block (at most 24 lines) and the
+             keyword lines of the first 150 lines of all 14 files of
+             `e3dtopo/`.
+             (2) the first comment lines and the keyword lines of the
+             first 150 lines of the seven files added to `yidan/`
+             (`Mdispersion_bp_azim.c`, `Mdispersion_bp_irr.c`,
+             `Mobnfixmuten2.c`, `Mvsgdispcube.c`, `Mvsgdispselect.c`,
+             `Mvsgrtheta.c`, `Mvsgsubset.c`).
+             (3) the first 3 lines of `m8r_specfem2d/LICENSE` and the
+             first line of its `NOTICE`.
+             (4) not printed: the keyword lines of the 18 changed
+             files, compared between the pins by a hash.
+             (5) file names only: `git grep -l` at `b355e42` for the
+             phrases of the entry above; `git ls-remote` for the
+             remote's head.
+- past a header: the one line of the RSF library's start-up call in
+             four of the programs added to `yidan/`. In `e3dtopo/`,
+             besides include lines:
+             `Mtensor2d_sbp84_fsg_sbpsat_fast.cu` line 26 (one
+             comment line on its build),
+             `tensor2d_sbp84_fsg_sbpsat_fast_kernels.cu` line 59 (its
+             author line) and `tensor3d_sbp84_fsg_sbpsat_kernels.cu`
+             line 31 (part of the text of one refusal).
+- copied?:   no code and no body text.
