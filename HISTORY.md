@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b912fba74` (2026-12-27) rust: gb put's help says which numbers it keeps as typed, and three more cases go through gb
 - `6956e2346` (2026-12-27) docs: the chunk store spec says how far an integer key is exact
 - `df568c3e4` (2026-12-27) docs: ADR 0006 is amended for a typed value a double cannot hold
 - `329e7a9ea` (2026-12-27) rust: the README records the digits gb put keeps as a departure from C's put
