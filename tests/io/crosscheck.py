@@ -758,9 +758,9 @@ def _carried_lines(path, keys):
 
 def keys_carried_as_read(build, work):
     '''a key RsfFile.header read and rsf.create or store.write carries
-    is written as it was read (issue #708): bare bare, quoted quoted,
-    every character the same, as a C tool copies it, and again after a
-    second trip; header[key] is still a str of its text, which compares
+    is written as it was read (issue #708): the same value, bare or
+    quoted as read, as a C tool copies it, and again after a second
+    trip; header[key] is still a str of its text, which compares
     and parses as before. [control] a str the caller builds is quoted
     and a number is written as its shortest decimal, as before.'''
     here = work / 'carried'

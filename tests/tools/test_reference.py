@@ -419,9 +419,9 @@ def test_window_numbers(build, work):
 
 ## ---- a key copied from a header ------------------------------------
 ## a tool that copies a header writes each free key as it was read
-## (issue #708): bare bare, quoted quoted, every character the same. a
-## quoted number is text to another package's reader, so a number the
-## input gave bare must not come out of the next tool in quotes.
+## (issue #708): the same value, bare or quoted as read. a quoted
+## number is text to another package's reader, so a number the input
+## gave bare must not come out of the next tool in quotes.
 
 COPIED = ['z=42', 'w=abc', 'q="42"', 's="two words"',
           'big=123456789012345678901234567890', 'h=0.50', 'z7=007']

@@ -1,6 +1,6 @@
 # The tool layer
 
-Updated 2026-12-27 22:08 MST
+Updated 2026-12-27 23:40 MST
 
 [The C API](c.md) is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
@@ -604,6 +604,9 @@ how wide an element is (`in`, `esize`, `data_format`) are not copied:
 the output has its own. A free key is written as the input read it:
 `other=7` in the input is `other=7` in the output, and `other="7"`
 stays `other="7"` (`docs/specs/rsf-v1.md`, the grammar; issue #708).
+A key a tool copies by its own code, outside these functions, goes
+through `gb_put_carried` (`src/libgb/carry.h`), which keeps that form;
+`gb_put_string` quotes.
 
 **`gb_copy_meta_except_format`** copies the same less the format, for
 a tool that changes the element type and sets the format itself
