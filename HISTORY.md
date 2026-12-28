@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e8b0640e7` (2026-12-27) zerocross: a zero lag past axis 1 is refused, and a ratio window past the trace holds no peak
 - `11286ab2` (2026-12-27) Merge nightly-report-waits: ci: the nightly's report files no issue for an attempt the macos rerun is about to run again (#710)
 - `22813af97` (2026-12-27) ci: the nightly's report files no issue for an attempt the macos rerun is about to run again
 - `bfe02e7f` (2026-12-27) Merge adr-0083-cpu-features: ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken (#702)
