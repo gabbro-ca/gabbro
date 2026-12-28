@@ -132,11 +132,14 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `d03c54b6` (2026-12-27) Merge rust into rust-main-2026-12-27: rust at 96099ba4 (#715); HISTORY keeps both sides
+- `f93a1ff1` (2026-12-27) Merge adr-0083-nan-bits: ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN (#716)
 - `08003423` (2026-12-27) Merge rust-put-digits: rust: gb put keeps a typed number as typed when a double cannot hold its digits (#715)
 - `f381fbd2d` (2026-12-27) rust: the README says matchfilter checks --green first, and agc, deco and slant refuse in their own words
 - `1092169dd` (2026-12-27) rust: departures lists agc's, deco's, slant's and matchfilter's refusals in the port's words
 - `c21ebc485` (2026-12-27) rust: the README says which C faults it names main has since fixed
 - `3e8307c62` (2026-12-27) rust: departures lists main's new checks the port fails on purpose
+- `4f5261b1d` (2026-12-27) ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN
+- `11286ab2` (2026-12-27) Merge nightly-report-waits: ci: the nightly's report files no issue for an attempt the macos rerun is about to run again (#710)
 - `8edc0e4e` (2026-12-27) Merge main into rust: main at 2ddbe898 (#585 to #702); HISTORY keeps both sides
 - `7ee56fe16` (2026-12-27) docs: the chunk store spec says what an integer past int64 is in a store
 - `e87dbba88` (2026-12-27) docs: ADR 0006's amendment shows the Rust core's own spelling and words the rule as it is
@@ -148,6 +151,7 @@ Newest entries appear at the top of each section.
 - `329e7a9ea` (2026-12-27) rust: the README records the digits gb put keeps as a departure from C's put
 - `d0744e3f1` (2026-12-27) rust: gb put keeps a typed float as typed when a double does not hold its digits
 - `df9d044a0` (2026-12-27) rust: two decimal tokens are compared as numbers, digit by digit
+- `22813af97` (2026-12-27) ci: the nightly's report files no issue for an attempt the macos rerun is about to run again
 - `bfe02e7f` (2026-12-27) Merge adr-0083-cpu-features: ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken (#702)
 - `122e99346` (2026-12-27) ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken
 - `6689e8088` (2026-12-27) rust: tests hold the interval check at firstmotion and zerocross and dip's bytes on a nan, and three comments are corrected
