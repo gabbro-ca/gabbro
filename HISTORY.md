@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `22813af97` (2026-12-27) ci: the nightly's report files no issue for an attempt the macos rerun is about to run again
 - `bfe02e7f` (2026-12-27) Merge adr-0083-cpu-features: ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken (#702)
 - `122e99346` (2026-12-27) ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken
 - `eb8e5485` (2026-12-26) Merge macos-rerun-first-attempt: ci: the macos rerun starts on a run's first attempt only, and holds no concurrency group (#700)
