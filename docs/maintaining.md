@@ -1,6 +1,6 @@
 # Maintaining
 
-Updated 2026-12-15 21:52 MST
+Updated 2026-12-21 22:46 MST
 
 The maintainer's routine, written down so it can be followed before it
 is habit. `GOVERNANCE.md` says who maintains and how decisions are
@@ -146,6 +146,7 @@ name twice, so a bad release is followed by a new patch number.
 | **DCO sign-off, and no AI assistant credited** | a commit has no `Signed-off-by`, or credits an AI | `git commit --amend -s` for the last commit, `git rebase --signoff main` for several, then push with `--force-with-lease` |
 | **policy gates** | a licence header, the name, the version copies, the C API list, HISTORY.md, the build lists, the tool docs or citations | the failing step names the file and the script; run that script locally |
 | **c core** (four legs) | the C build or its tests failed on that platform | `make test WERROR=1` locally; a failure on one leg only is that platform's compiler or C library |
+| **c core (macos)** cancelled after 15 minutes with no step run | github's hosted pool had no macOS machine for it (the check's note says "not acquired by Runner of type hosted"), not a failed test | the workflow **macos rerun** (`scripts/ci_macos_rerun.sh`) runs it again by itself, up to three reruns; after that, **Re-run failed jobs** on the run's page, or `gh run rerun <run id> --failed` |
 | **c core**, a leg stopped after 90 minutes | the runner has gone slow or stopped answering, not a failed test (a healthy leg takes 10 to 40 minutes) | look at that runner (its load, its disk, whether another job holds it), then run the leg again from the run's page |
 | **asan + ubsan** | a memory or undefined-behaviour error the sanitizers caught | the log names the line; `make asan` reproduces it |
 | **flow engine**, **real slurm end to end** | the flow engine's tests, or a real cluster run | the step names the test file; run it with `--build build-make` |
@@ -177,7 +178,11 @@ name twice, so a bad release is followed by a new patch number.
   (`.github/workflows/nightly.yml`, its report job). Its table has a
   row for each leg and says what happened: the step that failed, or
   that no runner took the leg, which is a runner offline or busy and
-  not the code. While that issue is not closed, each later night
+  not the code. A night whose only legs not green are macOS legs
+  that GitHub's hosted pool never placed files nothing while the
+  **macos rerun** workflow still has a rerun to make: the issue comes
+  from the last of its three reruns, if the leg found no machine then
+  either. While that issue is not closed, each later night
   that is not green adds a comment to it. A night left waiting for a
   runner reports about a day late, when the next night's run cancels
   it. This one is a record, not a reminder, and has no switch.

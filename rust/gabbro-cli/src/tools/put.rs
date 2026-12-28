@@ -24,7 +24,10 @@ const CHUNK: usize = 1 << 20;
 #[command(
     name = "put",
     long_about = "--KEY=VALUE binds any header key: a number stays a number and anything else is written as \
-                  text. A key is letters, digits and underscores, not starting with a digit; any other name is \
+                  text. A number is kept as typed, as a bare token, when the header's own token for it would not \
+                  spell every digit typed (--t0=1362117600.123456789 where a double gives 1362117600.1234567), as \
+                  an integer with leading zeros (007) or past int64 is; such a token is a string to a zarr store \
+                  and to Python. A key is letters, digits and underscores, not starting with a digit; any other name is \
                   refused. The samples pass through untouched, so put can reshape and relabel but never \
                   resize: the --n<k> that come out (k up to 64) must multiply to the element count that went \
                   in. A --d<k> or --o<k> that is not a number is refused, and so is a value with a newline, a \
