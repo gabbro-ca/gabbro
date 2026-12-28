@@ -3763,7 +3763,10 @@ static const char desc_in[] =
     "the free keys under \"keys\" and the history lines under \"history\".\n"
     "Describing a store needs a python3 with numpy and zarr on PATH;\n"
     "rsf files need nothing. Only the header is read; the binary is\n"
-    "measured, never loaded. Every file named is reported on, in\n"
+    "measured, never loaded. A header on a pipe is followed by reading\n"
+    "the rest of the pipe, dropped, before the exit, so the program\n"
+    "writing it finishes instead of being stopped by SIGPIPE, and a\n"
+    "pipeline under pipefail keeps its status of 0. Every file named is reported on, in\n"
     "order, the one -i (input=) names first when it is given beside\n"
     "others, as text on the standard output, or in the file output=\n"
     "(out=, -o) names.\n";
