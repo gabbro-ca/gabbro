@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e3bdd9c6` (2026-12-27) Merge main into copied-keys-as-read: main at 6fe23cb8 (#710, #716); HISTORY keeps both sides
 - `b40722399` (2026-12-27) rsf-v1: a copied key keeps the same value, as read, bare or quoted, and an axis number a tool renumbers is its own (#708)
 - `a0dd01a24` (2026-12-27) an axis number a tool renumbers is written bare, and one whose axis stays is copied as read (#708)
 - `f93a1ff1` (2026-12-27) Merge adr-0083-nan-bits: ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN (#716)
