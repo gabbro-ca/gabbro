@@ -3363,6 +3363,13 @@ check "pickclean drops picks of 200 m/s above 10 Hz for receivers 10 m apart" \
     "$("$GB"math n1=6 o1=8 d1=1 result=200 | "$GB"pickclean dx=10 | "$GB"disfil)"
 check "pickclean refuses nmin=0" "1" \
     "$("$GB"math n1=6 o1=8 d1=1 result=200 | "$GB"pickclean nmin=0 > /dev/null 2>&1; echo $?)"
+"$GB"math n1=6 o1=8 d1=1 result=200 > "$WORK/pc_curve.rsf"
+refuses "pickclean refuses span=nan" "pickclean: span=nan must be a positive number, or inf" \
+    "$WORK/pc_curve.rsf" pickclean dev=0.1 span=nan
+check "pickclean with dev= and span=inf keeps every pick of a flat curve" \
+    "   0:           200          200          200          200          200
+   5:           200" \
+    "$("$GB"pickclean dev=0.1 span=inf < "$WORK/pc_curve.rsf" | "$GB"disfil)"
 
 # ---- matchfilter ----------------------------------------------------
 check "matchfilter of a spike and the spike two samples later is a spike at lag 2" \

@@ -133,12 +133,15 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `04403767` (2026-12-28) Merge fix-test-gates: tests: test_zarr passes under a TMPDIR holding e-07, and the flow gate's NEEDS_ENV self-test runs without matplotlib (#730)
 - `2f72dcd9` (2026-12-28) Merge fix-eikonal-master-cov: eikonal: a master= below 0 is refused as one past the stations is, and the anisotropy fit needs ceil(8 cov) sectors (#727)
-- `b3b90fa68` (2026-12-27) eikonal: a master= below 0 is refused as one past the stations is, and the anisotropy fit needs ceil(8 cov) sectors
+- `7e6ce838` (2026-12-28) Merge main into pickclean-span-range: main at a248d405 (#716, #721); HISTORY keeps both sides
 - `28acf7bf4` (2026-12-27) scripts: the flow gate's NEEDS_ENV self-test asks for no plotting package, so it runs without matplotlib
 - `b17ae4915` (2026-12-27) tests: test_zarr looks for an exponent form past the temp folder's path, so a TMPDIR whose path holds "e-07" fails no check
+- `b3b90fa68` (2026-12-27) eikonal: a master= below 0 is refused as one past the stations is, and the anisotropy fit needs ceil(8 cov) sectors
 - `1ff6f91a` (2026-12-28) Merge site-ci-wait: site: a commit ci never ran on deploys at once, not after 90 minutes (#721)
 - `7e924f348` (2026-12-27) site: a commit ci never ran on deploys at once, not after 90 minutes
 - `f93a1ff1` (2026-12-27) Merge adr-0083-nan-bits: ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN (#716)
+- `8325b0e38` (2026-12-27) codegen: the registry and the page of pickclean as scripts/codegen.py writes them after its Frequency and span
+- `3070f8860` (2026-12-27) pickclean: an infinite or huge span= takes the whole curve, and a span= not positive or an axis 1 not finite is refused
 - `4f5261b1d` (2026-12-27) ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN
 - `11286ab2` (2026-12-27) Merge nightly-report-waits: ci: the nightly's report files no issue for an attempt the macos rerun is about to run again (#710)
 - `22813af97` (2026-12-27) ci: the nightly's report files no issue for an attempt the macos rerun is about to run again

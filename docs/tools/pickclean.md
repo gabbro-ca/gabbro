@@ -54,6 +54,24 @@ velocity in the curve's, and dx= and aperture= in the velocity's unit
 of length. Float or double data; the output keeps the type. One curve
 is held at a time.
 
+## Frequency and span
+
+Axis 1 must be finite: o1, d1 and the last bin, o1 + (n1 - 1) d1,
+finite and d1 above 0, or the curve is refused, since its picks would
+have no frequency. span= is a band of that frequency, in the units of
+axis 1, a positive number or inf for the whole curve (0, a negative
+value and nan are refused). It sets how local the rules are: the
+slope of 2 is the line through the picks within span=/2 of a pick,
+the running median of 4 takes span= over the median step as its
+count of picks, and nlo= and nhi= default to one and three spans. A
+few bins, as the default of 8, follow a curve's bends; a span wider
+than a bend averages the slope across it. A span of twice the curve's
+width or more, inf among them, takes all of it: the slope is one line
+through every pick, nlo= and nhi= by default find no pick above, and
+a window of 2n - 1 picks or more, for a curve of n, holds both ends
+at every pick, so its median is that of 2n - 1, and the window is cut
+there however wide the span.
+
 ## Inputs
 
 | input | count | format | meaning |
@@ -73,7 +91,7 @@ is held at a time.
 | `fturn=` | float | `-` | above this frequency, the curve is cut from the first pick whose slope d ln c / d ln f is above rise= (not given: no cut) |
 | `rise=` | float | 0.05 | the slope above fturn= that starts the alias |
 | `flat=` | float | 0 | a pick whose slope d ln c / d ln f is below this in magnitude is dropped (0: none) |
-| `span=` | float | 8 bins | the band in frequency of the slope's line and of the running median |
+| `span=` | float | 8 bins | the band in frequency of the slope's line and of the running median, a positive number or inf for the whole curve (the manual's Frequency and span says how to choose it) |
 | `airmin=` | float | `-` | the lowest velocity of the air wave's band; given with airmax= |
 | `airmax=` | float | `-` | the highest velocity of the air wave's band; given with airmin= |
 | `airfmin=` | float | the first bin | the lowest frequency of the air wave's band |
