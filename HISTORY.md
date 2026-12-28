@@ -133,6 +133,10 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `28acf7bf4` (2026-12-27) scripts: the flow gate's NEEDS_ENV self-test asks for no plotting package, so it runs without matplotlib
 - `b17ae4915` (2026-12-27) tests: test_zarr looks for an exponent form past the temp folder's path, so a TMPDIR whose path holds "e-07" fails no check
+- `1ff6f91a` (2026-12-28) Merge site-ci-wait: site: a commit ci never ran on deploys at once, not after 90 minutes (#721)
+- `7e924f348` (2026-12-27) site: a commit ci never ran on deploys at once, not after 90 minutes
+- `f93a1ff1` (2026-12-27) Merge adr-0083-nan-bits: ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN (#716)
+- `4f5261b1d` (2026-12-27) ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN
 - `11286ab2` (2026-12-27) Merge nightly-report-waits: ci: the nightly's report files no issue for an attempt the macos rerun is about to run again (#710)
 - `22813af97` (2026-12-27) ci: the nightly's report files no issue for an attempt the macos rerun is about to run again
 - `bfe02e7f` (2026-12-27) Merge adr-0083-cpu-features: ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken (#702)
