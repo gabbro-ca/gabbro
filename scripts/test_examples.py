@@ -498,7 +498,10 @@ def flow_self_test(build):
                    f'--require-deps (want 0, a skip), {need} with it '
                    f'(want 1)')
     ## an example whose NEEDS_ENV names an unset variable is skipped,
-    ## and failed under --require-data.
+    ## and failed under --require-data. its flow and check need neither
+    ## numpy nor matplotlib, so the case asks for no dependency: with the
+    ## default ones it was skipped for a missing matplotlib before its
+    ## NEEDS_ENV was read, and failed (issue #665)
     root = Path(tempfile.mkdtemp(prefix='gb-flow-self-'))
     try:
         src = root / 'needs'
@@ -511,8 +514,8 @@ def flow_self_test(build):
             out, err = sys.stdout, sys.stderr
             sys.stdout = sys.stderr = null
             try:
-                skip = run_flows(build, root)
-                need = run_flows(build, root, require_data=True)
+                skip = run_flows(build, root, deps=())
+                need = run_flows(build, root, deps=(), require_data=True)
             finally:
                 sys.stdout, sys.stderr = out, err
     finally:
