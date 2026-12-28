@@ -1,6 +1,14 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-19 08:33 MST
+Updated 2026-12-27 22:08 MST
+
+**Changed 2026-12-27 22:08 MST, issue #708: a tool that copies a
+header writes each free key as it was read, bare or quoted.** `put
+z=42` wrote `z=42`, and `cp`, `window` and every other tool that
+copied the header then wrote `z="42"`, as the python writer did for a
+key carried from `RsfFile.header`; a quoted number is text to the
+reference programs (the grammar, below). A file whose free keys are
+all quoted gives the same bytes as before.
 
 **Changed 2026-12-06 00:09 MST, issue #373: a `d<i>` or `o<i>` that is
 not a number still reads as its default, and each reader now says
@@ -100,6 +108,30 @@ ignore.
     file's directory.
   - `in="stdin"` (hypothesized, unobserved). Binary follows in
     the same stream after a header/binary separator.
+
+A quoted number is text to the reference programs. Their `sfin`,
+`sfattr` and `sfwindow` were run as a black box on 2026-12-27 at about
+20:52 MST, on two hand-written headers that differ only in quotes (no
+source read, no `--help`):
+
+- with `n1="4" d1="0.004" o1="0"`, `sfin` reports `n1=0 d1=0` and 0
+  elements, `sfattr` reports 0 samples, and `sfwindow` stops on an
+  allocation of 0 bytes;
+- with `n1=4 d1=0.004 o1=0`, all three read the file.
+
+The run quoted axis keys to reach the reader of numbers; that a free
+key a program asks for as a number is read the same way is inferred.
+So gabbro's writers write a value copied from an input header as it
+was read: bare when it was read bare and is still one bare token (not
+empty, no whitespace, no quote to open it), quoted otherwise, in
+double quotes (a value read in single quotes keeps its text). A value
+a tool sets itself is written as before, a number bare and a string
+quoted. Each reader keeps whether a value was bare: the C reader
+records it on the handle, and the python reader gives such a value as
+`gabbro.header.Bare`, a `str` of the same text, which the writer
+writes bare. Added 2026-12-27 22:08 MST (issue #708): every tool that
+copied a header wrote each free key quoted, so `z=42` from `put` came
+out of `cp` as `z="42"`, which those programs read as text.
 
 ## Semantics
 
