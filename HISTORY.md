@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d03c54b6` (2026-12-27) Merge rust into rust-main-2026-12-27: rust at 96099ba4 (#715); HISTORY keeps both sides
 - `08003423` (2026-12-27) Merge rust-put-digits: rust: gb put keeps a typed number as typed when a double cannot hold its digits (#715)
 - `f381fbd2d` (2026-12-27) rust: the README says matchfilter checks --green first, and agc, deco and slant refuse in their own words
 - `1092169dd` (2026-12-27) rust: departures lists agc's, deco's, slant's and matchfilter's refusals in the port's words
