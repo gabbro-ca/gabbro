@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7731edb54` (2026-12-27) the python writer writes a key carried from RsfFile.header as it was read (#708)
 - `0eea683fa` (2026-12-27) a C tool writes each free key it copies as the input read it, bare or quoted (#708)
 - `bfe02e7f` (2026-12-27) Merge adr-0083-cpu-features: ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken (#702)
 - `122e99346` (2026-12-27) ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken
