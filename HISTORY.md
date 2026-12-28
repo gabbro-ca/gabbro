@@ -133,9 +133,13 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `b40722399` (2026-12-27) rsf-v1: a copied key keeps the same value, as read, bare or quoted, and an axis number a tool renumbers is its own (#708)
 - `a0dd01a24` (2026-12-27) an axis number a tool renumbers is written bare, and one whose axis stays is copied as read (#708)
+- `f93a1ff1` (2026-12-27) Merge adr-0083-nan-bits: ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN (#716)
 - `1580c044b` (2026-12-27) rsf-v1: a quoted number is text to the reference programs, and a copied key is written as it was read (#708)
 - `7731edb54` (2026-12-27) the python writer writes a key carried from RsfFile.header as it was read (#708)
 - `0eea683fa` (2026-12-27) a C tool writes each free key it copies as the input read it, bare or quoted (#708)
+- `4f5261b1d` (2026-12-27) ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN
+- `11286ab2` (2026-12-27) Merge nightly-report-waits: ci: the nightly's report files no issue for an attempt the macos rerun is about to run again (#710)
+- `22813af97` (2026-12-27) ci: the nightly's report files no issue for an attempt the macos rerun is about to run again
 - `bfe02e7f` (2026-12-27) Merge adr-0083-cpu-features: ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken (#702)
 - `122e99346` (2026-12-27) ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken
 - `eb8e5485` (2026-12-26) Merge macos-rerun-first-attempt: ci: the macos rerun starts on a run's first attempt only, and holds no concurrency group (#700)
