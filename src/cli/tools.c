@@ -7534,7 +7534,9 @@ static const gb_param params_spray[] = {
 static const char desc_spray[] =
     "Every value is copied n times along the new axis. The axes\n"
     "from axis= up move up by one, and epoch<i>, coord<i>, and the\n"
-    "axis coord_<name>_axis names move with them. Along axis 1\n"
+    "axis coord_<name>_axis names move with them; one naming an\n"
+    "axis past the last moves up too, so it names no axis of the\n"
+    "output either (issue #653). Along axis 1\n"
     "the rows of a header table move to axis 2, each repeated n\n"
     "times, so their names key1=, key2=, ... are dropped, and one\n"
     "line on stderr says so (issue #483). Works on any element\n"
