@@ -17089,7 +17089,7 @@ def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref, stackr=800.0, stac
                                                                     (2 * np.pi) * 8)), 0), 7)
     out = {key: np.zeros((len(fks), ny, nx)) for key in EK_KEYS}
     out['hits'] = srcs[0].astype(float)
-    need = int(cov * 8.0 + 0.999)
+    need = int(np.ceil(cov * 8.0))
     for which, (vk, sk, ak, fk_) in enumerate((('phase', 'scatter', 'anis', 'fast'),
                                               ('group', 'groupscatter', 'groupanis',
                                                'groupfast'))):
@@ -17176,6 +17176,53 @@ def test_eikonal_hits_sources(build, work):
     p, got = ek_run(build, work, 'ekh_one1', vp, rp, *base, 'nmin=1', 'master=12')
     check('[control] eikonal one source with nmin=1 maps the cells it reaches',
           got is not None and got['phase'].any(), p.stderr)
+
+
+def test_eikonal_master_cov(build, work):
+    ## a given master= below 0 is refused as one past the stations is; it
+    ## ran every source, and with timesout= said master= was missing
+    ## (issue #678). the anisotropy fit needs ceil(8 cov) sectors: 8 cov
+    ## + 0.999 asked for one where cov=0.1251 needs two (issue #679)
+    xsrc, ysrc, c = 3172.0, 1324.0, 1000.0
+    gx, gy = np.meshgrid(np.arange(5) * 200.0, np.arange(5) * 200.0)
+    xy  = np.column_stack([gx.ravel(), gy.ravel()])
+    n   = len(xy)
+    o1, dt, n1 = -10.0, 0.02, 1001
+    lag = o1 + dt * np.arange(n1)
+    d   = np.hypot(xy[:, 0] - xsrc, xy[:, 1] - ysrc)
+    vol = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(n):
+            if r != m:
+                vol[m, r] = ek_wavelet(lag, (d[m] - d[r]) / c, 4.0, 0.5)
+    rp   = sl_recs(work, 'ekm', xy)
+    vp   = sl_volume(work, 'ekm', vol, o1, dt)
+    cp   = ft_curve(work, 'ekm', [1.0, 8.0], [1000.0, 1000.0])
+    base = [f'ref={cp}', 'fmin=4', 'fmax=4', 'nf=1', 'vmin=500', 'vmax=2000', 'phi0=0',
+            'srcmode=point', f'xsrc={xsrc}', f'ysrc={ysrc}', 't0mute=0', 'nmin=3',
+            'nx=2', 'ny=2', 'dx=500', 'dy=500', 'ox=-50', 'oy=-50']
+    msg = 'master=-2 is outside the 25 stations: master= takes one source by its 0-based ' \
+          'station index, 0 to 24'
+    for tag, extra in (('', []), (' with timesout=', [f'timesout={work / "ekm_t.rsf"}'])):
+        p = run(build, 'eikonal', f'recs={rp}', *base, 'master=-2', *extra, vp,
+                out=work / 'ekm_r.rsf')
+        check(f'eikonal refuses master=-2{tag}, naming the stations',
+              p.returncode != 0 and msg in p.stderr and 'needs master=' not in p.stderr, p.stderr)
+    p = run(build, 'eikonal', f'recs={rp}', *base, f'timesout={work / "ekm_t.rsf"}', vp,
+            out=work / 'ekm_r.rsf')
+    check('[control] eikonal without master= and with timesout= still asks for master=',
+          p.returncode != 0 and 'timesout= needs master=' in p.stderr, p.stderr)
+    ## one source: every phase azimuth is in one sector
+    anis = {}
+    for cov in ('0.125', '0.1251', '0.25'):
+        p, got = ek_run(build, work, f'ekm_c{cov}', vp, rp, *base, f'cov={cov}')
+        anis[cov] = None if got is None else got['anis']
+        check(f'eikonal cov={cov} runs', got is not None, p.stderr)
+    if all(v is not None for v in anis.values()):
+        check('eikonal cov=0.1251 needs ceil(8 cov) = 2 sectors, so one sector writes no fit',
+              not anis['0.1251'].any() and not anis['0.25'].any(), anis['0.1251'].ravel())
+        check('[control] eikonal cov=0.125 needs 1 sector, so one sector writes a fit',
+              anis['0.125'].any(), anis['0.125'].ravel())
 
 
 def test_eikonal(build, work):
@@ -23253,6 +23300,7 @@ def main():
         test_ftan(build, work)
         test_eikonal(build, work)
         test_eikonal_hits_sources(build, work)
+        test_eikonal_master_cov(build, work)
         test_pickheatmap(build, work)
         test_pickheatmap_ref_zero_bins(build, work)
         test_matchfilter(build, work)
