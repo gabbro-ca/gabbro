@@ -89,6 +89,7 @@ static int moved_key(const gb_file *in, const int *to, int nto,
         ax = axis_value(*val, nto);
         if (ax == 0)           return 1;
         if (to[ax - 1] == 0)   return 0;
+        if (to[ax - 1] == ax)  return 1;
         snprintf(vbuf, vcap, "%d", to[ax - 1]);
         *val = vbuf;
         return 1;
@@ -115,13 +116,15 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out,
         if (gb_history_add(out, gb_history_at(in, k), err) != 0) return -1;
     }
     /* each key is written as the input read it, bare or quoted, even
-     * where it follows its axis (issue #708). */
+     * where it follows its axis; an axis number moved_key renumbers is
+     * one the tool sets, written bare (issue #708). */
     for (k = 0; k < gb_key_count(in); k++) {
         const char *src = gb_key_at(in, k);
         const char *key = src;
         const char *val;
         char        kbuf[GB_HDR_KEY_MAX + 8];
         char        vbuf[16];
+        int         rc;
 
         if (gb_is_own_key(key))                   continue;
         if (slen && strncmp(key, skip, slen) == 0) continue;
@@ -129,7 +132,9 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out,
         if (to != NULL && !moved_key(in, to, nto, &key, &val, kbuf,
                                      sizeof kbuf, vbuf, sizeof vbuf))
             continue;
-        if (gb_put_carried(out, key, val, in, src, err) != 0) return -1;
+        rc = val == vbuf ? gb_put_text(out, key, val, err)
+                         : gb_put_carried(out, key, val, in, src, err);
+        if (rc != 0) return -1;
     }
     return 0;
 }

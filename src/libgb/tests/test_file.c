@@ -2073,8 +2073,8 @@ static int read_lines(const char *path, char *buf, size_t cap)
 
 static void check_carried_keys(void)
 {
-    /* bare bare, quoted quoted, every character the same (issue #708);
-     * r is bound twice and its last binding, bare, is the one carried. */
+    /* the same value, bare or quoted as read (issue #708); r is bound
+     * twice and its last binding, bare, is the one carried. */
     static const char *const kept[] = {
         "z=42", "w=abc", "q=\"42\"", "s=\"two words\"",
         "big=123456789012345678901234567890", "h=0.50", "z7=007",
@@ -2082,7 +2082,7 @@ static void check_carried_keys(void)
     };
     static const char *const made[] = {
         "z2=42", "q2=\"7\"", "lone=\"3\"", "b=\"4 5\"", "o=\"\\\"x\"",
-        "nul=\"9\"",
+        "nul=\"9\"", "z3=\"43\"",
     };
     char      hpath[640], opath[640];
     char      text[4096], want[160];
@@ -2122,11 +2122,12 @@ static void check_carried_keys(void)
         CHECK_INT(gb_get_string(in, key, &val), 1);
         CHECK_INT(gb_put_carried(out, key, val, in, key, &e), 0);
     }
-    /* a key that follows its axis keeps its source's form, and so does
-     * a value renumbered; what no key read bare gives is quoted: a
-     * source bound nowhere, or none, and a value that is no longer one
-     * bare token. a key that is not one is refused. */
+    /* a key carried under a new name keeps its source's form; what no
+     * key read bare gives is quoted: a source bound nowhere, or none,
+     * a value that is no longer one bare token, and one that is not
+     * the source's value. a key that is not one is refused. */
     CHECK_INT(gb_put_carried(out, "z2",   "42",  in, "z",       &e), 0);
+    CHECK_INT(gb_put_carried(out, "z3",   "43",  in, "z",       &e), 0);
     CHECK_INT(gb_put_carried(out, "q2",   "7",   in, "q",       &e), 0);
     CHECK_INT(gb_put_carried(out, "lone", "3",   in, "nowhere", &e), 0);
     CHECK_INT(gb_put_carried(out, "b",    "4 5", in, "z",       &e), 0);

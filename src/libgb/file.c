@@ -493,8 +493,10 @@ int gb_put_text(gb_file *f, const char *key, const char *val, gb_error *err)
 int gb_put_carried(gb_file *f, const char *key, const char *val,
                    const gb_file *from, const char *src, gb_error *err)
 {
-    if (from == NULL || src == NULL || !gb_hdr_value_bare(val) ||
-        gb_dict_get(&from->dict, src) == NULL ||
+    const char *had = (from == NULL || src == NULL)
+                    ? NULL : gb_dict_get(&from->dict, src);
+
+    if (had == NULL || !gb_hdr_value_bare(val) || strcmp(had, val) != 0 ||
         gb_dict_quoted(&from->dict, src))
         return gb_put_string(f, key, val, err);
     if (put_guard(f, key, err) != 0) return -1;
