@@ -131,11 +131,22 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `08003423` (2026-12-27) Merge rust-put-digits: rust: gb put keeps a typed number as typed when a double cannot hold its digits (#715)
 - `f381fbd2d` (2026-12-27) rust: the README says matchfilter checks --green first, and agc, deco and slant refuse in their own words
 - `1092169dd` (2026-12-27) rust: departures lists agc's, deco's, slant's and matchfilter's refusals in the port's words
 - `c21ebc485` (2026-12-27) rust: the README says which C faults it names main has since fixed
 - `3e8307c62` (2026-12-27) rust: departures lists main's new checks the port fails on purpose
 - `8edc0e4e` (2026-12-27) Merge main into rust: main at 2ddbe898 (#585 to #702); HISTORY keeps both sides
+- `7ee56fe16` (2026-12-27) docs: the chunk store spec says what an integer past int64 is in a store
+- `e87dbba88` (2026-12-27) docs: ADR 0006's amendment shows the Rust core's own spelling and words the rule as it is
+- `d710da4ac` (2026-12-27) rust: the README says what gb put does with a kept value after a blank, and words the rule as the code keeps it
+- `92ae4d03b` (2026-12-27) rust: the comments say what gb put keeps as typed, in the rule's own words
+- `b912fba74` (2026-12-27) rust: gb put's help says which numbers it keeps as typed, and three more cases go through gb
+- `6956e2346` (2026-12-27) docs: the chunk store spec says how far an integer key is exact
+- `df568c3e4` (2026-12-27) docs: ADR 0006 is amended for a typed value a double cannot hold
+- `329e7a9ea` (2026-12-27) rust: the README records the digits gb put keeps as a departure from C's put
+- `d0744e3f1` (2026-12-27) rust: gb put keeps a typed float as typed when a double does not hold its digits
+- `df9d044a0` (2026-12-27) rust: two decimal tokens are compared as numbers, digit by digit
 - `bfe02e7f` (2026-12-27) Merge adr-0083-cpu-features: ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken (#702)
 - `122e99346` (2026-12-27) ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken
 - `6689e8088` (2026-12-27) rust: tests hold the interval check at firstmotion and zerocross and dip's bytes on a nan, and three comments are corrected
