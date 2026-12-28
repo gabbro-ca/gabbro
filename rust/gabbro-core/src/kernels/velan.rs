@@ -93,6 +93,13 @@ impl Scan {
 /// (a free function, since a multiversioned one takes no `self`).
 #[multiversion(targets = "simd")]
 fn moveout<T: Real>(scan: &Scan, gather: &[T], v: f64, scale: f64, w: &mut Work) {
+    moveout_plain(scan, gather, v, scale, w)
+}
+
+/// The body of [`moveout`]: called outside it, as its test does, it is
+/// compiled for the baseline target, with no FMA on x86-64.
+#[inline(always)]
+fn moveout_plain<T: Real>(scan: &Scan, gather: &[T], v: f64, scale: f64, w: &mut Work) {
     let (n1, o1, d1) = (scan.n1, scan.o1, scan.d1.get());
     w.stk.fill(0.0);
     w.nrg.fill(0.0);
@@ -349,5 +356,32 @@ mod tests {
             scan(6, vec![0.0, 1.0], 1.0, 1.0, 2, usize::MAX).panels(&g),
             whole
         );
+    }
+
+    /// The clone the cpu picks gives the bits of the same code built for
+    /// the baseline (with the libm's fma on x86-64), on awkward lengths.
+    #[test]
+    fn the_dispatched_kernel_is_the_plain_ones_bits() {
+        use crate::lanes::testing::{assert_same, awkward, lengths};
+        let offsets = vec![-300.0, -10.0, 0.0, 250.0, 1200.0];
+        for n1 in lengths().into_iter().filter(|&n| n > 1) {
+            let s = scan(n1, offsets.clone(), 1500.0, 100.0, 3, 2);
+            for nonfinite in [false, true] {
+                let g = awkward(n1 * offsets.len(), 61, nonfinite);
+                let gf: Vec<f32> = g.iter().map(|&v| v as f32).collect();
+                for (v, scale) in [(1500.0, 1.0), (2200.0, 0.37)] {
+                    let what = format!("n1 {n1} v {v} nonfinite {nonfinite}");
+                    let (mut a, mut b) = (Work::new(n1, 4), Work::new(n1, 4));
+                    moveout(&s, &g, v, scale, &mut a);
+                    moveout_plain(&s, &g, v, scale, &mut b);
+                    assert_same(&b.stk, &a.stk, &what);
+                    assert_same(&b.nrg, &a.nrg, &what);
+                    moveout(&s, &gf, v, scale, &mut a);
+                    moveout_plain(&s, &gf, v, scale, &mut b);
+                    assert_same(&b.stk, &a.stk, &what);
+                    assert_same(&b.nrg, &a.nrg, &what);
+                }
+            }
+        }
     }
 }

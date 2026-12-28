@@ -26,7 +26,14 @@ pub const PMAX: &str = "--pmax must be given and positive, the slowness half-wid
 /// the same on every cpu (a free function, for multiversion, which takes
 /// an FMA where the cpu has one: without it `mul_add` is a libm call).
 #[multiversion(targets = "simd")]
-fn steer(
+fn steer(beam: &mut [Complex<f64>], band: &[Complex<f64>], z: Complex<f64>, step: Complex<f64>) {
+    steer_plain(beam, band, z, step)
+}
+
+/// The body of [`steer`]: called outside it, as its test does, it is
+/// compiled for the baseline target, with no FMA on x86-64.
+#[inline(always)]
+fn steer_plain(
     beam: &mut [Complex<f64>],
     band: &[Complex<f64>],
     mut z: Complex<f64>,
@@ -500,5 +507,34 @@ mod tests {
             .plan(8, pos(0.5), &two)
             .is_ok()
         );
+    }
+
+    /// The clone the cpu picks gives the bits of the same code built for
+    /// the baseline (with the libm's fma on x86-64), on awkward lengths.
+    #[test]
+    fn the_dispatched_kernel_is_the_plain_ones_bits() {
+        use crate::lanes::testing::{assert_same, awkward, lengths};
+        let flat = |v: &[Complex<f64>]| v.iter().flat_map(|c| [c.re, c.im]).collect::<Vec<_>>();
+        for n in lengths() {
+            for nonfinite in [false, true] {
+                let what = format!("n {n} nonfinite {nonfinite}");
+                let (re, im) = (awkward(n, 41, nonfinite), awkward(n, 42, false));
+                let band: Vec<Complex<f64>> = re
+                    .iter()
+                    .zip(&im)
+                    .map(|(&r, &i)| Complex::new(r, i))
+                    .collect();
+                let start: Vec<Complex<f64>> = awkward(n, 43, false)
+                    .iter()
+                    .map(|&r| Complex::new(r, -r))
+                    .collect();
+                let z = Complex::new(0.3f64.cos(), 0.3f64.sin());
+                let step = Complex::new(0.01f64.cos(), -(0.01f64.sin()));
+                let (mut a, mut b) = (start.clone(), start);
+                super::steer(&mut a, &band, z, step);
+                steer_plain(&mut b, &band, z, step);
+                assert_same(&flat(&b), &flat(&a), &what);
+            }
+        }
     }
 }

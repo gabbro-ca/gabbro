@@ -63,6 +63,13 @@ fn levinson(r: &[f64], g: &[f64], p: &mut [f64], a: &mut [f64], tmp: &mut [f64])
 /// each lag a [`dot`] in its fixed order.
 #[multiversion(targets = "simd")]
 fn autocorr<T: Real>(x: &[T], r: &mut [f64]) {
+    autocorr_plain(x, r)
+}
+
+/// The body of [`autocorr`]: called outside it, as its test does, it is
+/// compiled for the baseline target, with no FMA on x86-64.
+#[inline(always)]
+fn autocorr_plain<T: Real>(x: &[T], r: &mut [f64]) {
     for (j, r) in r.iter_mut().enumerate() {
         *r += dot(x, x.get(j..).unwrap_or_default());
     }
@@ -75,6 +82,13 @@ fn autocorr<T: Real>(x: &[T], r: &mut [f64]) {
 /// reach, oldest first, for a [`dot`].
 #[multiversion(targets = "simd")]
 fn apply_trace<T: Real>(y: &mut [T], x: &mut Vec<f64>, prev: &[f64], gap: usize) {
+    apply_trace_plain(y, x, prev, gap)
+}
+
+/// The body of [`apply_trace`]: called outside it, as its test does, it is
+/// compiled for the baseline target, with no FMA on x86-64.
+#[inline(always)]
+fn apply_trace_plain<T: Real>(y: &mut [T], x: &mut Vec<f64>, prev: &[f64], gap: usize) {
     x.clear();
     x.extend(y.iter().map(|&v| -> f64 { v.as_() }));
     let nf = prev.len();
@@ -334,5 +348,40 @@ mod tests {
             ],
             "{got:#x?}"
         );
+    }
+
+    /// The clone the cpu picks gives the bits of the same code built for
+    /// the baseline (with the libm's fma on x86-64), on awkward lengths.
+    #[test]
+    fn the_dispatched_kernels_are_the_plain_ones_bits() {
+        use crate::lanes::testing::{assert_same, awkward, lengths};
+        for n in lengths() {
+            for nonfinite in [false, true] {
+                let x = awkward(n, 11, nonfinite);
+                let xf: Vec<f32> = x.iter().map(|&v| v as f32).collect();
+                for nf in [1, 3, 18] {
+                    let what = format!("n {n} nf {nf} nonfinite {nonfinite}");
+                    let (mut r, mut q) = (vec![0.0; nf], vec![0.0; nf]);
+                    autocorr(&x, &mut r);
+                    autocorr_plain(&x, &mut q);
+                    assert_same(&q, &r, &what);
+                    let (mut r, mut q) = (vec![0.0; nf], vec![0.0; nf]);
+                    autocorr(&xf, &mut r);
+                    autocorr_plain(&xf, &mut q);
+                    assert_same(&q, &r, &what);
+                    let prev = awkward(nf, 12, false);
+                    for gap in [1, 3] {
+                        let (mut y, mut z) = (x.clone(), x.clone());
+                        apply_trace(&mut y, &mut Vec::new(), &prev, gap);
+                        apply_trace_plain(&mut z, &mut Vec::new(), &prev, gap);
+                        assert_same(&z, &y, &what);
+                        let (mut y, mut z) = (xf.clone(), xf.clone());
+                        apply_trace(&mut y, &mut Vec::new(), &prev, gap);
+                        apply_trace_plain(&mut z, &mut Vec::new(), &prev, gap);
+                        assert_same(&z, &y, &what);
+                    }
+                }
+            }
+        }
     }
 }

@@ -76,6 +76,13 @@ impl Lags {
 /// `out[k]` = c(`min` + k) of the traces `a` and `b`, summed in double.
 #[multiversion(targets = "simd")]
 pub fn lags<T: Real, U: Real, V: Real>(a: &[T], b: &[U], min: i64, out: &mut [V]) {
+    lags_plain(a, b, min, out)
+}
+
+/// The body of [`lags`]: called outside it, as its test does, it is
+/// compiled for the baseline target, with no FMA on x86-64.
+#[inline(always)]
+fn lags_plain<T: Real, U: Real, V: Real>(a: &[T], b: &[U], min: i64, out: &mut [V]) {
     let (na, nb) = (a.len() as i64, b.len() as i64);
     for (k, c) in out.iter_mut().enumerate() {
         let l = min + k as i64;
@@ -197,5 +204,31 @@ mod tests {
         lags(&af, &b, -150, &mut d);
         let got = [digest(&c), digest(&d)];
         assert_eq!(got, [0x492c2ff065b05eb6, 0x044b754f4aacf237], "{got:#x?}");
+    }
+
+    /// The clone the cpu picks gives the bits of the same code built for
+    /// the baseline (with the libm's fma on x86-64), on awkward lengths.
+    #[test]
+    fn the_dispatched_kernel_is_the_plain_ones_bits() {
+        use crate::lanes::testing::{assert_same, awkward, lengths};
+        for n in lengths() {
+            for m in [1, 5, 40] {
+                for nonfinite in [false, true] {
+                    let what = format!("n {n} m {m} nonfinite {nonfinite}");
+                    let (a, b) = (awkward(n, 21, nonfinite), awkward(m, 22, false));
+                    let min = -(m as i64) - 1;
+                    let len = n + m + 2;
+                    let (mut c, mut d) = (vec![0.0f64; len], vec![0.0f64; len]);
+                    lags(&a, &b, min, &mut c);
+                    lags_plain(&a, &b, min, &mut d);
+                    assert_same(&d, &c, &what);
+                    let af: Vec<f32> = a.iter().map(|&v| v as f32).collect();
+                    let (mut c, mut d) = (vec![0.0f32; len], vec![0.0f32; len]);
+                    lags(&af, &b, min, &mut c);
+                    lags_plain(&af, &b, min, &mut d);
+                    assert_same(&d, &c, &what);
+                }
+            }
+        }
     }
 }
