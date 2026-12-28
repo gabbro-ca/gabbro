@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `08003423` (2026-12-27) Merge rust-put-digits: rust: gb put keeps a typed number as typed when a double cannot hold its digits (#715)
 - `7ee56fe16` (2026-12-27) docs: the chunk store spec says what an integer past int64 is in a store
 - `e87dbba88` (2026-12-27) docs: ADR 0006's amendment shows the Rust core's own spelling and words the rule as it is
 - `d710da4ac` (2026-12-27) rust: the README says what gb put does with a kept value after a blank, and words the rule as the code keeps it
