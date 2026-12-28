@@ -3087,3 +3087,23 @@ fn fft3_holds_its_lines_along_axis_1_to_mem() {
         "{hdr}"
     );
 }
+
+/// spray's `--o` is the new axis's origin and `-o` names the output: the
+/// two used to share an id, so `-o` was read as the origin and refused.
+#[test]
+fn spray_takes_its_origin_and_names_its_output() {
+    let dir = workdir("spray_origin");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    ok(gb(
+        &dir,
+        &["spray", "--n=2", "--o=5", "in.rsf", "-o", "out.rsf"],
+    )
+    .output()
+    .unwrap());
+    let (hdr, _, data) = read_rsf(&dir.join("out.rsf"));
+    // the new axis is axis 2 by default, so each trace comes twice
+    assert!(hdr.contains("n2=2\nd2=1\no2=5\n"), "{hdr}");
+    assert!(hdr.contains("origin:5"), "{hdr}");
+    let want: Vec<f32> = samples().chunks(N1).flat_map(|t| [t, t].concat()).collect();
+    assert_eq!(data, want);
+}
