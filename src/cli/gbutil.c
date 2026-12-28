@@ -20,6 +20,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "carry.h"
 #include "fmt.h"
 #include "gbcli.h"
 #include "hdr.h"
@@ -88,6 +89,7 @@ static int moved_key(const gb_file *in, const int *to, int nto,
         ax = axis_value(*val, nto);
         if (ax == 0)           return 1;
         if (to[ax - 1] == 0)   return 0;
+        if (to[ax - 1] == ax)  return 1;
         snprintf(vbuf, vcap, "%d", to[ax - 1]);
         *val = vbuf;
         return 1;
@@ -113,11 +115,16 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out,
     for (k = 0; k < gb_history_count(in); k++) {
         if (gb_history_add(out, gb_history_at(in, k), err) != 0) return -1;
     }
+    /* each key is written as the input read it, bare or quoted, even
+     * where it follows its axis; an axis number moved_key renumbers is
+     * one the tool sets, written bare (issue #708). */
     for (k = 0; k < gb_key_count(in); k++) {
-        const char *key = gb_key_at(in, k);
+        const char *src = gb_key_at(in, k);
+        const char *key = src;
         const char *val;
         char        kbuf[GB_HDR_KEY_MAX + 8];
         char        vbuf[16];
+        int         rc;
 
         if (gb_is_own_key(key))                   continue;
         if (slen && strncmp(key, skip, slen) == 0) continue;
@@ -125,7 +132,9 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out,
         if (to != NULL && !moved_key(in, to, nto, &key, &val, kbuf,
                                      sizeof kbuf, vbuf, sizeof vbuf))
             continue;
-        if (gb_put_string(out, key, val, err) != 0) return -1;
+        rc = val == vbuf ? gb_put_text(out, key, val, err)
+                         : gb_put_carried(out, key, val, in, src, err);
+        if (rc != 0) return -1;
     }
     return 0;
 }
@@ -172,10 +181,13 @@ int gb_has_row_names(const gb_file *f)
     return 0;
 }
 
-/* a name a tool that moves rows writes: its output row and the text. */
+/* a name a tool that moves rows writes: its output row, the text, and
+ * the input and key it came from, whose form it keeps. */
 typedef struct {
-    int         row;
-    const char *name;
+    int            row;
+    const char    *name;
+    const gb_file *from;
+    const char    *src;
 } row_name;
 
 static int by_row(const void *pa, const void *pb)
@@ -219,6 +231,8 @@ static int collect_rows(gb_file *const *in, int nin, gb_row_map map,
             if (r < 1) continue;
             (*rn)[*count].row  = r;
             (*rn)[*count].name = val;
+            (*rn)[*count].from = in[i];
+            (*rn)[*count].src  = key;
             (*count)++;
         }
     return 0;
@@ -259,7 +273,7 @@ int gb_copy_meta_rows(gb_file *const *in, int nin, gb_file *out,
 
         if (strncmp(key, "key", 3) != 0 || gb_row_key(key) > 0) continue;
         if (gb_get_string(in[0], key, &val) &&
-            gb_put_string(out, key, val, err) != 0) return -1;
+            gb_put_carried(out, key, val, in[0], key, err) != 0) return -1;
     }
 
     if (collect_rows(in, nin, map, ctx, &rn, &count) != 0)
@@ -269,7 +283,7 @@ int gb_copy_meta_rows(gb_file *const *in, int nin, gb_file *out,
         char key[32];
 
         snprintf(key, sizeof key, "key%d", rn[m].row);
-        rc = gb_put_string(out, key, rn[m].name, err);
+        rc = gb_put_carried(out, key, rn[m].name, rn[m].from, rn[m].src, err);
     }
     free(rn);
     return rc;

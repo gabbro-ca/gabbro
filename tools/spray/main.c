@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "carry.h"
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
@@ -98,7 +99,7 @@ int gb_tool_spray(int argc, char **argv)
 
         if (strncmp(key, "key", 3) != 0 || gb_row_key(key) > 0) continue;
         if (gb_get_string(in, key, &val) &&
-            gb_put_string(out, key, val, &e) != 0) {
+            gb_put_carried(out, key, val, in, key, &e) != 0) {
             rc = gbcli_fail("spray", &e);
             goto done;
         }
