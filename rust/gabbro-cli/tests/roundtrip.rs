@@ -3103,7 +3103,8 @@ fn spray_takes_its_origin_and_names_its_output() {
     let (hdr, _, data) = read_rsf(&dir.join("out.rsf"));
     // the new axis is axis 2 by default, so each trace comes twice
     assert!(hdr.contains("n2=2\nd2=1\no2=5\n"), "{hdr}");
-    assert!(hdr.contains("origin:5"), "{hdr}");
+    // the history names it as typed, so the line types back
+    assert!(hdr.contains(" n:2 o:5 < "), "{hdr}");
     let want: Vec<f32> = samples().chunks(N1).flat_map(|t| [t, t].concat()).collect();
     assert_eq!(data, want);
 }
