@@ -1,6 +1,6 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-12-14 00:14 MST
+Updated 2026-12-27 22:44 MST
 
 **Changed 2026-12-14 00:14 MST (issue #471, decided on the maintainer's rules
 2026-12-13): `zerocross` takes a double volume, read as float.** A
@@ -79,8 +79,9 @@ zero crossing of the real part of the cross-spectrum and matches
 each to every zero of the kernel, so that each crossing gives one
 candidate velocity per branch, $c = 2\pi f r / z_{b+1}$; it writes
 these candidates, the 'dots', and the 'diagonal-offset' curves that
-pair the $i$-th crossing with the $(i + k)$-th zero, after Ekstrom,
-Abers and Webb (2009). `Mheatmap_dispersion.c` turns the dots of
+pair the $(i + k)$-th crossing with the $i$-th zero, after Ekstrom,
+Abers and Webb (2009); this is sect. 9.2 item 5's convention, which
+this sentence had the other way round (corrected 2026-12-27 22:44 MST, issue #682). `Mheatmap_dispersion.c` turns the dots of
 each pair into a map of frequency by velocity and picks one curve
 from it, guided by a reference curve. The maintainer's statement of
 2026-11-15 ("Mbessel_disp.c and Mheatmap_dispersion.c are mine")
@@ -482,7 +483,8 @@ This section pins `zerocross`, the port of `Mbessel_disp.c`.
 
 The input is a correlation volume as `xcorr domain=time` writes it:
 lag on axis 1 (the zero lag at $-o_1/d_1$ when $o_1 < 0$, else the
-first sample), receivers on axis 2, masters on axis 3 with $n_3 = n_2$,
+first sample; a zero lag past the axis is refused, as `ftan` refuses
+it, where it was taken as the last sample: 2026-12-27 22:44 MST, issue #683), receivers on axis 2, masters on axis 3 with $n_3 = n_2$,
 blocks on axis 4, `block=` by name or index as `ftan` takes
 it. `recs=` is the stations in metres. Every pair with `dmin=`
 $\le r \le$ `dmax=` is taken in the program's order (D12). The output is
@@ -514,7 +516,9 @@ output opens before the work.
    analytic signal on the next power of 2, the envelope's peak between
    $r/5000$ and $\min(r/200, 0.95\thinspace t_{max})$ s over the rms of the
    filtered samples before $r/5000$ s less five samples, at least two
-   (D13). A crossing below `smin=` is dropped; `smin=0` computes no
+   (D13). A window that starts past the end of the trace holds no
+   peak, so the ratio is 0 and the rms is of the samples there are;
+   the program read past its buffers there (2026-12-27 22:44 MST, issue #655). A crossing below `smin=` is dropped; `smin=0` computes no
    ratio. The peak's time $t_p$ gives `gvelout=` its $U = r/t_p$.
 4. **The dots.** A crossing kept at $f$ gives $c = 2\pi f r / z_g$ on
    every branch $g$, $z_g$ the kernel's $g$-th positive zero
@@ -562,7 +566,10 @@ $K$ the kernel ($J_1$ on an odd trace), 0.05 s on $\pm 20$ s.
   percent.
 - **Z9**: the fold warning, and the refusals: no `recs=`; block RT;
   `kernel=dj1` for a block named ZZ; `fmax=` past Nyquist; `ncross=`
-  above 256; `fmin=` above `fmax=`.
+  above 256; `fmin=` above `fmax=`; a zero lag past axis 1 (added
+  2026-12-27 22:44 MST, issue #683). Beside it, a pair 100 km apart on a 10 s
+  causal trace, whose ratio window starts past the trace, keeps no
+  crossing and writes no group velocity (issue #655).
 - **Z10** (issue #368, added 2026-12-04): `block=1` where the list
   names RT is refused, and `block=1` where it names RR is refused
   under `kernel=j0`; RR by name, by index, and by index with

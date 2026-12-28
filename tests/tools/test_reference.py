@@ -19423,6 +19423,41 @@ def test_zerocross_nonfinite(build, work):
               all(np.all(np.isfinite(g1[k])) for k in ('dots', 'curves', 'mask', 'gvel')))
 
 
+def test_zerocross_lag_and_window(build, work):
+    ## a zero lag past axis 1 was taken as its last sample at exit 0;
+    ## now it is refused as ftan refuses it (issue #683). a pair whose
+    ## ratio window starts past the causal trace read past the buffers
+    ## and kept crossings at r/(400 dt); now that window holds no peak,
+    ## so every crossing is below smin= and no group velocity is written
+    ## (issue #655)
+    A   = rsf.Axis
+    rng = np.random.default_rng(1)
+
+    def axn(n1, o1, d1):
+        return [A(n1, d1, o1, 'Lag', 's'), A(2, 1.0, 0.0, 'Receiver', None),
+                A(2, 1.0, 0.0, 'Master', None)]
+    far, near = sl_recs(work, 'zcw_far', np.array([[0.0, 0.0], [100000.0, 0.0]])), \
+        sl_recs(work, 'zcw_near', np.array([[0.0, 0.0], [2000.0, 0.0]]))
+    vl = work / 'zcw_lag.rsf'
+    write_input(vl, rng.standard_normal((2, 2, 2001)).astype('=f4'), axn(2001, -30.0, 0.01))
+    p = run(build, 'zerocross', f'recs={near}', 'fmin=0.5', 'fmax=2', vl, out=work / 'zcw_r.rsf')
+    check('zerocross refuses a zero lag past axis 1 (o1=-30, d1=0.01, n1=2001), as ftan does',
+          p.returncode != 0 and 'the zero lag lies outside axis 1' in p.stderr, p.stderr)
+    vk = work / 'zcw_ok.rsf'
+    write_input(vk, rng.standard_normal((2, 2, 2001)).astype('=f4'), axn(2001, -10.0, 0.01))
+    p = run(build, 'zerocross', f'recs={near}', 'fmin=0.5', 'fmax=2', vk, out=work / 'zcw_k.rsf')
+    check('[control] zerocross runs with the zero lag on axis 1 (o1=-10)', p.returncode == 0,
+          p.stderr)
+    vw = work / 'zcw_noise.rsf'
+    write_input(vw, rng.standard_normal((2, 2, 401)).astype('=f4'), axn(401, -10.0, 0.05))
+    p, g = zc_run(build, work, 'zcw', {'recs': far, 'vol': vw}, 'fmin=0.5', 'fmax=2')
+    check('zerocross keeps no crossing of a pair whose ratio window lies past its trace',
+          g is not None and ', 0 kept' in p.stderr and not g['dots'].any(), p.stderr)
+    check('zerocross writes no group velocity for that pair',
+          g is not None and not g['gvel'].any(),
+          None if g is None else g['gvel'][g['gvel'] != 0][:6])
+
+
 def test_zerocross(build, work):
     from gabbro.passive.seislib_pick import j0_zeros, j02_zeros
     fmin, fmax = 0.1, 2.0
@@ -23265,6 +23300,7 @@ def main():
         test_pickpanel_double(build, work)
         test_zerocross(build, work)
         test_zerocross_nonfinite(build, work)
+        test_zerocross_lag_and_window(build, work)
         test_noisesrc(build, work)
         test_membrane(build, work)
         test_noisecorr(build, work)
