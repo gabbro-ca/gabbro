@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e87dbba88` (2026-12-27) docs: ADR 0006's amendment shows the Rust core's own spelling and words the rule as it is
 - `d710da4ac` (2026-12-27) rust: the README says what gb put does with a kept value after a blank, and words the rule as the code keeps it
 - `92ae4d03b` (2026-12-27) rust: the comments say what gb put keeps as typed, in the rule's own words
 - `b912fba74` (2026-12-27) rust: gb put's help says which numbers it keeps as typed, and three more cases go through gb
