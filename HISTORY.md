@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `60753c23` (2026-12-28) Merge pickclean-span-range: pickclean: an infinite or huge span= takes the whole curve, and a span= not positive or an axis 1 not finite is refused (#719)
 - `04403767` (2026-12-28) Merge fix-test-gates: tests: test_zarr passes under a TMPDIR holding e-07, and the flow gate's NEEDS_ENV self-test runs without matplotlib (#730)
 - `2f72dcd9` (2026-12-28) Merge fix-eikonal-master-cov: eikonal: a master= below 0 is refused as one past the stations is, and the anisotropy fit needs ceil(8 cov) sectors (#727)
 - `7e6ce838` (2026-12-28) Merge main into pickclean-span-range: main at a248d405 (#716, #721); HISTORY keeps both sides
