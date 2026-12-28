@@ -105,8 +105,10 @@ def main():
               f'history wrong: {f.history}')
         check((np.asarray(f.array[:]) == vals).all(), 'values differ')
 
-        ## the attribute numbers are positional decimal strings.
-        meta = Path(z / 'zarr.json').read_text()
+        ## the attribute numbers are positional decimal strings. the
+        ## file also names the source under the temp folder, whose path
+        ## may hold any text, so the form is looked for past it (#667)
+        meta = Path(z / 'zarr.json').read_text().replace(str(tmp), '')
         check('e-07' not in meta and '"0.0000001"' in meta,
               'axis numbers are not positional decimal strings')
 
@@ -136,7 +138,8 @@ def main():
               and 'esize=4 type=float' in text
               and '60 elements 240 bytes' in text,
               f'info text report wrong: {text!r}')
-        check('e-07' not in text, 'info report carries exponent form')
+        check('e-07' not in text.replace(str(tmp), ''),
+              'info report carries exponent form')
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             rc = info.main(['--json', str(z)])
