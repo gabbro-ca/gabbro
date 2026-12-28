@@ -278,7 +278,9 @@ static void zc_hilbert(const float *x, float *env, int n, zc_cpx *buf, int nf)
 
 /* the program's ratio at fc: the envelope's peak between r/5000 and
  * r/200 (at most 0.95 of the trace) over the rms of the samples before
- * that window less five (at least two); the peak's sample in kpk */
+ * that window less five (at least two); the peak's sample in kpk. a
+ * window past the trace's end holds no peak, and the rms is of the
+ * samples there are (issue #655) */
 static float zc_snr(const float *tr, int n, float dt, float fc, float r_m, float *filt,
                     float *env, zc_cpx *hbuf, int hn, int *kpk)
 {
@@ -296,11 +298,12 @@ static float zc_snr(const float *tr, int n, float dt, float fc, float r_m, float
     memcpy(filt, tr, (size_t)n * sizeof *filt);
     zc_zpbp(filt, n, fc, bw, dt);
     zc_hilbert(filt, env, n, hbuf, hn);
-    for (k = i_lo; k <= i_hi; ++k)
+    for (k = i_lo; k <= i_hi && k < n; ++k)
         if (env[k] > peak) { peak = env[k]; kbest = k; }
     *kpk = kbest;
     noise_end = i_lo - 5;
     if (noise_end < 2) noise_end = 2;
+    if (noise_end > n) noise_end = n;
     for (k = 0; k < noise_end; ++k) { rms2 += (double)filt[k] * (double)filt[k]; ++cnt; }
     noise = (cnt > 0) ? (float)sqrt(rms2 / cnt) : 1e-30f;
     if (noise < 1e-30f) noise = 1e-30f;
@@ -655,6 +658,15 @@ int gb_tool_zerocross(int argc, char **argv)
     }
     if (!(ax1.d > 0.0) || !isfinite(ax1.o)) { rc = fail_msg("axis 1 must be lag, d1 > 0"); goto done; }
     if (nt < 2 || nt > (1 << 26)) { rc = fail_msg("the lag axis is too short or too long"); goto done; }
+    /* the zero lag past the axis is refused, as ftan refuses it; it was
+     * taken as the last sample (issue #683) */
+    if (ax1.o < 0.0 && !(-ax1.o / ax1.d < (double)nt - 0.5)) {
+        fprintf(stderr, PROG ": the zero lag lies outside axis 1: -o1/d1 = %.0f is past its %d "
+                "samples; axis 1 is the lag, with the zero lag on it, as xcorr domain=time "
+                "writes it (the manual's description says what the input holds)\n", -ax1.o / ax1.d, nt);
+        rc = 1;
+        goto done;
+    }
     if (!(fmax < 0.5 / ax1.d)) {
         fprintf(stderr, PROG ": fmax=%g is not below the Nyquist frequency %g Hz\n", fmax,
                 0.5 / ax1.d);
@@ -783,7 +795,6 @@ int gb_tool_zerocross(int argc, char **argv)
 
     /* ---- the transform, the zeros, the work space ---- */
     it0 = ax1.o < 0.0 ? (int)lround(-ax1.o / ax1.d) : 0;
-    if (it0 >= nt) it0 = nt - 1;
     nfft = next_pow2(nt) * 4;
     if (gbcli_has(&a, "pad")) {
         int pad = gbcli_int(&a, "pad", 0);

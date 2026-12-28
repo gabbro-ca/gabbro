@@ -172,8 +172,8 @@ nothing, so the ratio jumped where the data began again. A run of
 gap: at the first sample after it both averages start again as at the
 start of a trace, and no trigger begins within `lta=` after it (sect.
 3 items 1 and 2). And whether a trigger exactly `win=` after the first
-joined the coincidence hung on the rounding of their times ($2.3 +
-0.3 < 2.6$ in double): the window is now counted in whole samples
+joined the coincidence hung on the rounding of their times
+($2.3 + 0.3 < 2.6$ in double): the window is now counted in whole samples
 (sect. 3 item 3). Where neither arises the outputs are as they were to
 the byte: the events, triggers, ratio, picks and `eventsout=` of E1,
 of A2's records at the three ratios and at SNR 5 under twenty seeds,
@@ -303,7 +303,7 @@ it with `o1` 0), gives tables that carry its value as `record_epoch1`:
 `eventsout=`. The key is bound to no axis, since axis 1 of a table is
 its columns, where a reader would ignore an `epoch1` with a warning.
 The absolute time of a time $t$ of `stalta`'s tables or of a start of
-`eventsout=` is `record_epoch1` $+\, t$, and of a pick `record_epoch1`
+`eventsout=` is `record_epoch1` $+\thinspace t$, and of a pick `record_epoch1`
 $+$ its event's start $+$ its time. A record without `epoch1` gives
 tables without the key.
 
@@ -342,7 +342,7 @@ no station.
    $r_i <$ `off=`; one still on at the last sample ends there. No
    trigger begins in the first $n_l$ samples, while the long average
    settles. Once the ratio of a trigger has fallen below `on=`, a
-   sample $i$ where $S_i \ge$ `on=` $\cdot\, S_{i - n_s}$, with
+   sample $i$ where $S_i \ge$ `on=` $\cdot\thinspace S_{i - n_s}$, with
    $i - n_s$ at or after the trigger's first sample, ends the trigger
    on sample $i - 1$ and begins a new one at $i$, which may split
    again by the same rule: a later event inside a long trigger begins
@@ -448,7 +448,7 @@ no station.
 The reference suite (`tests/tools/test_reference.py`, `--only stalta
 pickphase`) holds both tools to these, on synthetic records: unit
 gaussian noise on every trace and, from each onset $t_0$, a decaying
-sine $A \sin(2\pi f u)\, e^{-u/\tau_d}$ with $u = t - t_0 \ge 0$, zero
+sine $A \sin(2\pi f u)\thinspace e^{-u/\tau_d}$ with $u = t - t_0 \ge 0$, zero
 before it. The signal to noise ratio is $A$ over the noise's deviation.
 
 | id | holds | to |

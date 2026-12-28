@@ -497,7 +497,10 @@ static int heatmap_pick(const gb_complex *dp, int nz, int nbrn, float dist_m, co
         if (npick > 0) c_pred = p->ref_wt * ref_v[i] + (1.0f - p->ref_wt) * c_last;
         jlo  = sat_int(floorf((c_pred - p->hw_dn - p->cmin) / p->dc));
         jhi  = sat_int(ceilf ((c_pred + p->hw_up - p->cmin) / p->dc));
-        jflr = sat_int(floorf((p->vel_lo - p->cmin) / p->dc));
+        /* the window's lowest cell is the first at or above reflo=, the
+         * parabola moves the pick at most half a cell, as ftan's does,
+         * and no pick of either kind lies below reflo= (issue #676) */
+        jflr = sat_int(ceilf((p->vel_lo - p->cmin) / p->dc));
         if (jlo < jflr) jlo = jflr;
         if (jlo < 0)    jlo = 0;
         if (jhi >= nc)  jhi = nc - 1;
@@ -518,8 +521,15 @@ static int heatmap_pick(const gb_complex *dp, int nz, int nbrn, float dist_m, co
                 float yp = w->hmap[(size_t)(jbst + 1) * (size_t)nf + (size_t)i];
                 float dn = ym - 2.0f * y0 + yp;
 
-                if (dn < -1e-10f) vel += 0.5f * (ym - yp) / dn * p->dc;
+                if (dn < -1e-10f) {
+                    float fr = 0.5f * (ym - yp) / dn;
+
+                    if (fr >  0.5f) fr =  0.5f;
+                    if (fr < -0.5f) fr = -0.5f;
+                    vel += fr * p->dc;
+                }
             }
+            if (vel < p->vel_lo) vel = p->vel_lo;
         } else {
             float wsum = 0.0f, r, acc = 0.0f;
 
@@ -537,7 +547,15 @@ static int heatmap_pick(const gb_complex *dp, int nz, int nbrn, float dist_m, co
                 if (acc >= r) { jbst = j; break; }
             }
             if (jbst < 0) continue;
-            vel = p->cmin + ((float)jbst + urand(&seed) - 0.5f) * p->dc;
+            {
+                float u  = urand(&seed);
+                float lo = p->cmin + ((float)jbst - 0.5f) * p->dc;
+                float hi = p->cmin + ((float)jbst + 0.5f) * p->dc;
+
+                /* uniform inside the part of the cell at or above reflo= */
+                if (lo < p->vel_lo) vel = p->vel_lo + u * (hi - p->vel_lo);
+                else                vel = p->cmin + ((float)jbst + u - 0.5f) * p->dc;
+            }
         }
         if (npick > 0 && vel > c_last + p->slptol) continue;
         if (vel >= p->vmna && vel <= p->vmxa) {

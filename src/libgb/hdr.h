@@ -39,6 +39,13 @@ int gb_hdr_value_ok(const char *v);
  * reader and ours read alike (docs/specs/rsf-v1.md, escapes). 1 or 0. */
 int gb_hdr_value_plain(const char *v);
 
+/* a value the reader reads back from a bare token as itself: not
+ * empty, no c-locale whitespace in it, and no quote to open it
+ * (docs/specs/rsf-v1.md, the grammar). every value the reader takes
+ * from a bare token is one, and a copy writes such a value bare
+ * again (gb_put_carried, carry.h). 1 or 0. */
+int gb_hdr_value_bare(const char *v);
+
 /* the reader binds a key shorter than this and takes a longer run of
  * key characters for prose. */
 #define GB_HDR_KEY_MAX 256

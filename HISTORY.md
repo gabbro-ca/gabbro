@@ -132,9 +132,32 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `9c52cdc46` (2026-12-27) spray: a key past the last axis moves up too, so no two take one name
+- `c8cca2dce` (2026-12-27) tests: the smoke suite runs #655's pair, so ci's sanitizer build catches a read past zerocross's buffers
+- `3a10b43b1` (2026-12-27) pickheatmap: no pick of either kind is below reflo=, and the parabola moves a pick at most half a cell
+- `e8b0640e7` (2026-12-27) zerocross: a zero lag past axis 1 is refused, and a ratio window past the trace holds no peak
+- `53f1af4e3` (2026-12-27) docs: the last math spans GitHub showed wrong render, so every tracked markdown file holding a dollar renders whole on GitHub
+- `7972b9b0b` (2026-12-27) in: a header on a pipe is followed by reading the rest of the pipe, so its writer is never stopped by SIGPIPE
+- `ffb5da7c2` (2026-12-27) filter: the manual gives pad=y's residue as about a thousandth, and up to about a hundredth for a response large near Nyquist
+- `7d3075df` (2026-12-28) Merge copied-keys-as-read: a tool that copies a header writes each free key as it was read, bare or quoted (#708) (#725)
+- `60753c23` (2026-12-28) Merge pickclean-span-range: pickclean: an infinite or huge span= takes the whole curve, and a span= not positive or an axis 1 not finite is refused (#719)
+- `04403767` (2026-12-28) Merge fix-test-gates: tests: test_zarr passes under a TMPDIR holding e-07, and the flow gate's NEEDS_ENV self-test runs without matplotlib (#730)
+- `2f72dcd9` (2026-12-28) Merge fix-eikonal-master-cov: eikonal: a master= below 0 is refused as one past the stations is, and the anisotropy fit needs ceil(8 cov) sectors (#727)
+- `7e6ce838` (2026-12-28) Merge main into pickclean-span-range: main at a248d405 (#716, #721); HISTORY keeps both sides
+- `47ac41db` (2026-12-28) Merge main into copied-keys-as-read: main at a248d405 (#721); HISTORY keeps both sides
+- `28acf7bf4` (2026-12-27) scripts: the flow gate's NEEDS_ENV self-test asks for no plotting package, so it runs without matplotlib
+- `b17ae4915` (2026-12-27) tests: test_zarr looks for an exponent form past the temp folder's path, so a TMPDIR whose path holds "e-07" fails no check
+- `b3b90fa68` (2026-12-27) eikonal: a master= below 0 is refused as one past the stations is, and the anisotropy fit needs ceil(8 cov) sectors
 - `1ff6f91a` (2026-12-28) Merge site-ci-wait: site: a commit ci never ran on deploys at once, not after 90 minutes (#721)
+- `e3bdd9c6` (2026-12-27) Merge main into copied-keys-as-read: main at 6fe23cb8 (#710, #716); HISTORY keeps both sides
+- `b40722399` (2026-12-27) rsf-v1: a copied key keeps the same value, as read, bare or quoted, and an axis number a tool renumbers is its own (#708)
+- `a0dd01a24` (2026-12-27) an axis number a tool renumbers is written bare, and one whose axis stays is copied as read (#708)
 - `7e924f348` (2026-12-27) site: a commit ci never ran on deploys at once, not after 90 minutes
 - `f93a1ff1` (2026-12-27) Merge adr-0083-nan-bits: ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN (#716)
+- `8325b0e38` (2026-12-27) codegen: the registry and the page of pickclean as scripts/codegen.py writes them after its Frequency and span
+- `3070f8860` (2026-12-27) pickclean: an infinite or huge span= takes the whole curve, and a span= not positive or an axis 1 not finite is refused
+- `1580c044b` (2026-12-27) rsf-v1: a quoted number is text to the reference programs, and a copied key is written as it was read (#708)
+- `7731edb54` (2026-12-27) the python writer writes a key carried from RsfFile.header as it was read (#708)
+- `0eea683fa` (2026-12-27) a C tool writes each free key it copies as the input read it, bare or quoted (#708)
 - `4f5261b1d` (2026-12-27) ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN
 - `11286ab2` (2026-12-27) Merge nightly-report-waits: ci: the nightly's report files no issue for an attempt the macos rerun is about to run again (#710)
 - `22813af97` (2026-12-27) ci: the nightly's report files no issue for an attempt the macos rerun is about to run again

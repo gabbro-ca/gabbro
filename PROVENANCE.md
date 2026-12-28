@@ -20,6 +20,7 @@ Updated 2026-12-16 23:41 MST
 Updated 2026-12-17 12:11 MST
 Updated 2026-12-20 10:38 MST
 Updated 2026-12-20 11:07 MST
+Updated 2026-12-27 22:08 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -1979,3 +1980,26 @@ have their line here too.
              author line) and `tensor3d_sbp84_fsg_sbpsat_kernels.cu`
              line 31 (part of the text of one refusal).
 - copied?:   no code and no body text.
+
+## A quoted number to the reference programs (2026-12-27)
+
+### docs/specs/rsf-v1.md (the grammar: a value copied from a header is written as it was read), src/libgb/carry.h, src/cli/gbutil.c, python/gabbro/header.py
+- source:    the reference `sfin`, `sfattr` and `sfwindow` binaries
+             installed on the maintainer's Mac, run as a black box in
+             a scratch folder on two hand-written headers that differ
+             only in quotes (`n1="4" d1="0.004" o1="0"`, and the same
+             numbers bare). no Madagascar source, selfdoc, wiki or
+             reference manual was opened, and no `--help` was read.
+- consulted: 2026-12-27, about 20:52 MST
+- by:        aaronjgirard, through an agentic session
+- what:      with the numbers quoted, `sfin` reports n1=0 d1=0 and 0
+             elements, `sfattr` 0 samples, and `sfwindow` stops on an
+             allocation of 0 bytes; with them bare, all three read the
+             file. so a quoted number is text to those programs, and a
+             value gabbro copies from a header is written as it was
+             read (issue #708). that a free key a program asks for as
+             a number is read the same way is inferred, not run.
+- copied?:   no. observations were made from program output alone,
+             which is not covered by the program's copyright
+             (CLEANROOM.md sect. 2). the headers lived in a scratch
+             folder and are not committed.
