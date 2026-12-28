@@ -15,10 +15,11 @@ use crate::{Result, bail};
 /// own spelling (`42`, `0.5`, `2.0`). Text is a `Str`, written in quotes:
 /// what a caller set, and what a header carries in quotes. Any other bare
 /// token of a header (`0.50`, `1e5`, `007`, `inf`, `y`) is a `Bare`, the
-/// token as read, and so is an integer typed to `gb put` with leading
-/// zeros or past int64 ([`typed`]): it is written bare, character for
-/// character, and is a string to a store and to Python. `as_int` and
-/// `as_f64` read a number out of either kind of text.
+/// token as read, and so is what `gb put` keeps as typed ([`typed`]): an
+/// integer with leading zeros or past int64, and a number whose double's
+/// token would not spell every digit typed. It is written bare,
+/// character for character, and is a string to a store and to Python.
+/// `as_int` and `as_f64` read a number out of either kind of text.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Int(i64),
@@ -282,13 +283,16 @@ pub fn history_line_ok(line: &str) -> bool {
 ///   with the history line (C's put stores 7);
 /// - an integer past int64, as a bare token, since a double would drop
 ///   its digits past the 17th (#601);
-/// - a number a double does not hold to the last digit typed
-///   (`1362117600.123456789`, `0.10000000000000001`, `1e-999`), as a
-///   bare token: the decimal typed is not the one the writer's token for
-///   its double spells ([`crate::token::same_decimal`]), so converting it
-///   would drop digits (ADR 0006 as amended 2026-12-27; C's put converts
-///   it). A number the double holds is converted whatever its form
-///   (`1e-3`, `5.`, `2013.10`);
+/// - a number whose double's own token would not spell every digit
+///   typed (`1362117600.123456789`, `0.10000000000000001`, `1e-999`), as
+///   a bare token in the form typed, exponent form included: the decimal
+///   typed is not the decimal the writer's token for its double spells
+///   ([`crate::token::same_decimal`]), so converting it would drop digits
+///   (ADR 0006 as amended 2026-12-27; C's put converts it). That is the
+///   whole test, so the double's own full expansion is kept as well
+///   (`0.1000000000000000055511151231257827021181583404541015625`, where
+///   the token is `0.1`). A number whose token spells the same decimal is
+///   converted whatever its form (`1e-3`, `5.`, `2013.10`);
 /// - a magnitude past a double's range (`1e999`), as text, since
 ///   [`parse_double`] refuses it (C's put stores inf).
 ///
@@ -320,9 +324,9 @@ pub fn typed(v: &str) -> Value {
     else {
         return Value::Str(v.to_string());
     };
-    // a number the double holds is converted, whatever its form; one it
-    // does not hold to the last digit typed is kept as typed. inf and
-    // nan are the floats they name
+    // a number is converted, whatever its form, when its double's token
+    // spells the decimal typed, and kept as typed when it spells another.
+    // inf and nan are the floats they name
     if x.is_finite() && !same_decimal(t, &key_double(x)) {
         kept()
     } else {
