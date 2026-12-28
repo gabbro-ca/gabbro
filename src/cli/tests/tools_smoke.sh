@@ -1038,6 +1038,48 @@ mirrored_b() {
 check "cp rewrites in=" "mirrored" "$(mirrored_b)"
 check "cp in= is absolute" "/" "$(binof "$WORK/b.rsf" | cut -c1)"
 
+# a tool that copies a header writes each free key as it was read
+# (issue #708): bare bare, quoted quoted, every character the same,
+# through the copy every tool shares and through each tool that copies
+# keys of its own (the names of rows, a key that follows its axis). a
+# quoted number is text to another package's reader.
+printf 'z=42\nw=abc\nq="42"\ns="two words"\nbig=123456789012345678901234567890\nh=0.50\nz7=007\nkeyword=0.50\nkey1=year\nkey2=day\nkey3=hour\nkey4=7\ncoord_x_axis=2\nepoch1=2017-09-18T00:00:00Z\nepochs=7\nn1=4\nn2=2\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP" \
+    > "$WORK/carry.rsf"
+head -c 32 /dev/zero >> "$WORK/carry.rsf"
+carried() {
+    # carried <key>...: the lines binding those keys in the header on
+    # stdin, in the order named, on one line
+    cat > "$WORK/carry_out.rsf"
+    for k in "$@"; do grep -a "^$k=" "$WORK/carry_out.rsf"; done \
+        | tr '\n' ' ' | sed 's/ $//'
+}
+CK='z w q s big h z7 keyword coord_x_axis'
+CW='z=42 w=abc q="42" s="two words" big=123456789012345678901234567890 h=0.50 z7=007 keyword=0.50'
+check "cp writes each free key as it was read" \
+    "$CW coord_x_axis=2 key1=year key2=day key3=hour key4=7" \
+    "$("$GB"cp < "$WORK/carry.rsf" | carried $CK key1 key2 key3 key4)"
+check "window writes each free key and the names of the rows kept as read" \
+    "$CW coord_x_axis=2 key1=day key2=hour key3=7" \
+    "$("$GB"window f1=1 < "$WORK/carry.rsf" | carried $CK key1 key2 key3 key4)"
+check "window rows= names the rows as the input named them" \
+    "key1=7 key2=year" \
+    "$("$GB"window rows=7,year < "$WORK/carry.rsf" | carried key1 key2 key3)"
+check "reverse writes the names of the rows it flips as read" \
+    "$CW coord_x_axis=2 key1=7 key2=hour key3=day key4=year" \
+    "$("$GB"reverse which=1 < "$WORK/carry.rsf" | carried $CK key1 key2 key3 key4)"
+check "transp writes a key that follows its axis as read" \
+    "$CW coord_x_axis=1" \
+    "$("$GB"transp < "$WORK/carry.rsf" | carried $CK key1)"
+check "spray axis=1 writes each free key as read" \
+    "$CW coord_x_axis=3" \
+    "$("$GB"spray axis=1 n=2 < "$WORK/carry.rsf" 2>/dev/null | carried $CK key1)"
+check "stack axis=1 writes each free key as read" \
+    "$CW coord_x_axis=2" \
+    "$("$GB"stack axis=1 < "$WORK/carry.rsf" | carried $CK key1)"
+check "segment moves epoch1 to epoch2 as read" \
+    "epoch2=2017-09-18T00:00:00Z epochs=7" \
+    "$("$GB"segment len=2 hop=2 < "$WORK/carry.rsf" | carried epoch2 epochs)"
+
 # ---- dd ------------------------------------------------------------
 "$GB"dd form=xdr "$WORK/a.rsf" "$WORK/x.rsf"
 check "dd to xdr" "    esize=4 type=float form=xdr " \

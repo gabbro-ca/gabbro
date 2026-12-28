@@ -417,6 +417,71 @@ def test_window_numbers(build, work):
           f'exit {p.returncode}: {p.stderr} {ax} {[str(w.message) for w in caught]}')
 
 
+## ---- a key copied from a header ------------------------------------
+## a tool that copies a header writes each free key as it was read
+## (issue #708): bare bare, quoted quoted, every character the same. a
+## quoted number is text to another package's reader, so a number the
+## input gave bare must not come out of the next tool in quotes.
+
+COPIED = ['z=42', 'w=abc', 'q="42"', 's="two words"',
+          'big=123456789012345678901234567890', 'h=0.50', 'z7=007']
+
+
+def copied_input(path, more=()):
+    '''a hand-written packed header of four samples by two binding
+    COPIED, then more, ahead of its shape.'''
+    lines = COPIED + list(more) + ['n1=4', 'n2=2', 'esize=4',
+                                   'data_format="native_float"', 'in="stdin"']
+    path.write_bytes(('\n'.join(lines) + '\n\n').encode() + rsf.SEPARATOR
+                     + bytes(32))
+    return path
+
+
+def copied_lines(path, keys):
+    '''the last line binding each of keys in the header at path, in the
+    order of keys, None for a key it does not bind.'''
+    text = path.read_bytes().split(rsf.SEPARATOR)[0].decode(errors='replace')
+    got  = {}
+    for line in text.splitlines():
+        k = line.split('=', 1)[0]
+        if '=' in line and k in keys:
+            got[k] = line
+    return [got.get(k) for k in keys]
+
+
+def test_cp(build, work):
+    src  = copied_input(work / 'cp_keys_in.rsf')
+    out  = work / 'cp_keys_out.rsf'
+    keys = [c.split('=', 1)[0] for c in COPIED]
+    p    = run(build, 'cp', src, out=out)
+    got  = copied_lines(out, keys) if p.returncode == 0 else []
+    check('cp writes each free key as it was read, bare bare and quoted '
+          'quoted', got == COPIED, p.stderr if p.returncode else str(got))
+
+
+def test_window_copied_keys(build, work):
+    rows = ['keyword=0.50', 'key1=year', 'key2=7', 'key3="hour"',
+            'key4="minute"']
+    src  = copied_input(work / 'win_copied_in.rsf', rows)
+    keys = [c.split('=', 1)[0] for c in COPIED] + \
+           ['keyword', 'key1', 'key2', 'key3', 'key4']
+    out  = work / 'win_copied_out.rsf'
+    ## the copy every tool shares, then the names of the rows a window
+    ## of axis 1 keeps, by f1 and by rows=
+    for args, want in [
+        (['n2=1', 'squeeze=n'], rows),
+        (['f1=1'],              ['keyword=0.50', 'key1=7', 'key2="hour"',
+                                 'key3="minute"', None]),
+        (['rows=minute,7'],     ['keyword=0.50', 'key1="minute"', 'key2=7',
+                                 None, None]),
+    ]:
+        p   = run(build, 'window', *args, src, out=out)
+        got = copied_lines(out, keys) if p.returncode == 0 else []
+        check(f'window {" ".join(args)} writes each free key, and the name '
+              f'of each row it keeps, as it was read', got == COPIED + want,
+              p.stderr if p.returncode else str(got))
+
+
 ## ---- segment -------------------------------------------------------
 ## overlapping segments against a numpy stack of strided slices; the
 ## segment axis carries the starts, the segment's own time starts at 0.
@@ -23140,6 +23205,8 @@ def main():
         test_spike(build, work)
         test_window(build, work)
         test_window_numbers(build, work)
+        test_cp(build, work)
+        test_window_copied_keys(build, work)
         test_segment(build, work)
         test_smooth(build, work)
         test_in_keys(build, work)

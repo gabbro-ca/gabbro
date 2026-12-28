@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "carry.h"
 #include "fmt.h"
 #include "gb/file.h"
 #include "gbcli.h"
@@ -24,7 +25,8 @@
  * (and its epoch) becomes axis 2, the window starts, and every axis
  * above moves up by one. axis 1, the time within a window, carries no
  * epoch (issue #337). a free key that only starts with epoch is
- * copied as it is. */
+ * copied as it is. each is written as the input read it (issue
+ * #708). */
 static int copy_meta(const gb_file *in, gb_file *out, gb_error *e)
 {
     char        key[32];
@@ -40,8 +42,8 @@ static int copy_meta(const gb_file *in, gb_file *out, gb_error *e)
             !gb_get_string(in, name, &val)) continue;
         if (name[5] >= '1' && name[5] <= '9' && gb_parse_int(name + 5, &i)) {
             snprintf(key, sizeof key, "epoch%d", i + 1);
-            if (gb_put_string(out, key, val, e) != 0) return -1;
-        } else if (gb_put_string(out, name, val, e) != 0) return -1;
+            if (gb_put_carried(out, key, val, in, name, e) != 0) return -1;
+        } else if (gb_put_carried(out, name, val, in, name, e) != 0) return -1;
     }
     return 0;
 }

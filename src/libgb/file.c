@@ -25,6 +25,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "carry.h"
 #include "dict.h"
 #include "fmt.h"
 #include "hdr.h"
@@ -486,6 +487,17 @@ int gb_put_text(gb_file *f, const char *key, const char *val, gb_error *err)
             return gb_error_set(err, GB_E_USAGE, "the value of '%s' is not "
                                 "one bare token", key);
     }
+    return gb_dict_set(&f->dict, key, val, 0, err);
+}
+
+int gb_put_carried(gb_file *f, const char *key, const char *val,
+                   const gb_file *from, const char *src, gb_error *err)
+{
+    if (from == NULL || src == NULL || !gb_hdr_value_bare(val) ||
+        gb_dict_get(&from->dict, src) == NULL ||
+        gb_dict_quoted(&from->dict, src))
+        return gb_put_string(f, key, val, err);
+    if (put_guard(f, key, err) != 0) return -1;
     return gb_dict_set(&f->dict, key, val, 0, err);
 }
 
