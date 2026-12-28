@@ -2799,8 +2799,10 @@ static const char desc_filter[] =
     "A piecewise-linear response has no exponential decay, since each\n"
     "break leaves a tail falling as 1/t^2 on the time scale 1/df of the\n"
     "narrowest interval, so L is 16/df and never less than n, and the\n"
-    "result is the linear convolution to a residue under a thousandth\n"
-    "of the output's rms. A trace that starts or ends away from zero still has an\n"
+    "result is the linear convolution to a residue of about a thousandth\n"
+    "of the output's rms for a response that falls off below Nyquist,\n"
+    "and up to about a hundredth for one that is large near Nyquist,\n"
+    "whose tail is the slowest to decay. A trace that starts or ends away from zero still has an\n"
     "edge transient from its truncation; detrend or taper first for\n"
     "that. pad=n, the default, keeps the circular product. The whole\n"
     "input is held in memory. Float or double data; run dd first for\n"
@@ -3761,7 +3763,10 @@ static const char desc_in[] =
     "the free keys under \"keys\" and the history lines under \"history\".\n"
     "Describing a store needs a python3 with numpy and zarr on PATH;\n"
     "rsf files need nothing. Only the header is read; the binary is\n"
-    "measured, never loaded. Every file named is reported on, in\n"
+    "measured, never loaded. A header on a pipe is followed by reading\n"
+    "the rest of the pipe, dropped, before the exit, so the program\n"
+    "writing it finishes instead of being stopped by SIGPIPE, and a\n"
+    "pipeline under pipefail keeps its status of 0. Every file named is reported on, in\n"
     "order, the one -i (input=) names first when it is given beside\n"
     "others, as text on the standard output, or in the file output=\n"
     "(out=, -o) names.\n";
@@ -5299,7 +5304,8 @@ static const gb_param params_pickclean[] = {
       "magnitude is dropped (0: none)", NULL, NULL },
     { "span",     "float", "8 bins",
       "the band in frequency of the slope's line and of the running "
-      "median", NULL, NULL },
+      "median, a positive number or inf for the whole curve (the "
+      "manual's Frequency and span says how to choose it)", NULL, NULL },
     { "airmin",   "float", NULL,
       "the lowest velocity of the air wave's band; given with "
       "airmax=", NULL, NULL },
@@ -5373,7 +5379,25 @@ static const char desc_pickclean[] =
     "came from is the check on them. Frequency is in the units of axis 1,\n"
     "velocity in the curve's, and dx= and aperture= in the velocity's unit\n"
     "of length. Float or double data; the output keeps the type. One curve\n"
-    "is held at a time.\n";
+    "is held at a time.\n"
+    "\n"
+    "## Frequency and span\n"
+    "\n"
+    "Axis 1 must be finite: o1, d1 and the last bin, o1 + (n1 - 1) d1,\n"
+    "finite and d1 above 0, or the curve is refused, since its picks would\n"
+    "have no frequency. span= is a band of that frequency, in the units of\n"
+    "axis 1, a positive number or inf for the whole curve (0, a negative\n"
+    "value and nan are refused). It sets how local the rules are: the\n"
+    "slope of 2 is the line through the picks within span=/2 of a pick,\n"
+    "the running median of 4 takes span= over the median step as its\n"
+    "count of picks, and nlo= and nhi= default to one and three spans. A\n"
+    "few bins, as the default of 8, follow a curve's bends; a span wider\n"
+    "than a bend averages the slope across it. A span of twice the curve's\n"
+    "width or more, inf among them, takes all of it: the slope is one line\n"
+    "through every pick, nlo= and nhi= by default find no pick above, and\n"
+    "a window of 2n - 1 picks or more, for a curve of n, holds both ends\n"
+    "at every pick, so its median is that of 2n - 1, and the window is cut\n"
+    "there however wide the span.\n";
 static const char *const usage_pickclean[] = {
     "" GB_CLI_PREFIX "pickclean [fmin=... fmax=...] [dx=... alias=1] [aperture=... lfac=1] [fturn=... rise=0.05] [flat=...] [airmin=... airmax=... airfmin=... airfmax=...] [normal=y ntol=0.03 nlo=... nhi=...] [dev=...] [jump=...] [span=...] [nmin=1] curve.rsf clean.rsf",
     "" GB_CLI_PREFIX "pickpanel method=ridge < panel.rsf | " GB_CLI_PREFIX "pickclean dx=10 aperture=290 jump=0.12 > clean.rsf",

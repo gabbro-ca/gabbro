@@ -89,6 +89,7 @@ import numpy as np                                            # noqa: E402
 
 import gabbro                                                 # noqa: E402
 from gabbro.io import rsf                                     # noqa: E402
+from gabbro.io import store                                   # noqa: E402
 
 FORMATS = ['native_float', 'native_int', 'native_complex',
            'native_uchar', 'xdr_float', 'native_double', 'native_short']
@@ -735,6 +736,78 @@ def an_axis_key_in_keys(work):
           'two axes, a label2 its axis has none of): no warning with '
           'warnings as errors, and the header byte for byte as before',
           quiet is True and text == want, f'{quiet} | {text!r}')
+
+
+## ---- a key carried from a header keeps the form it was read in ---------
+
+CARRIED = ['z=42', 'w=abc', 'q="42"', 's="two words"',
+           'big=123456789012345678901234567890', 'h=0.50', 'z7=007']
+
+
+def _carried_lines(path, keys):
+    '''the last line binding each of keys in the header at path, in
+    the order of keys, None for one it does not bind.'''
+    text = path.read_bytes().split(rsf.SEPARATOR)[0].decode(errors='replace')
+    got  = {}
+    for line in text.splitlines():
+        k = line.split('=', 1)[0]
+        if '=' in line and k in keys:
+            got[k] = line
+    return [got.get(k) for k in keys]
+
+
+def keys_carried_as_read(build, work):
+    '''a key RsfFile.header read and rsf.create or store.write carries
+    is written as it was read (issue #708): the same value, bare or
+    quoted as read, as a C tool copies it, and again after a second
+    trip; header[key] is still a str of its text, which compares
+    and parses as before. [control] a str the caller builds is quoted
+    and a number is written as its shortest decimal, as before.'''
+    here = work / 'carried'
+    here.mkdir(exist_ok=True)
+    src  = here / 'in.rsf'
+    src.write_bytes(('\n'.join(CARRIED) + '\nn1=4\nesize=4\n'
+                     'data_format="native_float"\nin="stdin"\n\n').encode()
+                    + rsf.SEPARATOR + bytes(16))
+    keys = [c.split('=', 1)[0] for c in CARRIED]
+    f    = rsf.open(src)
+    hdr  = [f.header[k] for k in keys]
+    check('RsfFile.header gives each value as a str of its text',
+          all(isinstance(v, str) for v in hdr)
+          and hdr == [c.split('=', 1)[1].strip('"') for c in CARRIED]
+          and int(f.header['z']) == 42 and float(f.header['h']) == 0.5
+          and {'42': 'found'}.get(f.header['z']) == 'found', str(hdr))
+
+    with rsf.create(here / 'py.rsf', f.axes, pack=True,
+                    keys={k: f.header[k] for k in keys}) as w:
+        w.array[:] = f.array
+    got = _carried_lines(here / 'py.rsf', keys)
+    check('rsf.create writes each key carried from RsfFile.header as it '
+          'was read', got == CARRIED, str(got))
+    g = rsf.open(here / 'py.rsf')
+    with rsf.create(here / 'py2.rsf', g.axes, pack=True,
+                    keys={k: g.header[k] for k in keys}) as w:
+        w.array[:] = 0
+    got = _carried_lines(here / 'py2.rsf', keys)
+    check('and again from the file it wrote', got == CARRIED, str(got))
+    store.write(here / 'st.rsf', f, pack=True)
+    got = _carried_lines(here / 'st.rsf', keys)
+    check('store.write of an open file writes each key as it was read',
+          got == CARRIED, str(got))
+    rc, _o, err = run(build, 'cp', str(src), str(here / 'c.rsf'))
+    got = _carried_lines(here / 'c.rsf', keys) if rc == 0 else []
+    check('a C tool copies the same lines as python carries',
+          got == CARRIED, err.strip() or str(got))
+
+    with rsf.create(here / 'built.rsf', [4], pack=True,
+                    keys={'z': '42', 'w': 'abc', 'h': 0.5, 'n': 7,
+                          'big': 10 ** 30}) as w:
+        w.array[:] = 0
+    got = _carried_lines(here / 'built.rsf', ['z', 'w', 'h', 'n', 'big'])
+    check('[control] a str the caller builds is quoted, a number written '
+          'as its shortest decimal',
+          got == ['z="42"', 'w="abc"', 'h=0.5', 'n=7',
+                  'big=1000000000000000000000000000000'], str(got))
 
 
 def never_through_a_link(build, work):
@@ -2110,6 +2183,8 @@ def main():
     keys_are_keys(args.build, work)
     an_axis_key_in_keys(work)
     never_through_a_link(args.build, work)
+    print('== a key carried from a header keeps the form it was read in ==')
+    keys_carried_as_read(args.build, work)
     print('== a terminal gets the header alone ==')
     terminal_gets_the_header_alone(args.build, work)
     print('== a device or a named pipe is packed, and left where it is ==')

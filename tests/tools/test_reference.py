@@ -417,6 +417,71 @@ def test_window_numbers(build, work):
           f'exit {p.returncode}: {p.stderr} {ax} {[str(w.message) for w in caught]}')
 
 
+## ---- a key copied from a header ------------------------------------
+## a tool that copies a header writes each free key as it was read
+## (issue #708): the same value, bare or quoted as read. a quoted
+## number is text to another package's reader, so a number the input
+## gave bare must not come out of the next tool in quotes.
+
+COPIED = ['z=42', 'w=abc', 'q="42"', 's="two words"',
+          'big=123456789012345678901234567890', 'h=0.50', 'z7=007']
+
+
+def copied_input(path, more=()):
+    '''a hand-written packed header of four samples by two binding
+    COPIED, then more, ahead of its shape.'''
+    lines = COPIED + list(more) + ['n1=4', 'n2=2', 'esize=4',
+                                   'data_format="native_float"', 'in="stdin"']
+    path.write_bytes(('\n'.join(lines) + '\n\n').encode() + rsf.SEPARATOR
+                     + bytes(32))
+    return path
+
+
+def copied_lines(path, keys):
+    '''the last line binding each of keys in the header at path, in the
+    order of keys, None for a key it does not bind.'''
+    text = path.read_bytes().split(rsf.SEPARATOR)[0].decode(errors='replace')
+    got  = {}
+    for line in text.splitlines():
+        k = line.split('=', 1)[0]
+        if '=' in line and k in keys:
+            got[k] = line
+    return [got.get(k) for k in keys]
+
+
+def test_cp(build, work):
+    src  = copied_input(work / 'cp_keys_in.rsf')
+    out  = work / 'cp_keys_out.rsf'
+    keys = [c.split('=', 1)[0] for c in COPIED]
+    p    = run(build, 'cp', src, out=out)
+    got  = copied_lines(out, keys) if p.returncode == 0 else []
+    check('cp writes each free key as it was read, bare bare and quoted '
+          'quoted', got == COPIED, p.stderr if p.returncode else str(got))
+
+
+def test_window_copied_keys(build, work):
+    rows = ['keyword=0.50', 'key1=year', 'key2=7', 'key3="hour"',
+            'key4="minute"']
+    src  = copied_input(work / 'win_copied_in.rsf', rows)
+    keys = [c.split('=', 1)[0] for c in COPIED] + \
+           ['keyword', 'key1', 'key2', 'key3', 'key4']
+    out  = work / 'win_copied_out.rsf'
+    ## the copy every tool shares, then the names of the rows a window
+    ## of axis 1 keeps, by f1 and by rows=
+    for args, want in [
+        (['n2=1', 'squeeze=n'], rows),
+        (['f1=1'],              ['keyword=0.50', 'key1=7', 'key2="hour"',
+                                 'key3="minute"', None]),
+        (['rows=minute,7'],     ['keyword=0.50', 'key1="minute"', 'key2=7',
+                                 None, None]),
+    ]:
+        p   = run(build, 'window', *args, src, out=out)
+        got = copied_lines(out, keys) if p.returncode == 0 else []
+        check(f'window {" ".join(args)} writes each free key, and the name '
+              f'of each row it keeps, as it was read', got == COPIED + want,
+              p.stderr if p.returncode else str(got))
+
+
 ## ---- segment -------------------------------------------------------
 ## overlapping segments against a numpy stack of strided slices; the
 ## segment axis carries the starts, the segment's own time starts at 0.
@@ -17089,7 +17154,7 @@ def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref, stackr=800.0, stac
                                                                     (2 * np.pi) * 8)), 0), 7)
     out = {key: np.zeros((len(fks), ny, nx)) for key in EK_KEYS}
     out['hits'] = srcs[0].astype(float)
-    need = int(cov * 8.0 + 0.999)
+    need = int(np.ceil(cov * 8.0))
     for which, (vk, sk, ak, fk_) in enumerate((('phase', 'scatter', 'anis', 'fast'),
                                               ('group', 'groupscatter', 'groupanis',
                                                'groupfast'))):
@@ -17176,6 +17241,53 @@ def test_eikonal_hits_sources(build, work):
     p, got = ek_run(build, work, 'ekh_one1', vp, rp, *base, 'nmin=1', 'master=12')
     check('[control] eikonal one source with nmin=1 maps the cells it reaches',
           got is not None and got['phase'].any(), p.stderr)
+
+
+def test_eikonal_master_cov(build, work):
+    ## a given master= below 0 is refused as one past the stations is; it
+    ## ran every source, and with timesout= said master= was missing
+    ## (issue #678). the anisotropy fit needs ceil(8 cov) sectors: 8 cov
+    ## + 0.999 asked for one where cov=0.1251 needs two (issue #679)
+    xsrc, ysrc, c = 3172.0, 1324.0, 1000.0
+    gx, gy = np.meshgrid(np.arange(5) * 200.0, np.arange(5) * 200.0)
+    xy  = np.column_stack([gx.ravel(), gy.ravel()])
+    n   = len(xy)
+    o1, dt, n1 = -10.0, 0.02, 1001
+    lag = o1 + dt * np.arange(n1)
+    d   = np.hypot(xy[:, 0] - xsrc, xy[:, 1] - ysrc)
+    vol = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(n):
+            if r != m:
+                vol[m, r] = ek_wavelet(lag, (d[m] - d[r]) / c, 4.0, 0.5)
+    rp   = sl_recs(work, 'ekm', xy)
+    vp   = sl_volume(work, 'ekm', vol, o1, dt)
+    cp   = ft_curve(work, 'ekm', [1.0, 8.0], [1000.0, 1000.0])
+    base = [f'ref={cp}', 'fmin=4', 'fmax=4', 'nf=1', 'vmin=500', 'vmax=2000', 'phi0=0',
+            'srcmode=point', f'xsrc={xsrc}', f'ysrc={ysrc}', 't0mute=0', 'nmin=3',
+            'nx=2', 'ny=2', 'dx=500', 'dy=500', 'ox=-50', 'oy=-50']
+    msg = 'master=-2 is outside the 25 stations: master= takes one source by its 0-based ' \
+          'station index, 0 to 24'
+    for tag, extra in (('', []), (' with timesout=', [f'timesout={work / "ekm_t.rsf"}'])):
+        p = run(build, 'eikonal', f'recs={rp}', *base, 'master=-2', *extra, vp,
+                out=work / 'ekm_r.rsf')
+        check(f'eikonal refuses master=-2{tag}, naming the stations',
+              p.returncode != 0 and msg in p.stderr and 'needs master=' not in p.stderr, p.stderr)
+    p = run(build, 'eikonal', f'recs={rp}', *base, f'timesout={work / "ekm_t.rsf"}', vp,
+            out=work / 'ekm_r.rsf')
+    check('[control] eikonal without master= and with timesout= still asks for master=',
+          p.returncode != 0 and 'timesout= needs master=' in p.stderr, p.stderr)
+    ## one source: every phase azimuth is in one sector
+    anis = {}
+    for cov in ('0.125', '0.1251', '0.25'):
+        p, got = ek_run(build, work, f'ekm_c{cov}', vp, rp, *base, f'cov={cov}')
+        anis[cov] = None if got is None else got['anis']
+        check(f'eikonal cov={cov} runs', got is not None, p.stderr)
+    if all(v is not None for v in anis.values()):
+        check('eikonal cov=0.1251 needs ceil(8 cov) = 2 sectors, so one sector writes no fit',
+              not anis['0.1251'].any() and not anis['0.25'].any(), anis['0.1251'].ravel())
+        check('[control] eikonal cov=0.125 needs 1 sector, so one sector writes a fit',
+              anis['0.125'].any(), anis['0.125'].ravel())
 
 
 def test_eikonal(build, work):
@@ -18592,6 +18704,54 @@ def test_pickclean(build, work):
         bad.unlink(missing_ok=True)
         pr = run(build, 'pickclean', *args, work / 'pc_c4.rsf', out=bad)
         check(f'pickclean C5 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
+
+    ## C6: a span= that is not a positive number or inf is refused in one line that points at the manual, before
+    ## any output
+    said = ('pickclean: span={} must be a positive number, or inf for the whole curve: a band of frequency in the '
+            'units of axis 1, of the slope\'s line and the running median, 8 bins when not given; "Frequency and '
+            'span" in the manual says how to choose it\n')
+    for tok in ('nan', '0', '-1'):
+        bad = work / 'pc_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'pickclean', 'dev=0.1', f'span={tok}', work / 'pc_c4.rsf', out=bad)
+        check(f'pickclean C6 refuses span={tok} in one line, with no output left',
+              pr.returncode == 1 and pr.stderr == said.format(tok) and not bad.exists(),
+              f'exit {pr.returncode}: {pr.stderr}')
+
+    ## C7: a span of twice the curve's width or more: every pick's window holds both ends, and from 2n - 1 picks on
+    ## its median is one. span=100 (401 picks on a curve of 113, unclamped in numpy) equals the page's rules, and
+    ## spans of 1e30, 1e308 and inf, whose counts of picks are past any integer, give its curve bit for bit; under
+    ## dev= they reached a conversion of a double past size_t, undefined in C (C11 6.3.1.4)
+    a = c0.copy()
+    a[50] *= 1.3
+    a[80] *= 0.75
+    wide = dict(dev=0.1, span=100.0)
+    pr, ref = clean('c7', a, wide)
+    want = pc_reference(f, a.astype('=f4').astype('=f8'), wide)
+    check('pickclean C7 span=100, a window of 401 picks on a curve of 113, equals the page\'s rules in numpy',
+          ref is not None and np.allclose(ref, want, rtol=1e-6, atol=0) and ref[50] == 0 and ref[80] == 0
+          and int((ref > 0).sum()) == int((want > 0).sum()) >= 100,
+          f'{pr.stderr} {None if ref is None else (ref > 0).sum()} {(want > 0).sum()}')
+    for tok in ('1e30', '1e308', 'inf'):
+        pr, got = clean('c7b', a, dict(dev=0.1, span=tok))
+        check(f'pickclean C7 span={tok} runs and gives the curve of span=100, each window the whole curve',
+              pr.returncode == 0 and pr.stderr == '' and got is not None and ref is not None
+              and np.array_equal(got, ref), f'exit {pr.returncode}: {pr.stderr}')
+
+    ## C8: axis 1 must be a finite frequency: d1=inf, d1=1e308 (whose last bin is past a double) and o1=nan are
+    ## refused in one line, with no output left
+    c0[:10].astype('=f4').tofile(work / 'pc_hdr.bin')
+    tail = ('a curve needs o1, d1 and the last bin, o1 + (n1 - 1) d1, finite and d1 above 0, as pickpanel writes '
+            'it; "Frequency and span" in the manual says what axis 1 holds\n')
+    for o1, d1, what in (('2', 'inf', 'd1=inf'), ('2', '1e308', 'its last bin is inf'), ('nan', '0.25', 'o1=nan')):
+        src = work / 'pc_hdr.rsf'
+        src.write_text(f'n1=10 d1={d1} o1={o1} esize=4 data_format="native_float" in="{work / "pc_hdr.bin"}"\n')
+        bad = work / 'pc_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'pickclean', 'dev=0.1', src, out=bad)
+        check(f'pickclean C8 refuses a curve of o1={o1} d1={d1} in one line, with no output left',
+              pr.returncode == 1 and pr.stderr == f'pickclean: axis 1 is not a finite frequency ({what}): {tail}'
+              and not bad.exists(), f'exit {pr.returncode}: {pr.stderr}')
 
 
 ## ---- fbpick: first breaks of a gather -----------------------------------
@@ -23215,6 +23375,8 @@ def main():
         test_spike(build, work)
         test_window(build, work)
         test_window_numbers(build, work)
+        test_cp(build, work)
+        test_window_copied_keys(build, work)
         test_segment(build, work)
         test_smooth(build, work)
         test_in_keys(build, work)
@@ -23328,6 +23490,7 @@ def main():
         test_ftan(build, work)
         test_eikonal(build, work)
         test_eikonal_hits_sources(build, work)
+        test_eikonal_master_cov(build, work)
         test_pickheatmap(build, work)
         test_pickheatmap_ref_zero_bins(build, work)
         test_pickheatmap_reflo_floor(build, work)
