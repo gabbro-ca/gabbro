@@ -2600,7 +2600,14 @@
 
 
 <h1 id="rsf-v1-specification-in-progress">RSF v1 (specification, in progress)<a class="headerlink" href="#rsf-v1-specification-in-progress" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-19 08:33 MST</p>
+<p>Updated 2026-12-27 23:40 MST</p>
+<p><strong>Changed 2026-12-27 22:08 MST, issue #708: a tool that copies a
+header writes each free key as it was read, bare or quoted.</strong> <code>put
+z=42</code> wrote <code>z=42</code>, and <code>cp</code>, <code>window</code> and every other tool that
+copied the header then wrote <code>z="42"</code>, as the python writer did for a
+key carried from <code>RsfFile.header</code>; a quoted number is text to the
+reference programs (the grammar, below). A file whose free keys are
+all quoted gives the same bytes as before.</p>
 <p><strong>Changed 2026-12-06 00:09 MST, issue #373: a <code>d&lt;i&gt;</code> or <code>o&lt;i&gt;</code> that is
 not a number still reads as its default, and each reader now says
 so.</strong> A decimal comma (<code>d1=0,004</code>) or a unit glued on (<code>d1=4e-3s</code>)
@@ -2690,6 +2697,38 @@ ignore.</p>
 <li><code>in="stdin"</code> (hypothesized, unobserved). Binary follows in
     the same stream after a header/binary separator.</li>
 </ul>
+<p>A quoted number is text to the reference programs. Their <code>sfin</code>,
+<code>sfattr</code> and <code>sfwindow</code> were run as a black box on 2026-12-27 at about
+20:52 MST, on two hand-written headers that differ only in quotes (no
+source read, no <code>--help</code>):</p>
+<ul>
+<li>with <code>n1="4" d1="0.004" o1="0"</code>, <code>sfin</code> reports <code>n1=0 d1=0</code> and 0
+  elements, <code>sfattr</code> reports 0 samples, and <code>sfwindow</code> stops on an
+  allocation of 0 bytes;</li>
+<li>with <code>n1=4 d1=0.004 o1=0</code>, all three read the file.</li>
+</ul>
+<p>The run quoted axis keys to reach the reader of numbers; that a free
+key a program asks for as a number is read the same way is inferred.
+So gabbro's writers write a value copied from an input header as it
+was read: the same value, bare when it was read bare and is still one
+bare token (not empty, no whitespace, no quote to open it), quoted
+otherwise, in double quotes (a value read in single quotes keeps its
+text, and a quoted value's escapes are written as the quoter writes
+them: <code>"a\\b"</code> comes out <code>"a\b"</code>, the same value to gabbro's readers,
+as before this change). A value a tool sets itself is written as
+before, a number bare and a string quoted: so is an axis number a tool
+renumbers as its axis moves (<code>coord_&lt;name&gt;_axis</code>, written bare), while
+one whose axis does not move is copied as read (<code>coord_lat_axis=02</code>
+stays <code>02</code>), and so is a key a tool writes under a name of its own
+from the input's text (<code>record_epoch1</code>, <code>mseed_ids</code>, quoted). A trip
+through a chunk store is not a copy: the store keeps each free key as
+a string (<code>chunkstore-v1.md</code>), and the key comes back quoted. Each
+reader keeps whether a value was bare: the C reader
+records it on the handle, and the python reader gives such a value as
+<code>gabbro.header.Bare</code>, a <code>str</code> of the same text, which the writer
+writes bare. Added 2026-12-27 22:08 MST (issue #708): every tool that
+copied a header wrote each free key quoted, so <code>z=42</code> from <code>put</code> came
+out of <code>cp</code> as <code>z="42"</code>, which those programs read as text.</p>
 <h2 id="semantics">Semantics<a class="headerlink" href="#semantics" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Later <code>key=value</code> assignments override earlier ones. Reading the
@@ -3161,7 +3200,9 @@ double), so a file meant for the reference tools is written as
 bound to axis <span class="arithmatex">\(i\)</span>:</p>
 <div class="language-text highlight"><pre><span></span><code>epoch2="2017-09-18T00:00:00.000000000Z"
 </code></pre></div>
-<p>It is the absolute time of the axis's zero. <code>o&lt;i&gt;</code> and <code>d&lt;i&gt;</code> stay
+<p>A reader takes it bare too, and a tool that copies it keeps the form
+it was given (the grammar, above; issue #708). It is the absolute
+time of the axis's zero. <code>o&lt;i&gt;</code> and <code>d&lt;i&gt;</code> stay
 relative seconds and <code>unit&lt;i&gt;</code> is <code>"s"</code>, so the absolute time of
 sample <span class="arithmatex">\(j\)</span> of axis <span class="arithmatex">\(i\)</span> is</p>
 <div class="arithmatex">\[t_j = E_i + o_i + j\thinspace d_i,\]</div>
@@ -3329,7 +3370,7 @@ them, when they surface.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>b735c3f6f480</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>223aee477fc0</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

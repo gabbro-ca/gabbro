@@ -2290,7 +2290,7 @@
 
 
 <h1 id="the-tool-layer">The tool layer<a class="headerlink" href="#the-tool-layer" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-18 17:03 MST</p>
+<p>Updated 2026-12-27 23:40 MST</p>
 <p><a href="../c/">The C API</a> is libgb, the library that reads and writes the
 files. A tool is written with a second, thin layer above it, declared
 in three headers of <code>src/cli</code>: <code>gbcli.h</code> (the arguments, the inputs
@@ -2869,8 +2869,12 @@ stamp's work: <code>gb_copy_meta</code> carries them.</p>
 sampling, origin, label and unit), the element format, the history
 lines, and every free key. The keys that say where the binary is and
 how wide an element is (<code>in</code>, <code>esize</code>, <code>data_format</code>) are not copied:
-the output has its own. A free key arrives as text: <code>other=7</code> in the
-input is <code>other="7"</code> in the output.</p>
+the output has its own. A free key is written as the input read it:
+<code>other=7</code> in the input is <code>other=7</code> in the output, and <code>other="7"</code>
+stays <code>other="7"</code> (<code>docs/specs/rsf-v1.md</code>, the grammar; issue #708).
+A key a tool copies by its own code, outside these functions, goes
+through <code>gb_put_carried</code> (<code>src/libgb/carry.h</code>), which keeps that form;
+<code>gb_put_string</code> quotes.</p>
 <p><strong><code>gb_copy_meta_except_format</code></strong> copies the same less the format, for
 a tool that changes the element type and sets the format itself
 (<code>dd</code>, <code>mask</code>).</p>
@@ -3228,7 +3232,7 @@ is said of them is what the header says: <code>gbcli_device_select</code>,
 
 
                 
-  <p class="gb-stamp">Built from commit <code>b735c3f6f480</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>223aee477fc0</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

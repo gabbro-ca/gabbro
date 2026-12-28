@@ -6090,11 +6090,12 @@ arr = f[:, :, 100:400]           # a view, no copy
 
         <p>an rsf file opened for reading: the header parsed now, the
 binary mapped read-only on first use. public attributes: path,
-header (every binding, last assignment winning), history (the
-"# " stamp lines), data_format and dtype, esize, axes (a tuple of
-Axis in on-disk order, axis 1 first), rsf_shape (n1, n2, ...),
-shape (numpy order, reversed), size, ndim, binary_path and
-binary_offset (where the bytes are), and array (the memmap, or
+header (every binding, last assignment winning, each a str of its
+text; one the header gave bare is written bare again by create),
+history (the "# " stamp lines), data_format and dtype, esize, axes
+(a tuple of Axis in on-disk order, axis 1 first), rsf_shape (n1,
+n2, ...), shape (numpy order, reversed), size, ndim, binary_path
+and binary_offset (where the bytes are), and array (the memmap, or
 the parsed values of an ascii_float file); epochs, coords and
 extra_coords read the interchange keys of docs/specs/rsf-v1.md.
 indexing the file indexes the array; a with block closes the map.
@@ -6632,9 +6633,13 @@ one self-contained file; otherwise the header is at <code>path</code> and
 the binary is in the GB_DATAPATH mirror, and with no GB_DATAPATH
 the call is refused; binary='beside' is the rare escape that puts
 <code>&lt;path&gt;@</code> next to the header, and says so.</p>
-<p>axes holds the axes and keys the free keys of the header. the
-sampling of an axis belongs in axes=, as <code>rsf.Axis(n, d, o)</code> with
-its label and unit; a bare count there is an axis of d=1 and o=0.
+<p>axes holds the axes and keys the free keys of the header. a str in
+keys= is written quoted and a number as its shortest decimal (ADR
+0006), but a value RsfFile.header gave that its header had bare is
+written bare again, as it was read, so a key carried from one file
+to the next keeps its form (issue #708). the sampling of an axis
+belongs in axes=, as <code>rsf.Axis(n, d, o)</code> with its label and unit;
+a bare count there is an axis of d=1 and o=0.
 an axis key given in keys= (<code>n&lt;i&gt;</code>, <code>d&lt;i&gt;</code> or <code>o&lt;i&gt;</code> of an axis of
 the file, and <code>label&lt;i&gt;</code> or <code>unit&lt;i&gt;</code> where the axis sets its own)
 is not written: the header has the line of axes= alone, and one
@@ -18820,7 +18825,7 @@ axes, as a map). returns the matplotlib Axes.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>b735c3f6f480</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>223aee477fc0</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
