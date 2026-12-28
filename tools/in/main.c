@@ -10,6 +10,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
+#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -413,6 +414,27 @@ static int begin(const char **out)
     return 0;
 }
 
+/* the rest of a pipe on stdin is read to its end before the exit: the
+ * report needs only the header, and a writer still sending the binary
+ * was killed by SIGPIPE when this exited, which a shell's pipefail
+ * turned into the pipeline's status (issue #583). a file or a terminal
+ * on stdin is left alone. */
+static void drain_pipe(void)
+{
+    struct stat st;
+    char        buf[65536];
+
+    if (fstat(STDIN_FILENO, &st) != 0) return;
+    if (!S_ISFIFO(st.st_mode) && !S_ISSOCK(st.st_mode)) return;
+    for (;;) {
+        ssize_t r = read(STDIN_FILENO, buf, sizeof buf);
+
+        if (r > 0) continue;
+        if (r < 0 && errno == EINTR) continue;
+        break;
+    }
+}
+
 static int report(const char *path, int as_json, const char **out)
 {
     gb_error    e;
@@ -435,6 +457,7 @@ static int report(const char *path, int as_json, const char **out)
     else         report_text(f, name);
 
     rc = check_binary(f, name);
+    if (path == NULL) drain_pipe();
     gb_close(f, &e);
     return rc;
 }

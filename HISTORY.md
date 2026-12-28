@@ -131,6 +131,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `53f1af4e3` (2026-12-27) docs: the last math spans GitHub showed wrong render, so every tracked markdown file holding a dollar renders whole on GitHub
+- `7972b9b0b` (2026-12-27) in: a header on a pipe is followed by reading the rest of the pipe, so its writer is never stopped by SIGPIPE
+- `ffb5da7c2` (2026-12-27) filter: the manual gives pad=y's residue as about a thousandth, and up to about a hundredth for a response large near Nyquist
 - `7d3075df` (2026-12-28) Merge copied-keys-as-read: a tool that copies a header writes each free key as it was read, bare or quoted (#708) (#725)
 - `60753c23` (2026-12-28) Merge pickclean-span-range: pickclean: an infinite or huge span= takes the whole curve, and a span= not positive or an axis 1 not finite is refused (#719)
 - `04403767` (2026-12-28) Merge fix-test-gates: tests: test_zarr passes under a TMPDIR holding e-07, and the flow gate's NEEDS_ENV self-test runs without matplotlib (#730)

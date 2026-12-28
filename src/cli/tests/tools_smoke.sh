@@ -904,6 +904,11 @@ check "dd type=uchar clamps and drops nan" \
     "   0:           255            0            0            3" \
     "$("$GB"spike n1=4 nsp=4 k1=1,2,3,4 mag=300,-5,nan,3.7 | "$GB"dd type=uchar | "$GB"disfil)"
 
+# gbin reads a pipe to its end, so the writer of a binary far past a
+# pipe's buffer is not stopped by SIGPIPE when gbin is done (issue #583)
+( "$GB"spike n1=2000000; echo $? > "$WORK/spike.rc" ) | "$GB"in > /dev/null
+check "gbin lets the writer of an 8 MB pipe finish, exit 0" "0" "$(cat "$WORK/spike.rc")"
+
 # gbin --json is utf-8 whatever bytes a label holds: a latin-1 byte
 # goes out as \u00xx and a utf-8 label passes through.
 printf 'n1=3\nlabel1="\305"\nlabel2="\303\205ngstr\303\266m"\nn2=2\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP" \
