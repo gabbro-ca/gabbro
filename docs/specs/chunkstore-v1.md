@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-12-27 21:09 MST
+Updated 2026-12-27 21:40 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -52,15 +52,17 @@ holds:
     store too: a quoted one (`line="41"`), and a bare one that is a
     number in another spelling or no number at all (`0.50`, `1e5`,
     `007`, `inf`, `y`). An integer is a JSON number through the
-    whole int64 range, and this project's readers (the Rust core
-    and Python) read it back exactly. A reader that holds JSON
+    whole int64 range (one past it is kept as its text, a string
+    of its digits), and this project's readers (the Rust core and
+    Python) read it back exactly. A reader that holds JSON
     numbers as doubles rounds one past $2^{53}$, so a count that
     large is exact only to readers that keep integers. A non-finite
     float a tool set is written as for `d` and `o`, and reads back
     as that string. Added 2026-12-26 22:56 MST, amended 2026-12-26
     23:39 MST: until then every key read from an RSF header was a
     string in every store. The two sentences on how far an integer
-    is exact were added 2026-12-27 21:09 MST.
+    is exact were added 2026-12-27 21:09 MST, and the clause on one
+    past int64 21:40 MST.
   - `history`: a list of the provenance lines, each a `# tool
     version params < inputs` stamp, oldest first.
 - **Chunking and compression** are the store's own business, set at
