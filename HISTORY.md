@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `29008fbf` (2026-12-28) Merge fix-docs: in, filter and the docs: gbin reads a pipe to its end, filter's manual gives pad=y's residue as measured, and the last math spans render on GitHub (#731)
 - `53f1af4e3` (2026-12-27) docs: the last math spans GitHub showed wrong render, so every tracked markdown file holding a dollar renders whole on GitHub
 - `7972b9b0b` (2026-12-27) in: a header on a pipe is followed by reading the rest of the pipe, so its writer is never stopped by SIGPIPE
 - `ffb5da7c2` (2026-12-27) filter: the manual gives pad=y's residue as about a thousandth, and up to about a hundredth for a response large near Nyquist
