@@ -227,6 +227,174 @@ fn put_writes_one_token_in_the_header_and_in_the_history_line() {
 }
 
 #[test]
+fn put_converts_a_float_a_double_holds_and_keeps_one_it_does_not() {
+    let dir = workdir("put-digits");
+    input(&dir);
+    // the value typed, the header's token and the history line's
+    let cases = [
+        // the double holds the number, whatever its form: converted
+        ("0.50", "0.5", "0.5"),
+        ("1e-3", "0.001", "0.001"),
+        ("5.", "5.0", "5.0"),
+        (".5", "0.5", "0.5"),
+        ("1E5", "100000.0", "100000.0"),
+        ("1e20", "100000000000000000000.0", "100000000000000000000.0"),
+        ("0.1", "0.1", "0.1"),
+        ("2013.10", "2013.1", "2013.1"),
+        // it does not hold every digit typed: kept as typed
+        (
+            "1362117600.123456789",
+            "1362117600.123456789",
+            "1362117600.123456789",
+        ),
+        (
+            "0.10000000000000001",
+            "0.10000000000000001",
+            "0.10000000000000001",
+        ),
+        (
+            "123456789012345678.5",
+            "123456789012345678.5",
+            "123456789012345678.5",
+        ),
+        // too small for a double, whose token would spell 0: kept, in
+        // the exponent form typed
+        ("1e-999", "1e-999", "1e-999"),
+        // the rest as before
+        ("007", "007", "007"),
+        ("+5", "5", "5"),
+        (
+            "12345678901234567891",
+            "12345678901234567891",
+            "12345678901234567891",
+        ),
+        ("1e999", "\"1e999\"", "1e999"),
+        ("0x10", "\"0x10\"", "0x10"),
+        ("NAN", "nan", "nan"),
+        ("inf", "inf", "inf"),
+    ];
+    let given: Vec<String> = cases
+        .iter()
+        .enumerate()
+        .map(|(i, (v, ..))| format!("--k{i}={v}"))
+        .collect();
+    let given: Vec<&str> = given.iter().map(String::as_str).collect();
+    ok(
+        &dir,
+        &[&["put"][..], &given[..], &["h.rsf", "u.rsf"][..]].concat(),
+    );
+    let lines = header(&dir.join("u.rsf"));
+    let stamp = lines
+        .iter()
+        .rfind(|l| l.starts_with("# put "))
+        .expect("a put line");
+    let stamped: Vec<&str> = stamp.split(' ').skip(3).take(cases.len()).collect();
+    let want: Vec<String> = cases
+        .iter()
+        .enumerate()
+        .map(|(i, (.., s))| format!("k{i}:{s}"))
+        .collect();
+    assert_eq!(stamped, want);
+    let held: Vec<String> = cases
+        .iter()
+        .enumerate()
+        .map(|(i, (_, h, _))| format!("k{i}={h}"))
+        .collect();
+    let keys = |path: &str| -> Vec<String> {
+        free_keys(&dir.join(path))
+            .into_iter()
+            .filter(|l| l.starts_with('k') && !l.starts_with("key"))
+            .collect()
+    };
+    assert_eq!(keys("u.rsf"), held);
+    // and a pass through a tool keeps every one of them so
+    ok(&dir, &["cp", "u.rsf", "v.rsf"]);
+    assert_eq!(keys("v.rsf"), held);
+}
+
+#[test]
+fn put_keeps_a_value_after_a_blank_as_text_and_a_kept_value_is_a_string_in_a_store() {
+    let dir = workdir("put-kept");
+    input(&dir);
+    // after a blank a value kept as typed is text in quotes with its
+    // blank, as an integer past int64 is, and one that is converted is
+    // the number
+    let given = [
+        "--ka= 1362117600.123456789",
+        "--kb= 12345678901234567891",
+        "--kc= 0.50",
+    ];
+    ok(
+        &dir,
+        &[&["put"][..], &given[..], &["h.rsf", "u.rsf"][..]].concat(),
+    );
+    let lines = header(&dir.join("u.rsf"));
+    let stamp = lines
+        .iter()
+        .rfind(|l| l.starts_with("# put "))
+        .expect("a put line");
+    assert!(
+        stamp.ends_with(" ka: 1362117600.123456789 kb: 12345678901234567891 kc:0.5 < h.rsf"),
+        "{stamp}"
+    );
+    let held = [
+        "ka=\" 1362117600.123456789\"",
+        "kb=\" 12345678901234567891\"",
+        "kc=0.5",
+    ];
+    for line in held {
+        assert!(lines.iter().any(|l| l == line), "{line} in {lines:?}");
+    }
+    ok(&dir, &["cp", "u.rsf", "v.rsf"]);
+    let after = header(&dir.join("v.rsf"));
+    for line in held {
+        assert!(after.iter().any(|l| l == line), "{line} in {after:?}");
+    }
+    // straight to a store a kept value is a string, as any bare token
+    // is, a converted one a number, and the history line says the same
+    ok(
+        &dir,
+        &[
+            "put",
+            "--t0=1362117600.123456789",
+            "--tiny=1e-999",
+            "--c=0.50",
+            "h.rsf",
+            "s.zarr",
+        ],
+    );
+    let json: String = fs::read_to_string(dir.join("s.zarr").join("zarr.json"))
+        .unwrap()
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    for held in [
+        "\"t0\":\"1362117600.123456789\"",
+        "\"tiny\":\"1e-999\"",
+        "\"c\":0.5",
+        "t0:1362117600.123456789tiny:1e-999c:0.5<h.rsf\"",
+    ] {
+        assert!(json.contains(held), "{held} in {json}");
+    }
+}
+
+#[test]
+fn put_help_says_which_numbers_are_kept_as_typed() {
+    let dir = workdir("put-help");
+    let o = gb(&dir, &["put", "--help"]);
+    let said = String::from_utf8_lossy(&o.stdout);
+    let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    for clause in [
+        "is kept as typed",
+        "would not spell every digit typed",
+        "--t0=1362117600.123456789",
+    ] {
+        assert!(said.contains(clause), "{clause:?} in {said}");
+    }
+}
+
+#[test]
 fn rows_takes_a_name_as_the_header_spells_it() {
     let dir = workdir("rows");
     input(&dir);

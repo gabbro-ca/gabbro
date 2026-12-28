@@ -6,7 +6,7 @@
 // bind() in src/cli/gbcli.c and gb_hdr_key_ok in src/libgb/hdr.c.
 
 use crate::axis::Axis;
-use crate::meta::{MAX_AXES, Meta, Value, long_int, numbered, parse_double, parse_int64, typed};
+use crate::meta::{MAX_AXES, Meta, long_int, numbered, parse_double, parse_int64, typed};
 use crate::token;
 use crate::{Result, bail};
 
@@ -58,15 +58,21 @@ pub fn stamp_value(key: &str, v: &str) -> String {
 
 /// A label or unit of the value typed for it: one that reads as a number
 /// is stored as C's put stores it, an integer as its digits (`007` as
-/// `7`) and a float as [`token::double`] gives it (`1e3` as `1000`);
-/// anything else is stored as given.
-fn axis_text(v: &Value) -> String {
-    match v {
-        Value::Float(x) => token::double(*x),
-        Value::Bare(s) => s
-            .parse::<i64>()
-            .map_or_else(|_| s.clone(), |i| i.to_string()),
-        v => v.to_string(),
+/// `7`) and a float as [`token::double`] gives it (`1e3` as `1000`, and
+/// `1362117600.123456789` as the double's `1362117600.1234567`); an
+/// integer past int64 and anything else is stored as given. This is the
+/// axis's own rule, read from the text typed and not from [`typed`],
+/// whose rule for a free key it does not follow.
+fn axis_text(val: &str) -> String {
+    let t = val.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
+    if let Ok(i) = t.parse::<i64>() {
+        return i.to_string();
+    }
+    match parse_double(t)
+        .filter(|_| !long_int(t) && !t.ends_with(|c: char| c.is_ascii_whitespace()))
+    {
+        Some(x) => token::double(x),
+        None => val.to_string(),
     }
 }
 
@@ -159,8 +165,8 @@ impl Put {
                         }
                         "d" => a.d = v.as_f64().unwrap_or(a.d),
                         "o" => a.o = v.as_f64().unwrap_or(a.o),
-                        "label" => a.label = Some(axis_text(&v)),
-                        _ => a.unit = Some(axis_text(&v)),
+                        "label" => a.label = Some(axis_text(val)),
+                        _ => a.unit = Some(axis_text(val)),
                     }
                 }
                 None => out.set(key, v)?,
@@ -173,6 +179,7 @@ impl Put {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::meta::Value;
 
     fn put(kv: &[(&str, &str)]) -> Put {
         Put {
@@ -285,6 +292,93 @@ mod tests {
             (out.axes[0].label.as_deref(), out.axes[0].unit.as_deref()),
             (Some("7"), Some("1000"))
         );
+    }
+
+    #[test]
+    fn a_float_is_converted_when_a_double_holds_it_and_kept_as_typed_when_not() {
+        let (bare, text) = (
+            |s: &str| Value::Bare(s.into()),
+            |s: &str| Value::Str(s.into()),
+        );
+        // the double holds the number typed, whatever its form: converted
+        for (given, x, token) in [
+            ("0.50", 0.5, "0.5"),
+            ("1e-3", 0.001, "0.001"),
+            ("5.", 5.0, "5.0"),
+            (".5", 0.5, "0.5"),
+            ("1E5", 1e5, "100000.0"),
+            ("1e20", 1e20, "100000000000000000000.0"),
+            ("0.1", 0.1, "0.1"),
+            ("2013.10", 2013.1, "2013.1"),
+            ("+0.5", 0.5, "0.5"),
+            (" 0.50", 0.5, "0.5"),
+            ("-0.0", -0.0, "-0.0"),
+            ("0e5", 0.0, "0.0"),
+            (
+                "1.0000000000000001e5",
+                100000.00000000001,
+                "100000.00000000001",
+            ),
+        ] {
+            let got = typed(given);
+            assert!(
+                matches!(got, Value::Float(f) if f.to_bits() == f64::to_bits(x)),
+                "{given}: {got:?}"
+            );
+            assert_eq!(stamp_value("x", given), token, "{given}");
+        }
+        // it does not hold every digit typed: the token as typed, in the
+        // header and in the history line alike
+        for given in [
+            "1362117600.123456789",
+            "0.10000000000000001",
+            "123456789012345678.5",
+            "-1362117600.123456789",
+            "+0.10000000000000001",
+            "1.00000000000000001e5",
+            // too small for a double, which would hold 0 or its least step
+            "1e-999",
+            "4e-324",
+            // every digit of the double 0.1, where the writer spells 0.1
+            "0.1000000000000000055511151231257827021181583404541015625",
+        ] {
+            assert_eq!(typed(given), bare(given), "{given}");
+            assert_eq!(stamp_value("x", given), given);
+        }
+        // after a blank it is text, as an integer past int64 is
+        assert_eq!(
+            typed(" 1362117600.123456789"),
+            text(" 1362117600.123456789")
+        );
+        // nothing else is typed another way than before
+        assert_eq!(typed("1e999"), text("1e999"));
+        assert_eq!(typed("0x10"), text("0x10"));
+        assert_eq!(typed("0.5 "), text("0.5 "));
+        assert!(matches!(typed("NAN"), Value::Float(f) if f.is_nan()));
+        assert_eq!(typed("inf"), Value::Float(f64::INFINITY));
+        assert_eq!(typed("-Infinity"), Value::Float(f64::NEG_INFINITY));
+        assert_eq!(
+            (stamp_value("x", "NAN"), stamp_value("x", "-Infinity")),
+            ("nan".to_string(), "-inf".to_string())
+        );
+        // an axis's own keys are as they were: d and o take the double,
+        // and a label or unit the token C's put stores
+        let out = put(&[
+            ("d1", "0.10000000000000001"),
+            ("label1", "1362117600.123456789"),
+            ("unit1", " 0.10000000000000001"),
+        ])
+        .apply(&Meta::of_shape(&[2]))
+        .unwrap();
+        assert_eq!(
+            (
+                out.axes[0].d,
+                out.axes[0].label.as_deref(),
+                out.axes[0].unit.as_deref()
+            ),
+            (0.1, Some("1362117600.1234567"), Some("0.1"))
+        );
+        assert_eq!(stamp_value("d1", "0.10000000000000001"), "0.1");
     }
 
     #[test]
