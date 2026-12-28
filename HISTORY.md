@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d0744e3f1` (2026-12-27) rust: gb put keeps a typed float as typed when a double does not hold its digits
 - `df9d044a0` (2026-12-27) rust: two decimal tokens are compared as numbers, digit by digit
 - `6689e8088` (2026-12-27) rust: tests hold the interval check at firstmotion and zerocross and dip's bytes on a nan, and three comments are corrected
 - `6e64b7098` (2026-12-27) rust: the README and AGENTS.md say no more than the runs and the documents show
