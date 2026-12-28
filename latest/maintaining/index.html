@@ -2261,7 +2261,11 @@ name twice, so a bad release is followed by a new patch number.</p>
   (<code>.github/workflows/nightly.yml</code>, its report job). Its table has a
   row for each leg and says what happened: the step that failed, or
   that no runner took the leg, which is a runner offline or busy and
-  not the code. While that issue is not closed, each later night
+  not the code. A night whose only legs not green are macOS legs
+  that GitHub's hosted pool never placed files nothing while the
+  <strong>macos rerun</strong> workflow still has a rerun to make: the issue comes
+  from the last of its three reruns, if the leg found no machine then
+  either. While that issue is not closed, each later night
   that is not green adds a comment to it. A night left waiting for a
   runner reports about a day late, when the next night's run cancels
   it. This one is a record, not a reminder, and has no switch.</li>
@@ -2384,7 +2388,7 @@ the organization's <strong>Settings, Actions, Runners</strong>.</p>
 
 
                 
-  <p class="gb-stamp">Built from commit <code>2ddbe89811ac</code>; not verified by ci.</p>
+  <p class="gb-stamp">Last verified against commit <code>06833c3cd317</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
