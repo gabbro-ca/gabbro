@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8325b0e38` (2026-12-27) codegen: the registry and the page of pickclean as scripts/codegen.py writes them after its Frequency and span
 - `3070f8860` (2026-12-27) pickclean: an infinite or huge span= takes the whole curve, and a span= not positive or an axis 1 not finite is refused
 - `11286ab2` (2026-12-27) Merge nightly-report-waits: ci: the nightly's report files no issue for an attempt the macos rerun is about to run again (#710)
 - `22813af97` (2026-12-27) ci: the nightly's report files no issue for an attempt the macos rerun is about to run again
