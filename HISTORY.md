@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a0dd01a24` (2026-12-27) an axis number a tool renumbers is written bare, and one whose axis stays is copied as read (#708)
 - `1580c044b` (2026-12-27) rsf-v1: a quoted number is text to the reference programs, and a copied key is written as it was read (#708)
 - `7731edb54` (2026-12-27) the python writer writes a key carried from RsfFile.header as it was read (#708)
 - `0eea683fa` (2026-12-27) a C tool writes each free key it copies as the input read it, bare or quoted (#708)
