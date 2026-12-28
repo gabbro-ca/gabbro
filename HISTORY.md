@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8c341fff` (2026-12-28) Merge rust-main-2026-12-27: Merge main into rust: the weekly merge of 2026-12-27 (#726)
 - `c3cb8d0e` (2026-12-27) Merge main into rust-main-2026-12-27: main at 6fe23cb8 (#710, #716); HISTORY keeps both sides
 - `d03c54b6` (2026-12-27) Merge rust into rust-main-2026-12-27: rust at 96099ba4 (#715); HISTORY keeps both sides
 - `f93a1ff1` (2026-12-27) Merge adr-0083-nan-bits: ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN (#716)
