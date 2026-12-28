@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `28acf7bf4` (2026-12-27) scripts: the flow gate's NEEDS_ENV self-test asks for no plotting package, so it runs without matplotlib
 - `b17ae4915` (2026-12-27) tests: test_zarr looks for an exponent form past the temp folder's path, so a TMPDIR whose path holds "e-07" fails no check
 - `11286ab2` (2026-12-27) Merge nightly-report-waits: ci: the nightly's report files no issue for an attempt the macos rerun is about to run again (#710)
 - `22813af97` (2026-12-27) ci: the nightly's report files no issue for an attempt the macos rerun is about to run again
