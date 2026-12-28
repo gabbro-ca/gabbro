@@ -1623,18 +1623,18 @@ $\varepsilon_{ij} = (a_2 \varepsilon_{ij}^{(1)} - a_1 \varepsilon_{ij}^{(2)}) / 
 and contracted with the tangent turned into the solver's frame,
 $\mathbf{t} = (t_x, t_y, -t_z)$:
 
-$$\varepsilon_\parallel = \mathbf{t}^{T} \boldsymbol{\varepsilon}\, \mathbf{t}
-= t_x^2 \varepsilon_{XX} + t_y^2 \varepsilon_{YY} + t_z^2 \varepsilon_{ZZ}
-+ 2 \left(t_x t_y \varepsilon_{XY} + t_x t_z \varepsilon_{XZ} + t_y t_z \varepsilon_{YZ}\right).$$
+$$\varepsilon_\parallel = \mathbf{t}^{T} \boldsymbol{\varepsilon}\thinspace\mathbf{t}
+= t_x^2 \varepsilon_{XX} + t_y^2 \varepsilon_{YY} + t_z^2 \varepsilon_{ZZ} +
+2 \left(t_x t_y \varepsilon_{XY} + t_x t_z \varepsilon_{XZ} + t_y t_z \varepsilon_{YZ}\right).$$
 
 A channel is the weighted sum of its rows,
-$e_c = \sum_{r \in c} w_r\, \varepsilon_{\parallel, r}$, and its rate a
+$e_c = \sum_{r \in c} w_r\thinspace\varepsilon_{\parallel, r}$, and its rate a
 centred difference over the solver's samples either side,
 $\dot e_c(k) = (e_c(k + 1) - e_c(k - 1)) / \Delta t$, the samples
 $\Delta t / 2$ apart; the first and the last solver sample read 0.
 Both are on the velocity's clock of sect. 11.7: `clock='dt'`, solver
-sample $2k$ at $k\,\Delta t$, and `clock='staggered'`, sample $2k + 2$
-at $(k + 1)\,\Delta t$, the package's clock for DAS.
+sample $2k$ at $k\thinspace\Delta t$, and `clock='staggered'`, sample $2k + 2$
+at $(k + 1)\thinspace\Delta t$, the package's clock for DAS.
 
 **The import.** `import_survey(root, strain=, strainrate=)` writes
 each as a gather, $n_1$ `t` [s], $n_2$ `channel` (every channel from
