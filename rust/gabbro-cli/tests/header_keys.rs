@@ -257,6 +257,9 @@ fn put_converts_a_float_a_double_holds_and_keeps_one_it_does_not() {
             "123456789012345678.5",
             "123456789012345678.5",
         ),
+        // too small for a double, whose token would spell 0: kept, in
+        // the exponent form typed
+        ("1e-999", "1e-999", "1e-999"),
         // the rest as before
         ("007", "007", "007"),
         ("+5", "5", "5"),
@@ -307,6 +310,88 @@ fn put_converts_a_float_a_double_holds_and_keeps_one_it_does_not() {
     // and a pass through a tool keeps every one of them so
     ok(&dir, &["cp", "u.rsf", "v.rsf"]);
     assert_eq!(keys("v.rsf"), held);
+}
+
+#[test]
+fn put_keeps_a_value_after_a_blank_as_text_and_a_kept_value_is_a_string_in_a_store() {
+    let dir = workdir("put-kept");
+    input(&dir);
+    // after a blank a value kept as typed is text in quotes with its
+    // blank, as an integer past int64 is, and one that is converted is
+    // the number
+    let given = [
+        "--ka= 1362117600.123456789",
+        "--kb= 12345678901234567891",
+        "--kc= 0.50",
+    ];
+    ok(
+        &dir,
+        &[&["put"][..], &given[..], &["h.rsf", "u.rsf"][..]].concat(),
+    );
+    let lines = header(&dir.join("u.rsf"));
+    let stamp = lines
+        .iter()
+        .rfind(|l| l.starts_with("# put "))
+        .expect("a put line");
+    assert!(
+        stamp.ends_with(" ka: 1362117600.123456789 kb: 12345678901234567891 kc:0.5 < h.rsf"),
+        "{stamp}"
+    );
+    let held = [
+        "ka=\" 1362117600.123456789\"",
+        "kb=\" 12345678901234567891\"",
+        "kc=0.5",
+    ];
+    for line in held {
+        assert!(lines.iter().any(|l| l == line), "{line} in {lines:?}");
+    }
+    ok(&dir, &["cp", "u.rsf", "v.rsf"]);
+    let after = header(&dir.join("v.rsf"));
+    for line in held {
+        assert!(after.iter().any(|l| l == line), "{line} in {after:?}");
+    }
+    // straight to a store a kept value is a string, as any bare token
+    // is, a converted one a number, and the history line says the same
+    ok(
+        &dir,
+        &[
+            "put",
+            "--t0=1362117600.123456789",
+            "--tiny=1e-999",
+            "--c=0.50",
+            "h.rsf",
+            "s.zarr",
+        ],
+    );
+    let json: String = fs::read_to_string(dir.join("s.zarr").join("zarr.json"))
+        .unwrap()
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    for held in [
+        "\"t0\":\"1362117600.123456789\"",
+        "\"tiny\":\"1e-999\"",
+        "\"c\":0.5",
+        "t0:1362117600.123456789tiny:1e-999c:0.5<h.rsf\"",
+    ] {
+        assert!(json.contains(held), "{held} in {json}");
+    }
+}
+
+#[test]
+fn put_help_says_which_numbers_are_kept_as_typed() {
+    let dir = workdir("put-help");
+    let o = gb(&dir, &["put", "--help"]);
+    let said = String::from_utf8_lossy(&o.stdout);
+    let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    for clause in [
+        "is kept as typed",
+        "would not spell every digit typed",
+        "--t0=1362117600.123456789",
+    ] {
+        assert!(said.contains(clause), "{clause:?} in {said}");
+    }
 }
 
 #[test]
