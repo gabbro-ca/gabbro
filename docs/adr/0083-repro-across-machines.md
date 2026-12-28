@@ -10,7 +10,7 @@ ADR 0018 (the thread count leaves the key), ADR 0076 (the per-tool
 build hash), ADR 0081 (a task on another host), `docs/specs/gabbro-prov-1.md`,
 `docs/guide/rebuild-model.md`, `docs/design/gpu-device-story.md`
 
-Updated 2026-12-27 08:56 MST
+Updated 2026-12-27 22:00 MST
 
 ## Context
 
@@ -153,3 +153,34 @@ loops.
 
 The key's spelling and its row in `gabbro.prov/1` come with the pull
 request that first writes the record.
+
+## Amended 2026-12-27 22:00 MST: a NaN's bits (issue #707)
+
+The maintainer's ruling on issue #707. IEEE 754 leaves the sign and the
+payload of a NaN that an operation makes or passes on to the CPU, the libm
+and the compiler. x86-64 makes `0xFFC00000` for `inf * 0` and arm64
+`0x7FC00000`, and of two NaN operands the one that comes out follows the
+operand order the compiler chose. A tool that computes samples can
+therefore write other NaN bytes on another machine where every number
+agrees, and point 3's `exact` would fail on it.
+
+1. **A tool that computes samples writes every NaN as one pattern**: the
+   quiet NaN with the sign clear and no payload, `0x7FC00000` for float
+   and `0x7FF8000000000000` for double, each part of a complex sample
+   alike. A tool that only moves samples (`cp`, `window`, `transp`, `pad`,
+   same-type `dd` and the like) declares so and keeps a NaN's bits as they
+   came. The Rust core does this in its output stage, so a run with any
+   computing step writes the one pattern. A C or python tool that declares
+   `exact` and can make a NaN does the same in its own writer, or does not
+   declare `exact`.
+2. **`exact` stays the same bytes**, NaNs included, and a matching digest
+   stays the fast path.
+3. **A comparison that reads values counts a NaN equal to a NaN** and
+   unequal to any number, and an infinity equal only to the same infinity,
+   for a tolerance and a tool's own comparison alike.
+4. **The keys are unchanged.** Every digest is taken over the bytes as
+   written, so the planner sees the one pattern and stays sound.
+
+The sign and payload of a computed NaN were never promised by IEEE 754,
+C or Rust, so nothing a tool could rely on is lost. A payload that a tool
+only moves is kept.
