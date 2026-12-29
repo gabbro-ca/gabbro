@@ -78,7 +78,6 @@ impl ToolArgs for Args {
         let mut out_meta = steps::segment(cut).start(&meta, dtype)?.meta;
         let n1 = meta.axes.first().map_or(1, |a| a.n);
         let ntr: usize = meta.counts().iter().skip(1).product();
-        let nseg = out_meta.axes[1].n;
 
         out_meta.history.push(cli::stamp(Self::NAME, m, &inputs));
         let mut out = self
@@ -89,13 +88,12 @@ impl ToolArgs for Args {
         }
         out.start(&out_meta, dtype)?;
         let es = dtype.size();
-        let (len, hop) = (cut.len.get() * es, cut.hop.get() * es);
         let mut tr = vec![0u8; n1 * es];
-        let mut buf = Vec::with_capacity(HOLD_BYTES + len);
+        let mut buf = Vec::with_capacity(HOLD_BYTES + cut.len.get() * es);
         for _ in 0..ntr {
             inp.read(&mut tr)?;
-            for s in 0..nseg {
-                buf.extend_from_slice(&tr[s * hop..][..len]);
+            for s in cut.pieces(&tr, es) {
+                buf.extend_from_slice(s);
                 if buf.len() >= HOLD_BYTES {
                     out.write(&buf)?;
                     buf.clear();

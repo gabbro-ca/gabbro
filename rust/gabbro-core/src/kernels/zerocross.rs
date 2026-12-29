@@ -563,14 +563,6 @@ pub struct Master {
     pub bad: u64,
 }
 
-fn next_pow2(n: usize) -> usize {
-    let mut p = 1;
-    while p < n {
-        p <<= 1;
-    }
-    p
-}
-
 impl Scan {
     /// The scan of a volume of `nt` lags from `o1` in steps of `d1`
     /// (checked by the caller: o1 finite, nt from 2 to 2^26),
@@ -593,12 +585,12 @@ impl Scan {
         } else {
             0
         };
-        let mut nfft = next_pow2(nt) * 4;
+        let mut nfft = nt.next_power_of_two() * 4;
         if let Some(pad) = z.pad {
             if !(2..=1 << 26).contains(&pad) {
                 bail!("--pad runs from 2 to 2^26");
             }
-            nfft = next_pow2(pad as usize);
+            nfft = (pad as usize).next_power_of_two();
         }
         if nfft > 1 << 26 {
             bail!("the transform is too long");
@@ -617,7 +609,7 @@ impl Scan {
             it0,
             ntc,
             nfft,
-            hn: next_pow2(ntc),
+            hn: ntc.next_power_of_two(),
             dt,
             df,
             fmin,
@@ -742,8 +734,7 @@ impl Scan {
 
     /// One pair: the trace `x` of nt lags, its stations `r_m` metres apart.
     fn pair(&self, x: &[f32], r_m: f32, w: &mut Work) -> Master {
-        let (nt, it0, nfft, ntc, nz, nb) =
-            (self.nt, self.it0, self.nfft, self.ntc, self.nz, self.nb);
+        let (nt, it0, nfft, ntc, nz) = (self.nt, self.it0, self.nfft, self.ntc, self.nz);
         // a trace holding a sample that is not finite is left out, read
         // as zeros, and counted, as ftan has it (issue #681)
         let bad = x.iter().any(|v| !v.is_finite());
@@ -766,17 +757,15 @@ impl Scan {
         }
         let m = self.t0mute;
         if m > 0 {
-            for v in &mut w.tbuf[..m.min(kmv + 1)] {
-                *v = 0.0;
-            }
+            w.tbuf[..m.min(kmv + 1)].fill(0.0);
             let end = m.saturating_mul(2).min(kmv + 1);
             for (i, v) in w.tbuf[m.min(end)..end].iter_mut().enumerate() {
                 *v *= 0.5f32 * (1.0f32 - (PI as f32 * (i as f32 + 0.5f32) / m as f32).cos());
             }
         }
-        for k in 0..ntc {
-            w.causal[k] = if k < nfft { w.tbuf[k] } else { 0.0 };
-        }
+        let nc = ntc.min(nfft);
+        w.causal[..nc].copy_from_slice(&w.tbuf[..nc]);
+        w.causal[nc..ntc].fill(0.0);
         if self.t0half {
             w.tbuf[0] *= 0.5f32;
         }
@@ -798,14 +787,13 @@ impl Scan {
         let mut ngv = 0;
         let part = |c: Complex<f32>| if self.kern == Kernel::J1 { c.im } else { c.re };
         if self.kf_lo <= self.kf_hi {
-            let mut prev = part(w.fbuf[self.kf_lo - 1]);
-            for kf in self.kf_lo..=self.kf_hi {
-                let cur = part(w.fbuf[kf]);
+            let bins = w.fbuf[self.kf_lo - 1..=self.kf_hi].windows(2);
+            for (kf, pair) in (self.kf_lo..).zip(bins) {
+                let (prev, cur) = (part(pair[0]), part(pair[1]));
                 if prev * cur < 0.0f32 {
                     let frac = prev / (prev - cur);
                     let fx = ((kf - 1) as f32 + frac) * self.df;
                     if fx < self.fmin || fx > self.fmax {
-                        prev = cur;
                         continue;
                     }
                     out.crossings += 1;
@@ -823,7 +811,6 @@ impl Scan {
                         kpk = k;
                         if self.smin > 0.0 && s < self.smin as f32 {
                             out.low += 1;
-                            prev = cur;
                             continue;
                         }
                     }
@@ -833,20 +820,19 @@ impl Scan {
                         ngv += 1;
                     }
                     let omega = (2.0 * PI * f64::from(fx)) as f32;
-                    for g in 0..nb {
-                        let c = omega * r_m / self.kz[g];
+                    let branches = self.kz.iter().zip(&mut w.cnt);
+                    for ((&kz, iz), row) in branches.zip(w.dots.chunks_exact_mut(nz)) {
+                        let c = omega * r_m / kz;
                         if self.vmin > 0.0 && c < self.vmin as f32 {
                             continue;
                         }
-                        let iz = w.cnt[g];
-                        if iz >= nz {
+                        if *iz >= nz {
                             continue;
                         }
-                        w.dots[g * nz + iz] = (fx, c);
-                        w.cnt[g] += 1;
+                        row[*iz] = (fx, c);
+                        *iz += 1;
                     }
                 }
-                prev = cur;
             }
         }
         out.dots = w.dots.iter().map(|&(f, c)| Complex::new(f, c)).collect();
@@ -1041,15 +1027,17 @@ fn hilbert(x: &[f32], env: &mut [f32], buf: &mut [Complex<f32>]) {
     for (b, &v) in buf.iter_mut().zip(x) {
         *b = Complex::new(v, 0.0);
     }
-    for b in &mut buf[n..] {
-        *b = Complex::new(0.0, 0.0);
-    }
+    buf[n..].fill(Complex::new(0.0, 0.0));
     fft(buf, -1);
     buf[0].im = 0.0;
-    for k in 1..nf / 2 {
-        buf[k].re *= 2.0f32;
-        buf[k].im *= 2.0f32;
-        buf[nf - k] = Complex::new(0.0, 0.0);
+    // the positive frequencies doubled, the negative ones zeroed
+    let half = nf / 2;
+    if half > 1 {
+        for b in &mut buf[1..half] {
+            b.re *= 2.0f32;
+            b.im *= 2.0f32;
+        }
+        buf[nf - half + 1..].fill(Complex::new(0.0, 0.0));
     }
     if nf & 1 == 0 {
         buf[nf / 2].im = 0.0;
@@ -1139,25 +1127,27 @@ fn curve(
     let (vmin, v0min, slope_max) = rules;
     let (mut prev_f, mut prev_c) = (-1.0f32, -1.0f32);
     let (mut first, mut np) = (true, 0);
-    for (b, &iz) in pick.iter().enumerate() {
-        cf[b] = 0.0;
-        cc[b] = 0.0;
-        mask[b] = false;
+    // cleared up front: the kept points are packed from cf[0], zero after
+    cf.fill(0.0);
+    cc.fill(0.0);
+    mask.fill(false);
+    let branches = pick.iter().zip(dots.chunks_exact(nz)).zip(mask.iter_mut());
+    for ((&iz, row), mask) in branches {
         let Some(iz) = iz else { continue };
-        let (f, c) = dots[b * nz + iz];
+        let (f, c) = row[iz];
         if f <= 0.0f32 {
             continue;
         }
         if vmin > 0.0f32 && c < vmin {
-            mask[b] = true;
+            *mask = true;
             continue;
         }
         if !first && f <= prev_f {
-            mask[b] = true;
+            *mask = true;
             continue;
         }
         if first && v0min > 0.0f32 && c < v0min {
-            mask[b] = true;
+            *mask = true;
             continue;
         }
         if !first {
@@ -1168,7 +1158,7 @@ fn curve(
                 0.0
             };
             if slope > slope_max {
-                mask[b] = true;
+                *mask = true;
                 continue;
             }
         }
@@ -1178,10 +1168,6 @@ fn curve(
         prev_c = c;
         first = false;
         np += 1;
-    }
-    for b in np..pick.len() {
-        cf[b] = 0.0;
-        cc[b] = 0.0;
     }
     np
 }
