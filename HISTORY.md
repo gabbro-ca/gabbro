@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d2080d061` (2026-12-29) ci: the mac's leg is a workflow of its own, not a check main requires, and its rerun keeps going for six hours
 - `3c4efbf4` (2026-12-28) Merge fix-early-interrupt: flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on (#738)
 - `7da795e6` (2026-12-28) Merge fix-seam-root: check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are (#737)
 - `ed10d286` (2026-12-28) Merge fix-pythonpath-sep: launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback (#736)
