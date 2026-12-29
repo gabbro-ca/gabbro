@@ -42,8 +42,8 @@ FAILED = 0
 ## each, and what comes back (spec, The mapping and Round trip; issue
 ## #724): a bare number in the writer's spelling is a json number and
 ## comes back bare, anything else is a string and comes back quoted.
-## a float that holds a whole number comes back in the spelling of
-## main's writers, digits alone.
+## a float that holds a whole number keeps its .0, so it stays a float
+## on every later trip.
 INT64_MAX = (1 << 63) - 1
 PAST      = str(INT64_MAX + 1)
 FREE_KEYS = [
@@ -52,8 +52,8 @@ FREE_KEYS = [
     ('neg',  '-5',                  -5,                    '-5'),
     ('dt',   '0.004',               0.004,                 '0.004'),
     ('tiny', '0.0000001',           1e-07,                 '0.0000001'),
-    ('gain', '2.0',                 2.0,                   '2'),
-    ('m',    '-0.0',                -0.0,                  '-0'),
+    ('gain', '2.0',                 2.0,                   '2.0'),
+    ('m',    '-0.0',                -0.0,                  '-0.0'),
     ('big',  str(INT64_MAX),        INT64_MAX,             str(INT64_MAX)),
     ('past', PAST,                  PAST,                  f'"{PAST}"'),
     ('key1', '0.50',                '0.50',                '"0.50"'),
@@ -144,12 +144,15 @@ def main():
               f'history wrong: {f.history}')
         check((np.asarray(f.array[:]) == vals).all(), 'values differ')
 
-        ## the attribute numbers are positional decimal strings. the
-        ## file also names the source under the temp folder, whose path
-        ## may hold any text, so the form is looked for past it (#667)
-        meta = Path(z / 'zarr.json').read_text().replace(str(tmp), '')
-        check('e-07' not in meta and '"0.0000001"' in meta,
-              'axis numbers are not positional decimal strings')
+        ## a version 2 store: the axis numbers are json numbers that
+        ## read back as the same double (#724)
+        attr = json.loads((z / 'zarr.json').read_text())
+        attr = attr['attributes'][zarr_store.PKG]
+        ax = [(e['d'], e['o']) for e in attr['axes']]
+        check(attr['store'] == 2
+              and ax == [(0.0000001, -0.25), (12.5, 100.0), (1.0, 0.0)]
+              and all(type(x) is float for pair in ax for x in pair),
+              f'store {attr["store"]}, axis numbers {ax}')
 
         ## zarr -> rsf: back with nothing lost.
         back = tmp / 'back.rsf'
@@ -198,6 +201,45 @@ def main():
               and fk.header['q'] == '42',
               f'ChunkStore.header gives z={fk.header["z"]!r}, '
               f'q={fk.header["q"]!r}')
+        ## and a second trip gives the same store and the same header
+        kz2, kb2 = tmp / 'keys2.zarr', tmp / 'keys2_back.rsf'
+        ok('free keys to zarr again', 'from=rsf', 'to=zarr', str(kb),
+           str(kz2))
+        ok('free keys back again', 'from=zarr', 'to=rsf', str(kz2),
+           str(kb2), 'pack=y')
+        again = json.loads((kz2 / 'zarr.json').read_text())
+        again = again['attributes'][zarr_store.PKG]['keys']
+        lines2 = header_lines(kb2)
+        check(json.dumps(again) == json.dumps(kept)
+              and all(lines2.get(k) == lines.get(k)
+                      for k, _, _, _ in FREE_KEYS),
+              f'a second trip: {again} and {lines2}')
+
+        ## a float a tool set that is not finite, and such an axis
+        ## number, are the strings zarr uses; a reader takes those and
+        ## the decimal strings of version 1 (spec, The mapping)
+        nf = tmp / 'nonfinite.zarr'
+        with zarr_store.create(nf, (rsf.Axis(3, float('inf'), float('nan')),
+                                    rsf.Axis(2, 1.0, float('-inf'))),
+                               keys={'up': float('inf'), 'nn': float('nan'),
+                                     'g': 2.0, 'n': 7}) as w:
+            w.array[:] = 1.0
+        attr = json.loads((nf / 'zarr.json').read_text())
+        attr = attr['attributes'][zarr_store.PKG]
+        check(attr['axes'][0]['d'] == 'Infinity'
+              and attr['axes'][0]['o'] == 'NaN'
+              and attr['axes'][1]['o'] == '-Infinity'
+              and attr['keys'] == {'up': 'Infinity', 'nn': 'NaN', 'g': 2.0,
+                                   'n': 7},
+              f'the non-finite spellings: {attr}')
+        fn = zarr_store.open(nf)
+        check(fn.axes[0].d == math.inf and math.isnan(fn.axes[0].o)
+              and fn.axes[1].o == -math.inf
+              and fn.header == {'up': 'Infinity', 'nn': 'NaN', 'g': '2.0',
+                                'n': '7'}
+              and isinstance(fn.header['g'], Bare)
+              and not isinstance(fn.header['up'], Bare),
+              f'read back as {fn.axes} and {fn.header}')
 
         ## gbin's store report (the io.info module the C tool runs):
         ## the axes in the C report's columns, the chunk grid, and
@@ -486,18 +528,22 @@ def main():
                 'from=zarr', 'to=rsf', str(lst), str(tmp / 'lst.rsf'),
                 'pack=y')
 
-        ## a store the old writer made holds every key as a string, so
-        ## each comes back quoted: it never recorded which were bare. a
-        ## store whose axis numbers and keys are json numbers, as the
-        ## rust core writes one, reads, a key that is a number bare. an
-        ## integer past a signed 64-bit one is refused by name.
-        made = [('old', {'store': 1, 'axes': [{'d': '0.5', 'o': '0'}],
+        ## a version 1 store, as the old writer made it, holds its axis
+        ## numbers as decimal strings and every key as a string, so each
+        ## comes back quoted: it never recorded which were bare. a
+        ## version 2 store as the rust spec's examples write one reads,
+        ## a key that is a number bare. an integer past a signed 64-bit
+        ## one is refused by name.
+        time = {'label': 'Time', 'unit': 's'}
+        made = [('old', {'store': 1, 'axes': [{'d': '0.004', 'o': '0', **time}],
                          'keys': {'z': '42', 'q': '42'}, 'history': []},
                  {'z': 'z="42"', 'q': 'q="42"'}),
-                ('rust', {'store': 2, 'axes': [{'d': 0.5, 'o': 0}],
-                          'keys': {'line': 7, 'scale': 2.0, 'dt': 0.004,
+                ('rust', {'store': 2, 'axes': [{'d': 0.004, 'o': 0, **time}],
+                          'keys': {'fft1_n': 500, 'segy_lino': '41',
+                                   'line': 7, 'scale': 2.0,
                                    'survey': '41'}, 'history': []},
-                 {'line': 'line=7', 'scale': 'scale=2', 'dt': 'dt=0.004',
+                 {'fft1_n': 'fft1_n=500', 'segy_lino': 'segy_lino="41"',
+                  'line': 'line=7', 'scale': 'scale=2.0',
                   'survey': 'survey="41"'})]
         for name, attr, want in made:
             zo, ro = tmp / f'{name}.zarr', tmp / f'{name}.rsf'
@@ -508,9 +554,22 @@ def main():
             ok(f'a store the {name} writer made', 'from=zarr', 'to=rsf',
                str(zo), str(ro), 'pack=y')
             lines = header_lines(ro) if ro.exists() else {}
+            a1 = rsf.open(ro).axes[0] if ro.exists() else None
             check(all(lines.get(k) == v for k, v in want.items())
-                  and rsf.open(ro).axes[0].d == 0.5,
-                  f'a store the {name} writer made: back as {lines}')
+                  and a1 is not None and (a1.d, a1.o, a1.label, a1.unit)
+                  == (0.004, 0.0, 'Time', 's'),
+                  f'a store the {name} writer made: back as {lines}, {a1}')
+        old = tmp / 'old_inf.zarr'
+        za = zarr.create_array(store=str(old), shape=(3, 4), dtype='f4',
+                               overwrite=True)
+        za[:] = 1.0
+        za.attrs[zarr_store.PKG] = {'store': 1,
+                                    'axes': [{'d': 'inf', 'o': 'nan'},
+                                             {'d': '1', 'o': '-inf'}]}
+        fo = zarr_store.open(old)
+        check(fo.axes[0].d == math.inf and math.isnan(fo.axes[0].o)
+              and fo.axes[1].o == -math.inf,
+              f'a version 1 store with inf and nan: {fo.axes}')
         za = zarr.create_array(store=str(lst), shape=(3, 4), dtype='f4',
                                overwrite=True)
         za[:] = 1.0

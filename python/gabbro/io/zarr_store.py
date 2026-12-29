@@ -13,8 +13,8 @@
 ChunkStore: the hypercube on Zarr v3, chunked and compressed.
 
 One store is one Zarr v3 array holding exactly what one RSF file
-holds: the samples, the axes (numbers as the positional decimal
-strings of ADR 0006), the free keys (a bare number a JSON number,
+holds: the samples, the axes (numbers as JSON numbers that read back
+as the same double), the free keys (a bare number a JSON number,
 anything else a string), and the provenance lines, all under a
 single attribute named after the project. The mapping and
 its round-trip guarantee are docs/specs/chunkstore-v1.md; RSF stays
@@ -46,11 +46,11 @@ from pathlib import Path
 import numpy as np
 
 from ..header import Bare, is_bare
-from .rsf import INT64_MAX, Axis, RsfError, _fmt
+from .rsf import INT64_MAX, Axis, RsfError
 
-PKG = __name__.split('.')[0]
-STORE_VERSION = 1
-INT64_MIN = -INT64_MAX - 1
+PKG           = __name__.split('.')[0]
+STORE_VERSION = 2
+INT64_MIN     = -INT64_MAX - 1
 
 ## a bare value the store holds as a json number: an integer as its
 ## digits, or a float laid out positionally with a decimal point (the
@@ -70,10 +70,19 @@ def _zarr():
     return zarr
 
 
+def _json_float(x):
+    '''a float as JSON: a number, or for the values JSON has no number
+    for, the strings zarr uses for them (the spec, The mapping).'''
+    x = float(x)
+    if math.isfinite(x):
+        return x
+    return 'NaN' if math.isnan(x) else 'Infinity' if x > 0 else '-Infinity'
+
+
 def _axes_meta(axes):
     out = []
     for a in axes:
-        entry = {'d': _fmt(a.d), 'o': _fmt(a.o)}
+        entry = {'d': _json_float(a.d), 'o': _json_float(a.o)}
         if a.label is not None:
             entry['label'] = str(a.label)
         if a.unit is not None:
@@ -84,8 +93,10 @@ def _axes_meta(axes):
 
 def _axes_from_meta(path, shape, meta):
     '''axes in RSF order from the reversed shape and the attribute
-    entries; a bare array gets the RSF defaults (spec). an entry that
-    does not parse is a refusal by name, not a traceback.'''
+    entries; a bare array gets the RSF defaults (spec). an axis number
+    is a JSON number or a string: "NaN", "Infinity" or "-Infinity", or
+    a decimal string of version 1 ("nan" and "inf" among them). an
+    entry that does not parse is a refusal by name, not a traceback.'''
     ns = tuple(reversed(shape))
     entries = (meta or {}).get('axes', [])
     axes = []
@@ -137,16 +148,16 @@ def _key_json(v):
         n = int(v)
         return n if INT64_MIN <= n <= INT64_MAX else str(n)
     if isinstance(v, numbers.Real) and not isinstance(v, bool):
-        x = float(v)
-        return x if math.isfinite(x) else _fmt(x)
+        return _json_float(v)
     return str(v)
 
 
 def _key_value(path, k, v):
     '''a free key's value from the store: a string as itself, written
-    quoted again; a JSON number as a Bare of its digits, written bare;
-    anything else a refusal by name, since an RSF header holds
-    strings and numbers only.'''
+    quoted again; a JSON number as a Bare of its digits, an integer's
+    or a float's with its decimal point (2.0), written bare; anything
+    else a refusal by name, since an RSF header holds strings and
+    numbers only.'''
     if isinstance(v, str):
         return v
     if isinstance(v, int) and not isinstance(v, bool):
@@ -154,7 +165,7 @@ def _key_value(path, k, v):
             return Bare(str(v))
         what = f'the integer {v}, past a signed 64-bit one'
     elif isinstance(v, float) and math.isfinite(v):
-        return Bare(_fmt(v))
+        return Bare(_spelled(v))
     elif isinstance(v, float):
         what = f'{v}, which JSON has no number for'
     else:
