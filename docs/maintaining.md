@@ -96,8 +96,9 @@ The first Monday's issue adds:
 
 The python pins of `meta/ci-constraints.txt`, the hooks of
 `.pre-commit-config.yaml`, and the two container images of the rocky 9
-and rhel 8 legs (pinned by digest in `ci.yml` and `nightly.yml`) are
-moved by hand: change the version there, let ci run, and merge.
+and rhel 8 legs (pinned by digest in `ci.yml`, in both of its hosted
+lists, and in `nightly.yml`) are moved by hand: change the version
+there, let ci run, and merge.
 
 ## Each release
 

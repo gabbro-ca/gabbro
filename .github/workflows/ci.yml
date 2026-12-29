@@ -417,13 +417,26 @@ jobs:
   ## above holds there too. the two lists are written out as json
   ## because the strategy block takes an expression or a literal,
   ## never a mix.
+  ##
+  ## a pull request into the rust branch takes the hosted legs without
+  ## macos. it changes the rust port, not the c core, which main's runs
+  ## already test, and the rust workflow's macos leg still builds the
+  ## c tools there (make all) for its reference suite. this leaves a
+  ## rust pull request one macos runner, in a pool that is short of
+  ## them (macos-rerun.yml). its list repeats the hosted one's legs, so
+  ## an image's digest is moved in both.
   c-core:
     name: c core (${{ matrix.leg }})
     runs-on: ${{ matrix.labels }}
     strategy:
       fail-fast: false
       matrix: >-
-        ${{ (inputs.hosted || !github.event.repository.private)
+        ${{ (inputs.hosted || !github.event.repository.private) && github.base_ref == 'rust'
+        && fromJSON('{"include": [
+        {"leg": "ubuntu-latest", "labels": "ubuntu-latest", "image": "", "soft": false, "slurm": false},
+        {"leg": "rocky9", "labels": "ubuntu-latest", "image": "quay.io/rockylinux/rockylinux:9@sha256:8101994123cf3d0a8fee517bee7f39e555c7d92bd2d9eb3303cc988a0eeed00f", "soft": false, "slurm": false},
+        {"leg": "rhel8",  "labels": "ubuntu-latest", "image": "registry.access.redhat.com/ubi8/ubi:8.10@sha256:122a1f5c1ea12daa5a409f8fd98150f87922f379b5e7d9055e45e2c1ee1260c2", "soft": false, "slurm": false}]}')
+        || (inputs.hosted || !github.event.repository.private)
         && fromJSON('{"include": [
         {"leg": "ubuntu-latest", "labels": "ubuntu-latest", "image": "", "soft": false, "slurm": false},
         {"leg": "rocky9", "labels": "ubuntu-latest", "image": "quay.io/rockylinux/rockylinux:9@sha256:8101994123cf3d0a8fee517bee7f39e555c7d92bd2d9eb3303cc988a0eeed00f", "soft": false, "slurm": false},
