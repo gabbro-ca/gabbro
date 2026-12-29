@@ -22508,6 +22508,28 @@ def test_stalta_none_empty(build, work):
           p.stderr)
 
 
+def test_pickphase_o1(build, work):
+    ## A11: a record whose o1 is not finite is refused in one line, with nothing written: o1=nan placed every window
+    ## at lround of nan, which is unspecified, and wrote picks of nan at exit 0 (issue #720)
+    n1, d1 = 2000, 0.01
+    pk_record(np.random.default_rng(7), [5.0, 5.2, 5.4, 5.6], 20.0, n1, d1).astype('=f4').tofile(work / 'pk_o1.bin')
+    trig = work / 'pk_o1_trig.rsf'
+    write_double(trig, np.array([(0, s, 4.95 + 0.2 * s, 6.0) for s in range(4)], '=f8'),
+                 [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(4, 1.0, 0.0, None, None)])
+    src, out = work / 'pk_o1.rsf', work / 'pk_o1_picks.rsf'
+    for o1 in ('nan', 'inf', '-inf', '0'):
+        src.write_text(f'n1={n1} d1={d1} o1={o1} unit1="s" n2=4 esize=4 data_format="native_float" '
+                       f'in="{work / "pk_o1.bin"}"\n')
+        out.unlink(missing_ok=True)
+        p = run(build, 'pickphase', f'trig={trig}', 'before=0.5', 'after=0.3', src, out=out)
+        if o1 == '0':
+            check('[control] pickphase A11 a record of o1=0 picks', p.returncode == 0 and out.exists(), p.stderr)
+            continue
+        check(f'pickphase A11 refuses a record of o1={o1} in one line, with nothing written',
+              p.returncode == 1 and not out.exists() and p.stderr == f'pickphase: o1={o1} must be finite, the time '
+              'of the record\'s first sample, from which trig= places each window\n', f'exit {p.returncode}: {p.stderr}')
+
+
 def test_pickphase_none_empty(build, work):
     '''A10 (docs/specs/phase-picking-v1.md, D4 as amended 2026-12-19):
     under none=empty pickphase on stalta's table of no rows, and on one
@@ -23569,6 +23591,7 @@ def main():
         test_pickphase(build, work)
         test_pickphase_hypoloc(build, work)
         test_pickphase_none_empty(build, work)
+        test_pickphase_o1(build, work)
         test_firstmotion(build, work)
         test_firstmotion_record(build, work)
         test_firstmotion_rules(build, work)
