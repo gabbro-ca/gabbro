@@ -18788,6 +18788,23 @@ def test_pickclean(build, work):
               pr.returncode == 1 and pr.stderr == f'pickclean: axis 1 is not a finite frequency ({what}): {tail}'
               and not bad.exists(), f'exit {pr.returncode}: {pr.stderr}')
 
+    ## C9: nan for a rule that 0 turns off, or for the band, is refused by name in one line, with no output left:
+    ## every test of a nan is false, so it turned the rule off, or dropped every pick, at exit 0 (issue #720)
+    rules = ('dx=, aperture=, flat=, dev= and jump= take 0 (the rule off) or a positive value; the manual\'s '
+             'description says what each rule drops\n')
+    band  = ('is not a frequency: fmin= and fmax= give the band of picks kept, in the units of axis 1, the whole axis '
+             'when not given; "Frequency and span" in the manual says what axis 1 holds\n')
+    for key in ('dx', 'aperture', 'flat', 'dev', 'jump', 'fmin', 'fmax'):
+        bad = work / 'pc_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'pickclean', f'{key}=nan', work / 'pc_c4.rsf', out=bad)
+        said = f'pickclean: {key}=nan ' + band if key in ('fmin', 'fmax') else f'pickclean: {key}=nan: ' + rules
+        check(f'pickclean C9 refuses {key}=nan by name in one line, with no output left',
+              pr.returncode == 1 and pr.stderr == said and not bad.exists(), f'exit {pr.returncode}: {pr.stderr}')
+    pr = run(build, 'pickclean', 'dx=-1', work / 'pc_c4.rsf', out=work / 'pc_bad.rsf')
+    check('pickclean C9 a negative dx= is refused by name in the same words',
+          pr.returncode == 1 and pr.stderr == 'pickclean: dx=-1: ' + rules, pr.stderr)
+
 
 ## ---- fbpick: first breaks of a gather -----------------------------------
 

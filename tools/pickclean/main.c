@@ -31,6 +31,9 @@
                   "units of axis 1, of the slope's line and the running median, 8 bins when not given; " \
                   "\"Frequency and span\" in the manual says how to choose it"
 
+/* the rules 0 turns off, by their keys */
+static const char *const rkey[5] = { "dx", "aperture", "flat", "dev", "jump" };
+
 /* no multiply and add may fuse, so arm64 and x86-64 builds give the
  * same bits: clang on arm64 fuses them by default, and gcc does not
  * without an fma target */
@@ -247,9 +250,9 @@ int gb_tool_pickclean(int argc, char **argv)
     size_t    nb, wcap = 0;
     int64_t   total, ncrv, k;
     ssize_t   got;
-    double    last;
+    double    last, rule[5];
     char      b[GB_NUM_MAX];
-    int       rc = 0;
+    int       q, rc = 0;
 
     gb_error_clear(&e);
     if (gbcli_parse(&a, gb_tool_find(PROG), argc, argv, &e) != 0) {
@@ -328,10 +331,29 @@ int gb_tool_pickclean(int argc, char **argv)
     r.jump    = gbcli_float(&a, "jump", 0.0);
     r.nmin    = gbcli_int(&a, "nmin", 1);
 
-    if (r.dx < 0.0 || r.aper < 0.0 || r.flat < 0.0 || r.dev < 0.0 || r.jump < 0.0) {
-        rc = refuse("dx=, aperture=, flat=, dev= and jump= take 0 (the rule off) or a positive value");
+    /* nan is refused with a negative value: every test of it is false,
+     * so it turned a rule off, or every pick of the band away, without
+     * a word */
+    if (isnan(r.fmin) || isnan(r.fmax)) {
+        fprintf(stderr, PROG ": %s=nan is not a frequency: fmin= and fmax= give the band of picks kept, in the "
+                "units of axis 1, the whole axis when not given; \"Frequency and span\" in the manual says what "
+                "axis 1 holds\n", isnan(r.fmin) ? "fmin" : "fmax");
+        rc = 1;
         goto done;
     }
+    rule[0] = r.dx;
+    rule[1] = r.aper;
+    rule[2] = r.flat;
+    rule[3] = r.dev;
+    rule[4] = r.jump;
+    for (q = 0; q < 5; q++)
+        if (!(rule[q] >= 0.0)) {
+            fprintf(stderr, PROG ": %s=%s: dx=, aperture=, flat=, dev= and jump= take 0 (the rule off) or a "
+                    "positive value; the manual's description says what each rule drops\n", rkey[q],
+                    num(b, rule[q]));
+            rc = 1;
+            goto done;
+        }
     if (!(r.alias > 0.0) || !(r.lfac > 0.0)) {
         rc = refuse("alias= and lfac= must be positive");
         goto done;
