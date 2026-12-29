@@ -2,7 +2,7 @@
 
 **Status:** accepted
 **Date:** 2026-08-29
-**Updated:** 2026-12-01 13:46 MST
+**Updated:** 2026-12-28 18:52 MST
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.6, sect. 8 (Phase 3 exit criterion 3),
 ADR 0008, `docs/phase-3-handoff.md` sect. 3
@@ -142,3 +142,17 @@ interpreter run on `-m`, and take `-P` when it is 3.11 or later.
 working directory is on the path because the user ran python in it.
 
 Accepted by the maintainer, 2026-12-01 13:46 MST.
+
+## Addendum (2026-12-28 18:52 MST): no directory on `PYTHONPATH` holds `:`
+
+`PYTHONPATH` is split at `:`, so a package directory whose path holds
+one is never imported from: a `GB_PYTHONPATH` naming such a directory,
+or a checkout or install prefix in one, ended in a python traceback
+(`No module named ...`), or ran another copy of the package that pip
+had installed (issue #668). The launcher (`refuse_split` in
+`src/cli/gbutil.c`) and the flow engine (`unsplit` in
+`python/gabbro/flow/graph.py`) now refuse such a directory in one
+line that names it, before python starts. A `GB_PYTHONPATH` that is a
+list keeps working whenever one of its entries holds the package; it
+is refused only when its colons are a path's, that is when no entry
+holds the package and two or more of them, joined back, do.
