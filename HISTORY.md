@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f993f6921` (2026-12-28) ttfield: a cube spacing of inf, and a station whose near-field box doubles cannot hold, are refused before any index is cast (#720)
 - `53c8f3ac` (2026-12-28) fbpick: a window longer than the trace, a t0= or an o1 not finite are refused, and a far guide is placed while a double (#720)
 - `1fc753fa` (2026-12-28) zerocross: a d1 outside binary32's normal range is refused, and a far pair's window is held while a float (#720)
 - `8a1ec266` (2026-12-28) eikonal: a zero lag, a window or a cell past int is found while a double (#720)
