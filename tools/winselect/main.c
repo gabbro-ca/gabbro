@@ -156,7 +156,7 @@ int gb_tool_winselect(int argc, char **argv)
     double     *stt   = NULL;
     double      keep, level;
     int         nd, ax, nwin, kept, w, lta, stalta, whole, stream;
-    int         nthr, nblk, dbl;
+    int         nthr, nblk, dbl, nnan = 0, fnan = -1;
     int64_t     total, per, budget, esz;
     ssize_t     got;
     int         rc = 0;
@@ -363,21 +363,28 @@ int gb_tool_winselect(int argc, char **argv)
     }
 
     /* the statistic ranked: the rms itself, or the rms over the mean
-     * rms of the lta windows centred on it, clipped at the ends */
+     * rms of the lta windows centred on it, clipped at the ends. a
+     * window holding a nan has a nan rms; under stalta its ratio is
+     * nan and it is left out of its neighbours' means, so the nan
+     * reaches no other window (issue #718) */
     for (w = 0; w < nwin; w++) {
-        if (stalta) {
+        if (stalta && isnan(rms[w])) {
+            stt[w] = NAN;
+        } else if (stalta) {
             int    lo  = w - (lta - 1) / 2 < 0 ? 0 : w - (lta - 1) / 2;
             int    hi  = w + lta / 2 > nwin - 1 ? nwin - 1 : w + lta / 2;
             double avg = 0.0;
-            int    k;
+            int    k, m = 0;
 
-            for (k = lo; k <= hi; k++) avg += rms[k];
-            avg   /= (double)(hi - lo + 1);
+            for (k = lo; k <= hi; k++)
+                if (!isnan(rms[k])) { avg += rms[k]; m++; }
+            avg   /= (double)m;
             stt[w] = avg > 0.0 ? rms[w] / avg : 0.0;
         } else {
             stt[w] = rms[w];
         }
         rmsf[w] = (float)stt[w];
+        if (!drop[w] && isnan(stt[w]) && nnan++ == 0) fnan = w;
     }
 
     /* the diagnostic first, so a run that keeps nothing still leaves it */
@@ -515,6 +522,12 @@ int gb_tool_winselect(int argc, char **argv)
             goto done;
         }
     }
+    if (nnan == 1)
+        fprintf(stderr, "winselect: 1 window holds a sample that is not finite and was left "
+                "out (window %d)\n", fnan);
+    else if (nnan > 1)
+        fprintf(stderr, "winselect: %d windows hold a sample that is not finite and were left "
+                "out (the first is window %d)\n", nnan, fnan);
 
 done:
     free(data);

@@ -43,7 +43,10 @@ the ends of the volume: centred for an odd lta=, and with
 one more window after than before for an even one. A window is
 thus judged against its own hour rather than the whole input: the
 level then applies to that ratio, and a quiet hour keeps every
-window while a noisy one may keep none. rmsout= writes the
+window while a noisy one may keep none. A window holding a nan has
+a nan statistic under either stat (nan in rmsout=): it is never
+kept, it is left out of the level and of its neighbours' long-term
+averages, and stderr counts such windows. rmsout= writes the
 statistic the selection used, rms or ratio, one per window in
 input order, before any refusal, so the diagnostic outlives a run
 that keeps nothing; keeping nothing is refused. An axis beyond 3 with

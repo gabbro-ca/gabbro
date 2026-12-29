@@ -9695,6 +9695,62 @@ def test_winselect_nan(build, work):
           'ranked\n' and not none.exists(), f'exit {p.returncode}: {p.stderr!r}')
 
 
+def test_winselect_stalta_nan(build, work):
+    '''
+    Under stat=stalta a nan window has a nan ratio and is left out of
+    its neighbours' long-term average (issue #718): the nan mean of
+    every box holding it was turned into a ratio of 0, so it and every
+    window within lta= of it ranked quietest and were kept. The issue's
+    case: twelve windows of rms 1 + (5 k mod 12)/2, a nan in window 5;
+    then one in windows 5 and 6.
+    '''
+    nw, lta = 12, 5
+    amp  = 1.0 + 0.5 * ((5 * np.arange(nw)) % nw)
+    axes = [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None),
+            rsf.Axis(nw, 1.0, 0.0, None, None)]
+    src  = work / 'wssn_in.rsf'
+    out, kout, rout = (work / f'wssn_{k}.rsf' for k in ('out', 'idx', 'stat'))
+    for bad, say in (([5], 'winselect: 1 window holds a sample that is not finite and was left '
+                           'out (window 5)\n'),
+                     ([5, 6], 'winselect: 2 windows hold a sample that is not finite and were '
+                              'left out (the first is window 5)\n')):
+        arr = np.stack([[[a, -a, a, -a]] for a in amp]).astype('=f4')
+        arr[bad, 0, 1] = np.nan
+        write_input(src, arr, axes)
+        rms   = np.sqrt(np.mean(arr.astype('=f8') ** 2, axis=(1, 2)))
+        ratio = np.full(nw, np.nan)
+        for w in range(nw):
+            box = rms[max(0, w - (lta - 1) // 2):min(nw, w + lta // 2 + 1)]
+            if not np.isnan(rms[w]):
+                ratio[w] = rms[w] / box[~np.isnan(box)].mean()
+        level = np.percentile(ratio[~np.isnan(ratio)], 50)
+        idx   = np.nonzero(ratio <= level)[0]
+        p = run(build, 'winselect', 'stat=stalta', f'lta={lta}', 'keep=50', f'keepout={kout}',
+                f'rmsout={rout}', src, out=out)
+        check(f'winselect stat=stalta with nan windows {bad} runs', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            check(f'winselect stat=stalta never keeps nan windows {bad}, and keeps the windows '
+                  'their neighbours rank over the other windows of their box',
+                  not set(bad) & set(idx) and np.array_equal(read_output(kout), idx),
+                  f'{read_output(kout)} vs {idx}')
+            check(f'winselect stat=stalta with nan windows {bad} writes no nan sample out',
+                  not np.isnan(read_output(out)).any())
+            check(f'winselect stat=stalta rmsout= is nan at windows {bad}, and each other the '
+                  'rms over the mean of the windows of its box that are not nan',
+                  np.allclose(read_output(rout), ratio, rtol=1e-6, equal_nan=True),
+                  f'{read_output(rout)} vs {ratio}')
+            check(f'winselect stat=stalta counts nan windows {bad} on stderr', p.stderr == say,
+                  repr(p.stderr))
+        p = run(build, 'winselect', 'keep=50', src, out=out)
+        check(f'winselect stat=rms counts nan windows {bad} on stderr too',
+              p.returncode == 0 and p.stderr == say, repr(p.stderr))
+    arr = np.stack([[[a, -a, a, -a]] for a in amp]).astype('=f4')
+    write_input(src, arr, axes)
+    p = run(build, 'winselect', 'stat=stalta', f'lta={lta}', 'keep=50', src, out=out)
+    check('winselect [control] without a nan window says nothing on stderr',
+          p.returncode == 0 and p.stderr == '', repr(p.stderr))
+
+
 def test_winselect(build, work):
     rng = np.random.default_rng(20260916)
     n1, n2 = 50, 4
@@ -23540,6 +23596,7 @@ def main():
         test_eventmask(build, work)
         test_winselect(build, work)
         test_winselect_nan(build, work)
+        test_winselect_stalta_nan(build, work)
         test_deburst(build, work)
         test_psd(build, work)
         test_dispersion(build, work)
