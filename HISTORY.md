@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6ba011c14` (2026-12-28) check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are
 - `03b79668` (2026-12-28) Merge macos-rerun-each-attempt: ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass (#732)
 - `d8e9dfb5` (2026-12-28) Merge fix-spray-stale-keys: spray: a key past the last axis moves up too, so no two take one name (#729)
 - `a0296664` (2026-12-28) Merge fix-zerocross: zerocross and pickheatmap: a zero lag past axis 1 is refused, a ratio window past the trace holds no peak, and no pick is below reflo= (#728)
