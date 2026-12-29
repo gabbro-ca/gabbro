@@ -26,6 +26,13 @@
 ##
 ## the toolchain is the workspace's rust-version, so this also says the
 ## declared minimum still builds.
+##
+## a push runs it only on the rust branch, as ci.yml's push runs only on
+## main: a pull request's branch lives in this repository, so a push to
+## it would otherwise run the workflow twice, once for the push and once
+## for the pull request (the two refs differ, so the concurrency group
+## cancels neither), and every macos leg twice in a pool that is short
+## of them (macos-rerun.yml).
 
 name: rust
 
@@ -38,6 +45,7 @@ concurrency:
 
 on:
   push:
+    branches: [rust]
     paths:
       - 'rust/**'
       - 'tests/tools/test_reference.py'
