@@ -2066,7 +2066,7 @@
 
 
 <h1 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-15 21:52 MST</p>
+<p>Updated 2026-12-28 18:52 MST</p>
 <p><code>pip install gabbro</code> alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, <code>gb</code> and a
 <code>gb&lt;name&gt;</code> link for each, build from a source checkout with <code>make</code>
@@ -2200,6 +2200,13 @@ or the interpreter <code>GB_PYTHON</code> names: <code>export GB_PYTHON=$PWD/.ve
 reaches this environment from any shell. A python3 older than 3.11, or
 one without a package the tool needs, is refused in one line that names
 the tool, what is missing and this page, never with a traceback.</p>
+<p>Those tools and verbs import the package from the checkout or install
+prefix above their binary, or from the directory <code>GB_PYTHONPATH</code>
+names. Neither can have a <code>:</code> in its path: <code>PYTHONPATH</code> is split at
+<code>:</code>, so python could not import the package from there, and the tools
+and the flow engine refuse such a directory in one line that names
+it. Move the checkout, or the copy <code>GB_PYTHONPATH</code> names, to a
+path without <code>:</code>.</p>
 <h2 id="from-pypi">From PyPI<a class="headerlink" href="#from-pypi" title="Permanent link">&para;</a></h2>
 <p>The Python package without the tools, to read, write and plot RSF
 data:</p>
@@ -2298,7 +2305,7 @@ install, which does not help: the build above is what is missing.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>c103f5d6c328</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>afc6ac8dbae0</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
