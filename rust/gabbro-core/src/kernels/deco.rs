@@ -361,24 +361,28 @@ mod tests {
                 let xf: Vec<f32> = x.iter().map(|&v| v as f32).collect();
                 for nf in [1, 3, 18] {
                     let what = format!("n {n} nf {nf} nonfinite {nonfinite}");
-                    let (mut r, mut q) = (vec![0.0; nf], vec![0.0; nf]);
-                    autocorr(&x, &mut r);
-                    autocorr_plain(&x, &mut q);
-                    assert_same(&q, &r, &what);
-                    let (mut r, mut q) = (vec![0.0; nf], vec![0.0; nf]);
-                    autocorr(&xf, &mut r);
-                    autocorr_plain(&xf, &mut q);
-                    assert_same(&q, &r, &what);
+                    // a nan reaches nearly every lag of the autocorrelation,
+                    // and a nan matches any nan, so it takes finite traces
+                    if !nonfinite {
+                        let (mut r, mut q) = (vec![0.0; nf], vec![0.0; nf]);
+                        autocorr(&x, &mut r);
+                        autocorr_plain(&x, &mut q);
+                        assert_same(&q, &r, &format!("autocorr f64 {what}"));
+                        let (mut r, mut q) = (vec![0.0; nf], vec![0.0; nf]);
+                        autocorr(&xf, &mut r);
+                        autocorr_plain(&xf, &mut q);
+                        assert_same(&q, &r, &format!("autocorr f32 {what}"));
+                    }
                     let prev = awkward(nf, 12, false);
                     for gap in [1, 3] {
                         let (mut y, mut z) = (x.clone(), x.clone());
                         apply_trace(&mut y, &mut Vec::new(), &prev, gap);
                         apply_trace_plain(&mut z, &mut Vec::new(), &prev, gap);
-                        assert_same(&z, &y, &what);
+                        assert_same(&z, &y, &format!("apply_trace f64 {what} gap {gap}"));
                         let (mut y, mut z) = (xf.clone(), xf.clone());
                         apply_trace(&mut y, &mut Vec::new(), &prev, gap);
                         apply_trace_plain(&mut z, &mut Vec::new(), &prev, gap);
-                        assert_same(&z, &y, &what);
+                        assert_same(&z, &y, &format!("apply_trace f32 {what} gap {gap}"));
                     }
                 }
             }

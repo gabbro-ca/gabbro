@@ -160,18 +160,18 @@ mod tests {
             for nf in [1, 5, 40] {
                 for nonfinite in [false, true] {
                     let (x, fr) = (awkward(n, 31, nonfinite), awkward(nf, 32, false));
+                    let xf: Vec<f32> = x.iter().map(|&v| v as f32).collect();
                     for lag in [-3, 0, 2] {
                         let what = format!("n {n} nf {nf} lag {lag} nonfinite {nonfinite}");
                         let len = n + nf + 2;
                         let (mut o, mut p) = (vec![0.0f64; len], vec![0.0f64; len]);
                         trace(&x, &fr, lag, &mut o);
                         trace_plain(&x, &fr, lag, &mut p);
-                        assert_same(&p, &o, &what);
-                        let xf: Vec<f32> = x.iter().map(|&v| v as f32).collect();
+                        assert_same(&p, &o, &format!("f64 {what}"));
                         let (mut o, mut p) = (vec![0.0f32; len], vec![0.0f32; len]);
                         trace(&xf, &fr, lag, &mut o);
                         trace_plain(&xf, &fr, lag, &mut p);
-                        assert_same(&p, &o, &what);
+                        assert_same(&p, &o, &format!("f32 {what}"));
                     }
                 }
             }

@@ -221,12 +221,12 @@ mod tests {
                     let (mut c, mut d) = (vec![0.0f64; len], vec![0.0f64; len]);
                     lags(&a, &b, min, &mut c);
                     lags_plain(&a, &b, min, &mut d);
-                    assert_same(&d, &c, &what);
+                    assert_same(&d, &c, &format!("f64 {what}"));
                     let af: Vec<f32> = a.iter().map(|&v| v as f32).collect();
                     let (mut c, mut d) = (vec![0.0f32; len], vec![0.0f32; len]);
                     lags(&af, &b, min, &mut c);
                     lags_plain(&af, &b, min, &mut d);
-                    assert_same(&d, &c, &what);
+                    assert_same(&d, &c, &format!("f32 {what}"));
                 }
             }
         }

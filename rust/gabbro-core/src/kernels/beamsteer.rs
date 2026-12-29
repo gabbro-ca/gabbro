@@ -528,8 +528,8 @@ mod tests {
                     .iter()
                     .map(|&r| Complex::new(r, -r))
                     .collect();
-                let z = Complex::new(0.3f64.cos(), 0.3f64.sin());
-                let step = Complex::new(0.01f64.cos(), -(0.01f64.sin()));
+                let z = Complex::cis(0.3);
+                let step = Complex::cis(0.01).conj();
                 let (mut a, mut b) = (start.clone(), start);
                 super::steer(&mut a, &band, z, step);
                 steer_plain(&mut b, &band, z, step);

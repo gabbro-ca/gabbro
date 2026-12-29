@@ -243,15 +243,16 @@ mod tests {
             for nonfinite in [false, true] {
                 let what = format!("n1 {n1} nonfinite {nonfinite}");
                 let d = awkward(n1 * x.len(), 51, nonfinite);
-                let (mut o, mut q) = (vec![0.0f64; n1 * p.len()], vec![0.0f64; n1 * p.len()]);
+                let len = n1 * p.len();
+                let (mut o, mut q) = (vec![0.0f64; len], vec![0.0f64; len]);
                 forward(&d, &x, &p, n1, d1, &mut o);
                 forward_plain(&d, &x, &p, n1, d1, &mut q);
-                assert_same(&q, &o, &what);
+                assert_same(&q, &o, &format!("f64 {what}"));
                 let df: Vec<f32> = d.iter().map(|&v| v as f32).collect();
-                let (mut o, mut q) = (vec![0.0f32; n1 * p.len()], vec![0.0f32; n1 * p.len()]);
+                let (mut o, mut q) = (vec![0.0f32; len], vec![0.0f32; len]);
                 forward(&df, &x, &p, n1, d1, &mut o);
                 forward_plain(&df, &x, &p, n1, d1, &mut q);
-                assert_same(&q, &o, &what);
+                assert_same(&q, &o, &format!("f32 {what}"));
             }
         }
     }

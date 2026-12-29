@@ -365,21 +365,23 @@ mod tests {
         use crate::lanes::testing::{assert_same, awkward, lengths};
         let offsets = vec![-300.0, -10.0, 0.0, 250.0, 1200.0];
         for n1 in lengths().into_iter().filter(|&n| n > 1) {
-            let s = scan(n1, offsets.clone(), 1500.0, 100.0, 3, 2);
+            let rect = 2;
+            let s = scan(n1, offsets.clone(), 1500.0, 100.0, 3, rect);
             for nonfinite in [false, true] {
                 let g = awkward(n1 * offsets.len(), 61, nonfinite);
                 let gf: Vec<f32> = g.iter().map(|&v| v as f32).collect();
                 for (v, scale) in [(1500.0, 1.0), (2200.0, 0.37)] {
                     let what = format!("n1 {n1} v {v} nonfinite {nonfinite}");
-                    let (mut a, mut b) = (Work::new(n1, 4), Work::new(n1, 4));
+                    let len = 2 * rect - 1;
+                    let (mut a, mut b) = (Work::new(n1, len), Work::new(n1, len));
                     moveout(&s, &g, v, scale, &mut a);
                     moveout_plain(&s, &g, v, scale, &mut b);
-                    assert_same(&b.stk, &a.stk, &what);
-                    assert_same(&b.nrg, &a.nrg, &what);
+                    assert_same(&b.stk, &a.stk, &format!("stk f64 {what}"));
+                    assert_same(&b.nrg, &a.nrg, &format!("nrg f64 {what}"));
                     moveout(&s, &gf, v, scale, &mut a);
                     moveout_plain(&s, &gf, v, scale, &mut b);
-                    assert_same(&b.stk, &a.stk, &what);
-                    assert_same(&b.nrg, &a.nrg, &what);
+                    assert_same(&b.stk, &a.stk, &format!("stk f32 {what}"));
+                    assert_same(&b.nrg, &a.nrg, &format!("nrg f32 {what}"));
                 }
             }
         }

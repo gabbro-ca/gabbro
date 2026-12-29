@@ -102,17 +102,19 @@ pub(crate) mod testing {
     }
 
     /// `n` samples of [`noise`] with the values a sum handles apart from
-    /// the rest at fixed places: signed zeros, subnormals and large values
-    /// (whose products overflow), and with `nonfinite` an infinity of each
-    /// sign and a nan too.
+    /// the rest spread evenly over them (each in a place of its own when
+    /// `n` is at least their number): signed zeros, subnormals and large
+    /// values (whose products overflow), and with `nonfinite` an infinity
+    /// of each sign and a nan too.
     pub(crate) fn awkward(n: usize, seed: u64, nonfinite: bool) -> Vec<f64> {
         let mut v = noise(n, seed);
         let mut put = vec![0.0, -0.0, 5e-324, -2.2e-308, 1e200, -3e170];
         if nonfinite {
             put.extend([f64::INFINITY, f64::NEG_INFINITY, f64::NAN]);
         }
+        let m = put.len();
         for (k, x) in put.into_iter().enumerate() {
-            if let Some(s) = v.get_mut(k * 7 % n.max(1)) {
+            if let Some(s) = v.get_mut(k * n / m) {
                 *s = x;
             }
         }
