@@ -190,6 +190,15 @@ static int station_field(const tf_grid *g, tf_work *w, tf_fine *f, const double 
         fg->d1 = fg->d2 = fg->d3 = fg->cx[1] - fg->cx[0];
         fg->h1 = fg->h2 = fg->h3 = hf;
         fg->dshell = hf;
+        /* the box's nodes are finite and apart before any is read: a node
+         * past the largest double, or a spacing that rounds to 0 at the
+         * station's coordinates, made an index of nan, a cast without a
+         * value (C11 6.3.1.4). the nodes run monotone along each axis, so
+         * the ends hold for the rest */
+        if (!isfinite(fg->cx[0]) || !isfinite(fg->cx[fg->n2 - 1]) || !isfinite(fg->cy[0]) ||
+            !isfinite(fg->cy[fg->n3 - 1]) || !isfinite(fg->cz[0]) || !isfinite(fg->cz[fg->n1 - 1]))
+            return 8;
+        if (!(fg->d1 > 0)) return 7;
         for (j = 0; j < fg->n3; j++)
             for (i = 0; i < fg->n2; i++)
                 for (k = 0; k < fg->n1; k++) {
@@ -288,6 +297,11 @@ static const char *why_refused(int rc)
     case 4:  return "the near-field box has no ground below the station";
     case 5:  return "no node of the near-field box's sides or bottom was reached";
     case 6:  return "no coarse node lies inside the near-field isochron: widen the box";
+    case 7:  return "its near-field box's spacing, fine= metres, rounds to 0 at its coordinates, where a double's "
+                    "step is wider: give a larger fine=, or the cube and stations= in a local frame (fine= in the manual)";
+    case 8:  return "its near-field box reaches past the largest double, about 1.8e308 m: the box is boxh= fine= "
+                    "spacings to each side, boxup= above and boxdown= below; give a smaller fine= or box, or the "
+                    "cube and stations= in a local frame (fine= in the manual)";
     case 9:  return "out of memory";
     default: return "the march failed";
     }
@@ -383,6 +397,18 @@ int gb_tool_ttfield(int argc, char **argv)
     for (k = 0; k < 3; k++)
         if (!(ax[k].d > 0) || !isfinite(ax[k].o)) {
             fprintf(stderr, "ttfield: axis %d needs a positive d%d and a finite o%d (depth increases down)\n", k + 1, k + 1, k + 1);
+            rc = 1;
+            goto done;
+        }
+    /* an interval of inf passes the test above, and a node's index
+     * (x - o) / d was then inf / inf, a cast of nan (C11 6.3.1.4) */
+    for (k = 0; k < 3; k++)
+        if (!isfinite(ax[k].d)) {
+            char b[GB_NUM_MAX];
+
+            if (gb_fmt_double(b, sizeof b, ax[k].d) < 0) snprintf(b, sizeof b, "?");
+            fprintf(stderr, "ttfield: axis %d has d%d=%s: the cube's spacings are the metres between its nodes, "
+                    "each positive and finite (the manual's description says what the cube holds)\n", k + 1, k + 1, b);
             rc = 1;
             goto done;
         }

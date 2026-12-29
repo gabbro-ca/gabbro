@@ -8159,7 +8159,9 @@ static const gb_param params_ttfield[] = {
       "change of velocity lies that close to a station", NULL, NULL },
     { "fine",     "float",  "0",
       "the near-field box's spacing in metres; 0 starts on the cube "
-      "alone", NULL, NULL },
+      "alone; a station whose box doubles cannot hold, its spacing "
+      "rounding to 0 at the station's coordinates or a node past "
+      "the largest double, is refused and named", NULL, NULL },
     { "boxh",     "int",    "50",
       "with fine=, the box's half width in fine spacings", NULL, NULL },
     { "boxup",    "int",    "10",
@@ -8193,7 +8195,7 @@ static const char desc_ttfield[] =
     "The first step of locating earthquakes in a 3D model\n"
     "(docs/specs/earthquake-location-v1.md). The input is a velocity cube\n"
     "in m/s: depth on axis 1, increasing down, x on axis 2 and y on axis 3,\n"
-    "in metres, every spacing positive. A node is air when its velocity is\n"
+    "in metres, every spacing positive and finite. A node is air when its velocity is\n"
     "not finite or at most air= (default 0), and the rest is ground: the\n"
     "topography is the shallowest ground node of each column. stations= is\n"
     "float or double, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =\n"

@@ -15003,6 +15003,79 @@ def test_ttfield(build, work):
           peaks[1] - peaks[0] >= 0.5 * 4 * 40 * 41 ** 3, f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
 
 
+def test_ttfield_conversions(build, work):
+    ## issue #720: no index of nan reaches a cast. the stations are double, under vertical=depth, so that stderr is
+    ## the refusal alone
+    out = work / 'eqc_out.rsf'
+
+    def stations(tag, rows):
+        path = work / f'eqc_sta_{tag}.rsf'
+        with rsf.create(path, axes=[rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(len(rows), 1.0, 0.0, None, None)],
+                        data_format='native_double', keys={'vertical': 'depth'}) as wr:
+            wr.array[:] = np.array(rows, dtype='=f8')
+        return path
+
+    def cube(tag, n, d, o):
+        ## 2000 m/s everywhere, the header written as text so that a spacing can be inf
+        path = work / f'eqc_{tag}.rsf'
+        np.full(n[0] * n[1] * n[2], 2000.0, '=f4').tofile(work / f'eqc_{tag}.bin')
+        path.write_text(' '.join(f'n{k + 1}={n[k]} d{k + 1}={d[k]} o{k + 1}={o[k]}' for k in range(3))
+                        + f' esize=4 data_format="native_float" in="{work / f"eqc_{tag}.bin"}"\n')
+        return path
+
+    def go(*args):
+        out.unlink(missing_ok=True)
+        return run(build, 'ttfield', *args, out=out)
+
+    def refused(p, said):
+        return p.returncode == 1 and p.stderr == said and not out.exists()
+
+    ## a spacing of inf passed the test of a positive one: a station at 1e308 on an axis of o=-1e308 and d=inf read
+    ## its column at rint(inf / inf), nan. the axis and its value are named, and nothing is written
+    col = {1: 2, 2: 0, 3: 1}                                # the station column of each axis
+    for k in (1, 2, 3):
+        d, o, xyz = ['10'] * 3, ['0'] * 3, [20.0, 20.0, 5.0]
+        d[k - 1], o[k - 1], xyz[col[k]] = 'inf', '-1e308', 1e308
+        p = go(f'stations={stations(f"inf{k}", [xyz])}', 'r0=1', cube(f'inf{k}', [5] * 3, d, o))
+        check(f'ttfield #720 refuses a cube of d{k}=inf in one line naming the axis, with nothing written',
+              refused(p, f'ttfield: axis {k} has d{k}=inf: the cube\'s spacings are the metres between its nodes, '
+                      'each positive and finite (the manual\'s description says what the cube holds)\n'),
+              f'exit {p.returncode}: {p.stderr}')
+    p = go(f'stations={stations("d10", [[20.0, 20.0, 5.0]])}', 'r0=1', cube('d10', [5] * 3, ['10'] * 3, ['0'] * 3))
+    check('[control] ttfield #720 the cube at d=10 runs', p.returncode == 0 and out.exists(), p.stderr)
+
+    ## the near-field box about a station at x = 1e20 m: its nodes, fine= apart, round to one place, the box's
+    ## spacing is 0, and an index (x - o) / 0 was nan. a cube of d2=1e19 holds the station, the 41-node cube of
+    ## test_ttfield does not, and of two stations the far one alone is named. a box past the largest double, of
+    ## fine=1e307, held nodes of nan, refused in the same way
+    gap = ('its near-field box\'s spacing, fine= metres, rounds to 0 at its coordinates, where a double\'s step is '
+           'wider: give a larger fine=, or the cube and stations= in a local frame (fine= in the manual)\n')
+    big = ('its near-field box reaches past the largest double, about 1.8e308 m: the box is boxh= fine= spacings to '
+           'each side, boxup= above and boxdown= below; give a smaller fine= or box, or the cube and stations= in a '
+           'local frame (fine= in the manual)\n')
+    far = cube('far', [5, 11, 5], ['10', '1e19', '10'], ['0'] * 3)
+    p   = go(f'stations={stations("far", [[1e20, 20.0, 5.0]])}', 'fine=1', 'boxh=4', 'boxup=2', 'boxdown=3', far)
+    check('ttfield #720 a station at 1e20 m in a cube of d2=1e19, fine=1: its box\'s spacing rounds to 0, refused '
+          'and named in one line', refused(p, 'ttfield: station 0 refused: ' + gap), f'exit {p.returncode}: {p.stderr}')
+    c41, _ = eq_cube(work, 'c720', lambda h: 3000.0 + 0.0 * h)
+    two    = stations('two', [[1000.0, 1000.0, 0.0], [1e20, 1000.0, 0.0]])
+    one    = stations('one', [[1000.0, 1000.0, 0.0]])
+    p = go(f'stations={two}', 'fine=10', c41)
+    check('ttfield #720 of two stations, fine=10, the one at 1e20 m is refused and named in one line',
+          refused(p, 'ttfield: station 1 refused: ' + gap), f'exit {p.returncode}: {p.stderr}')
+    for args in (['fine=1e307', 'boxh=2', 'boxup=20', 'boxdown=2'], ['fine=1e307']):
+        p = go(f'stations={one}', *args, c41)
+        check(f'ttfield #720 {" ".join(args)}: the box reaches past the largest double, refused and named in one line',
+              refused(p, 'ttfield: station 0 refused: ' + big), f'exit {p.returncode}: {p.stderr}')
+    p = go(f'stations={one}', 'fine=10', c41)
+    check('[control] ttfield #720 the station at (1000, 1000, 0) on two levels, fine=10, runs',
+          p.returncode == 0 and out.exists(), p.stderr)
+    p = go(f'stations={two}', c41)
+    check('[control] ttfield #720 on one level the station at 1e20 m is refused as before, its start finding no '
+          'ground', refused(p, 'ttfield: station 1 refused: no ground node lies within the start radius\n'),
+          f'exit {p.returncode}: {p.stderr}')
+
+
 def eq_located_setup(build, work):
     """eight stations round a 1 km cube of 3000 m/s, the P fields and
     the S as vpvs; picks read from the fields at nodes, so that a node
@@ -23760,6 +23833,7 @@ def main():
         test_offgather(build, work)
         test_offgather_hand(build, work)
         test_ttfield(build, work)
+        test_ttfield_conversions(build, work)
         test_hypoloc(build, work)
         test_ddreloc(build, work)
         test_ddreloc_clusters(build, work)
