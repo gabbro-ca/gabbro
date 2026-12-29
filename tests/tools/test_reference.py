@@ -17054,6 +17054,44 @@ def test_ftan(build, work):
           p.stderr)
 
 
+def test_ftan_conversions(build, work):
+    ## F6 (issue #720): no value past int reaches a cast. the traces of F1, a carrier of 1000 m/s under an envelope
+    ## at 700 m/s, three receivers 2 km from the source
+    o1, dt, n1 = -16.0, 0.01, 3201
+    xy  = np.array([[0.0, 0.0], [2000.0, 0.0], [0.0, 2000.0], [-2000.0, 0.0]])
+    vol = np.zeros((4, 4, n1))
+    for r in (1, 2, 3):
+        vol[0, r] = ft_packet(n1, o1, dt, 2000.0, 1000.0, 700.0)
+        vol[r, 0] = vol[0, r][::-1]
+    rp = sl_recs(work, 'ftc', xy)
+    cp = ft_curve(work, 'ftc', [0.5, 2.0], [1100.0, 1100.0])
+    vp = sl_volume(work, 'ftc', vol, o1, dt)
+    ## vmin=1e-300 puts the window's end r / vmin past int samples: it is the trace's end, as vmin=0.001 puts it.
+    ## vmax=900 starts the window 222 samples in, so the SNR's noise, 2 s before it, holds 22 samples
+    base = [f'ref={cp}', 'fmin=1', 'fmax=1', 'nf=1', 'phi0=0', 'vmax=900']
+    p0, g0 = ft_run(build, work, 'fc1a', vp, rp, *base, 'vmin=0.001')
+    p1, g1 = ft_run(build, work, 'fc1b', vp, rp, *base, 'vmin=1e-300')
+    check('ftan F6 vmin=1e-300, a window past int samples, gives the run of vmin=0.001, whose window ends past the '
+          'trace too', g0 is not None and g1 is not None and g0['group'].any() and g0['bytes'] == g1['bytes']
+          and p0.stderr == p1.stderr, p0.stderr + p1.stderr)
+    ## a zero lag 2^32 + 100 samples into axis 1 is refused, as one past it is: lround's long, cast to int, took it
+    ## as sample 100 and ran
+    wp = sl_volume(work, 'ftc_wrap', vol, -(2.0 ** 32 + 100) * dt, dt)
+    p  = run(build, 'ftan', f'recs={rp}', *base, 'vmin=300', wp, out=work / 'ftc_wrap_out.rsf')
+    check('ftan F6 refuses a zero lag 2^32 + 100 samples into axis 1',
+          p.returncode == 1 and p.stderr == 'ftan: the zero lag lies outside axis 1\n', p.stderr)
+    ## the same traces at d1=1e-10 s, every frequency, velocity and time scaled with it: the noise of the SNR, 2 s
+    ## off the window, is past int samples and past the trace, so it holds no sample, every SNR is 0, and no pick
+    ## passes smin=; its start was thi + INT_MAX
+    s  = 1e-10 / dt
+    tp = sl_volume(work, 'ftc_tiny', vol, o1 * s, dt * s)
+    tc = ft_curve(work, 'ftc_tiny', [0.5 / s, 2.0 / s], [1100.0 / s, 1100.0 / s])
+    p, g = ft_run(build, work, 'fc3', tp, rp, f'ref={tc}', f'fmin={1 / s!r}', f'fmax={1 / s!r}', 'nf=1', 'phi0=0',
+                  f'vmin={300 / s!r}', f'vmax={3000 / s!r}')
+    check('ftan F6 a lag axis of d1=1e-10 s runs, its SNR noise past the trace, and keeps no pick',
+          g is not None and not g['group'].any() and not g['phase'].any(), p.stderr)
+
+
 ## ---- eikonal -------------------------------------------------------
 ## docs/specs/ftan-eikonal-v1.md sect. 5 in numpy, from the text, on top
 ## of the ftan helpers above: every station a virtual source, the picks
@@ -23562,6 +23600,7 @@ def main():
         test_srcloc_stdin_relative(build, work)
         test_geometry(build, work)
         test_ftan(build, work)
+        test_ftan_conversions(build, work)
         test_eikonal(build, work)
         test_eikonal_hits_sources(build, work)
         test_eikonal_master_cov(build, work)
