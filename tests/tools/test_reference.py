@@ -19797,6 +19797,35 @@ def test_zerocross_lag_and_window(build, work):
           None if g is None else g['gvel'][g['gvel'] != 0][:6])
 
 
+def test_zerocross_conversions(build, work):
+    ## a d1 binary32 holds as 0, a denormal or inf is refused in one line: at 1e-50 the lag interval was 0 and
+    ## every window r / (5000 d1) a cast of inf or nan (issue #720). at d1=1e-9 a pair 100 km apart starts its
+    ## ratio window 2e10 samples in, past int: it is held past the trace, as at d1=0.05, and keeps no crossing
+    A   = rsf.Axis
+    rng = np.random.default_rng(3)
+    near, far = sl_recs(work, 'zcc_near', np.array([[0.0, 0.0], [2000.0, 0.0]])), \
+        sl_recs(work, 'zcc_far', np.array([[0.0, 0.0], [100000.0, 0.0]]))
+    vol = rng.standard_normal((2, 2, 401)).astype('=f4')
+
+    def axn(o1, d1):
+        return [A(401, d1, o1, 'Lag', 's'), A(2, 1.0, 0.0, 'Receiver', None), A(2, 1.0, 0.0, 'Master', None)]
+    for d1 in (1e-50, 1e-40, 1e39):
+        vp = work / 'zcc_bad.rsf'
+        write_input(vp, vol, axn(-200 * d1, d1))
+        p = run(build, 'zerocross', f'recs={near}', 'fmin=1e-60', 'fmax=2e-60', vp, out=work / 'zcc_r.rsf')
+        shown = np.format_float_positional(d1, unique=True, trim='-')
+        check(f'zerocross refuses d1={d1:g} in one line',
+              p.returncode == 1 and p.stderr == f'zerocross: d1={shown} is outside the normal range of binary32, '
+              '2^-126 to below 2^128 s: the lags are the program\'s binary32 arithmetic (the manual\'s description '
+              'says what the input holds)\n', p.stderr)
+    vp = work / 'zcc_fine.rsf'
+    write_input(vp, vol, axn(-200e-9, 1e-9))
+    p, g = zc_run(build, work, 'zcc', {'recs': far, 'vol': vp}, 'fmin=2.5e7', 'fmax=1e8')
+    check('zerocross at d1=1e-9 keeps no crossing of a pair whose ratio window starts past int samples, stderr its one line',
+          g is not None and p.stderr.count('\n') == 1 and p.stderr.endswith(', 0 kept, the rest below smin=\n')
+          and not g['dots'].any() and not g['gvel'].any(), p.stderr)
+
+
 def test_zerocross(build, work):
     from gabbro.passive.seislib_pick import j0_zeros, j02_zeros
     fmin, fmax = 0.1, 2.0
@@ -23668,6 +23697,7 @@ def main():
         test_zerocross(build, work)
         test_zerocross_nonfinite(build, work)
         test_zerocross_lag_and_window(build, work)
+        test_zerocross_conversions(build, work)
         test_noisesrc(build, work)
         test_membrane(build, work)
         test_noisecorr(build, work)

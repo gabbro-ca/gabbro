@@ -26,6 +26,7 @@
  * D11). The masters are read one at a time, a slab of receivers by
  * lags, and their pairs run in parallel; every output sample is written
  * by one thread, and the bytes do not depend on the thread count. */
+#include <float.h>
 #include <limits.h>
 #include <math.h>
 #include <stdint.h>
@@ -41,6 +42,7 @@
 #endif
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbreal.h"
 #include "gbutil.h"
@@ -290,8 +292,11 @@ static float zc_snr(const float *tr, int n, float dt, float fc, float r_m, float
     double rms2 = 0.0;
 
     if (grp_hi > 0.95f * t_max) grp_hi = 0.95f * t_max;
-    i_lo = (int)(grp_lo / dt);
-    i_hi = (int)(grp_hi / dt);
+    /* held while a float, so a far pair at a fine d1 passes no value
+     * past int to a cast (C11 6.3.1.4): from n + 5 on, the window is
+     * past the trace and the noise all of it, as at any later start */
+    i_lo = grp_lo / dt < (float)n + 5.0f ? (int)(grp_lo / dt) : n + 5;
+    i_hi = grp_hi / dt < (float)n ? (int)(grp_hi / dt) : n;
     if (i_lo < 0) i_lo = 0;
     if (i_hi >= n) i_hi = n - 1;
     if (i_hi < i_lo) i_hi = i_lo;
@@ -657,6 +662,19 @@ int gb_tool_zerocross(int argc, char **argv)
         goto done;
     }
     if (!(ax1.d > 0.0) || !isfinite(ax1.o)) { rc = fail_msg("axis 1 must be lag, d1 > 0"); goto done; }
+    /* the lag interval is a float in the program's arithmetic: one it
+     * holds as 0 or inf made every pair's window nan, and a denormal
+     * keeps few of its digits */
+    if (!(ax1.d >= FLT_MIN && ax1.d <= FLT_MAX)) {
+        char b1[GB_NUM_MAX];
+
+        if (gb_fmt_double(b1, sizeof b1, ax1.d) < 0) snprintf(b1, sizeof b1, "?");
+        fprintf(stderr, PROG ": d1=%s is outside the normal range of binary32, 2^-126 to below 2^128 s: "
+                "the lags are the program's binary32 arithmetic (the manual's description says what the "
+                "input holds)\n", b1);
+        rc = 1;
+        goto done;
+    }
     if (nt < 2 || nt > (1 << 26)) { rc = fail_msg("the lag axis is too short or too long"); goto done; }
     /* the zero lag past the axis is refused, as ftan refuses it; it was
      * taken as the last sample (issue #683) */
@@ -893,7 +911,11 @@ int gb_tool_zerocross(int argc, char **argv)
     {
         const float dt = (float)ax1.d, fminf = (float)fmin, fmaxf = (float)fmax;
         const float df = 1.0f / ((float)nfft * dt);
-        int         kf_lo = (int)(fminf / df), kf_hi = (int)(fmaxf / df) + 1;
+        /* held to nfs while a float: a d1 near FLT_MAX makes df 0, and
+         * a band past the spectrum then reads as its end, no value past
+         * int converted */
+        int         kf_lo = fminf / df < (float)nfs ? (int)(fminf / df) : nfs;
+        int         kf_hi = (fmaxf / df < (float)nfs ? (int)(fmaxf / df) : nfs) + 1;
 
         if (kf_lo < 1) kf_lo = 1;
         if (kf_hi >= nfs) kf_hi = nfs - 1;

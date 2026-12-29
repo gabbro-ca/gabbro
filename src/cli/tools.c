@@ -9124,8 +9124,9 @@ static const char desc_zerocross[] =
     "type=float and zerocross, to the byte. recs= is float or double, read\n"
     "in its own type: the distances are double either way, and pairout=\n"
     "holds the coordinates as float. Run dd first for anything else.\n"
-    "Changed 2026-12-14 15:23 MST (issue #489): a double recs= was\n"
-    "refused.\n";
+    "The lag interval d1 is a normal binary32 number, 2^-126 to below\n"
+    "2^128 s. Changed 2026-12-14 15:23 MST (issue #489): a double recs=\n"
+    "was refused.\n";
 static const char *const usage_zerocross[] = {
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf [block=ZZ] [kernel=...] [fold=...] [fmin=0.05] [fmax=2] [dmin=0] [dmax=...] [ncross=58] [nbranch=40] [smin=2] [kmin=0] [kmax=0] [curvesout=...] [pairout=...] c.rsf dots.rsf",
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf fmin=0.7 fmax=1.2 dmin=1223 dmax=4892 nbranch=60 kmin=-5 kmax=5 vmin=10 v0min=400 pad=2048 t0half=y t0mute=2 curvesout=curves.rsf pairout=pairs.rsf out=dots.rsf < c.rsf",
