@@ -2867,6 +2867,13 @@ check "histogram says how many nan it dropped" "histogram: 1 nan values dropped"
     "$("$GB"histogram n1=2 min=0 max=1 < "$WORK/hs_nan.rsf" 2>&1 > /dev/null)"
 refuses "histogram refuses min=nan" "histogram: min=nan is not finite" \
     "$WORK/a.rsf" histogram n1=4 min=nan max=1
+# a range of twenty denormals over 101 bins has a width of 0: a value
+# at its bottom made the bin of 0 / 0, a cast of nan (issue #720)
+"$GB"spike n1=4 mag=0 > "$WORK/hs_zero.rsf"
+refuses "histogram refuses a range too narrow for its bins" "histogram: the range 0 to 0.000" \
+    "$WORK/hs_zero.rsf" histogram n1=101 min=0 max=1e-322
+check "histogram refuses it in words that name n1=" "1" \
+    "$("$GB"histogram n1=101 min=0 max=1e-322 < "$WORK/hs_zero.rsf" 2>&1 >/dev/null | grep -c 'is too narrow for n1=101 bins: their width is 0 in a double')"
 
 # ---- quantile ------------------------------------------------------
 # the ramp 0 1 2 3 4: the ends and the median read straight off the
