@@ -6,6 +6,7 @@
 // Provenance: original work, after gbcli_input, gbcli_output, gbcli_output_named,
 // same_file and gbcli_stamp in src/cli/gbcli.c.
 
+use std::fmt::Write as _;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 
@@ -190,7 +191,47 @@ impl Common {
 /// A tool's typed arguments from its matches (which the history stamp
 /// also reads, for the order the options were given in).
 pub fn parse<T: FromArgMatches>(m: &ArgMatches) -> Result<T> {
-    T::from_arg_matches(m).map_err(|e| Error::new(e.to_string()))
+    T::from_arg_matches(m).map_err(|e| Error::new(clap_line(&e)))
+}
+
+/// Whether clap's "error" is text to show (help, the version), not a
+/// refusal.
+pub fn shows_text(e: &clap::Error) -> bool {
+    use clap::error::ErrorKind::{
+        DisplayHelp, DisplayHelpOnMissingArgumentOrSubcommand, DisplayVersion,
+    };
+    matches!(
+        e.kind(),
+        DisplayHelp | DisplayHelpOnMissingArgumentOrSubcommand | DisplayVersion
+    )
+}
+
+/// A refusal of clap's as one line, the way a tool's own refusal reads:
+/// clap's message without its `error: `, its usage line and its pointer
+/// to `--help`, a continuation line (a missing argument of several) after
+/// a blank, and a tip in parentheses (`unrecognized subcommand 'nosie'
+/// (a similar subcommand exists: 'noise')`). A value is left as it was
+/// given. Help and the version come back whole.
+pub fn clap_line(e: &clap::Error) -> String {
+    let text = e.render().to_string();
+    if shows_text(e) {
+        return text.trim_end().to_string();
+    }
+    let mut line = String::new();
+    let mut tips = String::new();
+    for l in text.lines() {
+        if l.starts_with("Usage:") || l.starts_with("For more information") {
+            break;
+        }
+        if let Some(tip) = l.trim_start().strip_prefix("tip: ") {
+            write!(tips, " ({tip})").expect("a String takes a write");
+        } else if let Some(head) = l.strip_prefix("error: ") {
+            line.push_str(head);
+        } else if !l.trim().is_empty() {
+            write!(line, " {}", l.trim_start()).expect("a String takes a write");
+        }
+    }
+    line + &tips
 }
 
 /// A per-axis value, `AXIS=VALUE` with AXIS counted from 1 (window's

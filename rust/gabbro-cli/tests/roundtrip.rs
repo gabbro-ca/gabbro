@@ -3087,3 +3087,68 @@ fn fft3_holds_its_lines_along_axis_1_to_mem() {
         "{hdr}"
     );
 }
+
+#[test]
+fn a_refusal_of_the_parser_is_one_line_that_names_the_tool() {
+    // the line every refusal of a tool's own takes, at the same status,
+    // and the program's name where no tool is named; help still shows
+    let dir = workdir("clap-line");
+    for (bin, args, line) in [
+        (
+            GB,
+            &["firstmotion", "--before=0"][..],
+            "firstmotion: invalid value '0' for '--before=<BEFORE>': 0 is not a finite number above zero; gb firstmotion --help lists what it takes\n",
+        ),
+        (
+            GB,
+            &["resamp", "--d1", "0"][..],
+            "resamp: equal sign is needed when assigning values to '--d1=<D1>'; gb resamp --help lists what it takes\n",
+        ),
+        (
+            GB,
+            &["detrend", "--type=bogus"][..],
+            "detrend: invalid value 'bogus' for '--type=<type>' [possible values: spline, gauss]; gb detrend --help lists what it takes\n",
+        ),
+        (
+            GB,
+            &["nosie"][..],
+            "gb: unrecognized subcommand 'nosie' (a similar subcommand exists: 'noise'); gb --help lists the tools\n",
+        ),
+        (
+            GABBRO,
+            &["nosie"][..],
+            "gabbro: unrecognized subcommand 'nosie' (a similar subcommand exists: 'noise'); gabbro --help lists the tools\n",
+        ),
+        (
+            GB,
+            &["chain", "--", "resamp", "--d1=0"][..],
+            "chain: resamp: invalid value '0' for '--d1=<D1>': 0 is not a finite number above zero; gb resamp --help lists what it takes\n",
+        ),
+        (
+            GB,
+            &["firstmotion", "--before=a  b"][..],
+            "firstmotion: invalid value 'a  b' for '--before=<BEFORE>': 'a  b' is not a number; gb firstmotion --help lists what it takes\n",
+        ),
+        (
+            GB,
+            &["chain", "--", "resamp", "--help"][..],
+            "chain: resamp: a step takes no --help or --version; run gb resamp --help\n",
+        ),
+        (
+            GB,
+            &["chain", "--", "nosie"][..],
+            "chain: no tool named 'nosie'; gb --help lists the tools\n",
+        ),
+    ] {
+        let o = gb_as(bin, &dir, args)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(1), "{args:?}");
+        assert_eq!(String::from_utf8_lossy(&o.stderr), line, "{args:?}");
+        assert!(o.stdout.is_empty(), "{args:?}");
+    }
+    let o = gb(&dir, &["resamp", "--help"]).output().unwrap();
+    assert_eq!(o.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("--d1"));
+}
