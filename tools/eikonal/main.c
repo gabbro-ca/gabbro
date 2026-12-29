@@ -648,7 +648,9 @@ int gb_tool_eikonal(int argc, char **argv)
         rc = fail_msg("axis 1 must be lag with o1 < 0 and d1 > 0, as xcorr domain=time writes");
         goto done;
     }
-    it0 = (int)lround(-ax1.o / ax1.d);
+    /* a zero lag past the axis is refused while it is a double: lround
+     * of one past long, or of nan, is unspecified (C11 7.12.9.7) */
+    it0 = -ax1.o / ax1.d < (double)nt ? (int)lround(-ax1.o / ax1.d) : nt;
     if (it0 <= 0 || it0 >= nt - 1) { rc = fail_msg("the zero lag lies outside axis 1"); goto done; }
     npos = nt - it0;
     if (!(f_hi < 0.5 / ax1.d)) {
@@ -1017,9 +1019,10 @@ int gb_tool_eikonal(int argc, char **argv)
 
                     if (lo < -tmax) lo = -tmax;
                     if (hi >  tmax) hi =  tmax;
-                    mm = ftan_measure_win(stk[th], nt, ax1.d, it0 + (int)floor(lo / ax1.d),
-                                          it0 + (int)ceil(hi / ax1.d), fk, smin, phi0,
-                                          tm[r] + it0 * ax1.d, after);
+                    mm = ftan_measure_win(stk[th], nt, ax1.d,
+                                          it0 + ftan_index(floor(lo / ax1.d), -it0, nt - it0),
+                                          it0 + ftan_index(ceil(hi / ax1.d), -it0, nt - it0),
+                                          fk, smin, phi0, tm[r] + it0 * ax1.d, after);
                     if (mm.tg < 0.0) continue;
                     mm.tg -= it0 * ax1.d;
                     mm.tp -= it0 * ax1.d;
@@ -1037,10 +1040,8 @@ int gb_tool_eikonal(int argc, char **argv)
                             wlo = wc - 0.5 / fk;
                             whi = wc + 0.5 / fk;
                         }
-                        tlo = (int)floor(wlo / ax1.d);
-                        thi = (int)ceil(whi / ax1.d);
-                        if (tlo < 1) tlo = 1;
-                        if (thi > npos - 2) thi = npos - 2;
+                        tlo = ftan_index(floor(wlo / ax1.d), 1, npos);
+                        thi = ftan_index(ceil(whi / ax1.d), 0, npos - 2);
                         if (thi <= tlo + 1) continue;
                         mm = ftan_measure_win(stk[th], npos, ax1.d, tlo, thi, fk, smin, phi0,
                                               tref, after);
@@ -1113,7 +1114,7 @@ int gb_tool_eikonal(int argc, char **argv)
 #endif
                 for (r = 0; r < nrec; r++) {
                     int     th = 0, n = 0, j, ix, iy;
-                    double *px, *py, *pt, gx = 0.0, gy = 0.0, res, s;
+                    double *px, *py, *pt, gx = 0.0, gy = 0.0, res, s, cx, cy;
 
                     fcell[r] = -1;
                     if (tt[r] <= NONE || r == m) continue;
@@ -1134,14 +1135,19 @@ int gb_tool_eikonal(int argc, char **argv)
                     if (res < 0.0 || res > tol) continue;
                     s = hypot(gx, gy);
                     if (s < 1.0 / vmax || s > 1.0 / vmin) continue;
-                    ix = (int)floor((sx[r] - ox) / dx);
-                    iy = (int)floor((sy[r] - oy) / dy);
+                    /* the cell is found while a double, as the count of
+                     * stations outside the grid finds it: a fine dx= puts
+                     * a far station past int */
+                    cx = floor((sx[r] - ox) / dx);
+                    cy = floor((sy[r] - oy) / dy);
                     fs[r]   = s;
                     fpsi[r] = atan2(gy, gx);
-                    if (ix < 0 || ix >= nx || iy < 0 || iy >= ny) {
+                    if (!(cx >= 0.0 && cx < nx && cy >= 0.0 && cy < ny)) {
                         fcell[r] = -2;
                         continue;
                     }
+                    ix = (int)cx;
+                    iy = (int)cy;
                     fcell[r] = (int)(((size_t)k * (size_t)ny + (size_t)iy) * (size_t)nx +
                                      (size_t)ix);
                 }

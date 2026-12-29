@@ -17304,6 +17304,55 @@ def test_eikonal_hits_sources(build, work):
           got is not None and got['phase'].any(), p.stderr)
 
 
+def test_eikonal_conversions(build, work):
+    ## E7 (issue #720): no value past int reaches a cast. the 25 stations and point source of the hits test
+    xsrc, ysrc, c = 3172.0, 1324.0, 1000.0
+    gx, gy = np.meshgrid(np.arange(5) * 200.0, np.arange(5) * 200.0)
+    xy  = np.column_stack([gx.ravel(), gy.ravel()])
+    n   = len(xy)
+    o1, dt, n1 = -10.0, 0.02, 1001
+    lag = o1 + dt * np.arange(n1)
+    d   = np.hypot(xy[:, 0] - xsrc, xy[:, 1] - ysrc)
+    vol = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(n):
+            if r != m:
+                vol[m, r] = ek_wavelet(lag, (d[m] - d[r]) / c, 4.0, 0.5)
+    rp   = sl_recs(work, 'ekc', xy)
+    vp   = sl_volume(work, 'ekc', vol, o1, dt)
+    cp   = ft_curve(work, 'ekc', [1.0, 8.0], [1000.0, 1000.0])
+    base = ['fmin=4', 'fmax=4', 'nf=1', 'vmin=500', 'vmax=2000', 'phi0=0', 't0mute=0', 'nmin=1', 'nx=2', 'ny=2',
+            'dy=500', 'oy=-50']
+    pnt  = ['srcmode=point', f'xsrc={xsrc}', f'ysrc={ysrc}']
+    ## a zero lag 2^32 + 100 samples into axis 1 is refused, as one past it is: lround's long, cast to int, took it
+    ## as sample 100 and ran
+    wp = sl_volume(work, 'ekc_wrap', vol, -(2.0 ** 32 + 100) * dt, dt)
+    p  = run(build, 'eikonal', f'recs={rp}', f'ref={cp}', *base, *pnt, 'dx=500', 'ox=-50', wp,
+             out=work / 'ekc_wrap_out.rsf')
+    check('eikonal E7 refuses a zero lag 2^32 + 100 samples into axis 1',
+          p.returncode == 1 and p.stderr == 'eikonal: the zero lag lies outside axis 1\n', p.stderr)
+    ## dx=1e-300 puts every station's cell past int: each is outside the grid, as with the grid 1e9 m away
+    p0, g0 = ek_run(build, work, 'ekc_far', vp, rp, f'ref={cp}', *base, *pnt, 'dx=500', 'ox=1e9')
+    p1, g1 = ek_run(build, work, 'ekc_fine', vp, rp, f'ref={cp}', *base, *pnt, 'dx=1e-300', 'ox=-50')
+    check('eikonal E7 dx=1e-300, every cell past int, finds every station outside the grid, as a grid 1e9 m off does',
+          g0 is not None and g1 is not None and p0.stderr == p1.stderr
+          and '25 station(s) lie outside the grid' in p0.stderr
+          and all(np.array_equal(g0[k], g1[k]) for k in g0), p0.stderr + p1.stderr)
+    ## a reference of 1e-300 m/s puts every model lag, and the window about it, past int samples: no station is
+    ## measured, under srcmode=point and under vwin=, and no cell mapped; the point source's window started at
+    ## it0 + INT_MAX
+    slow = work / 'ekc_slow_ref.rsf'
+    write_double(slow, np.array([[1.0, 1e-300], [8.0, 1e-300]]), [rsf.Axis(2, 1.0, 0.0, None, None),
+                                                                  rsf.Axis(2, 1.0, 0.0, None, None)])
+    for tag, extra in (('srcmode=point', pnt), ('vwin=0.2', ['vwin=0.2'])):
+        p, g = ek_run(build, work, f'ekc_slow{len(extra)}', vp, rp, f'ref={slow}', *base, *extra, 'dx=500',
+                      'ox=-50')
+        check(f'eikonal E7 a reference of 1e-300 m/s under {tag}: no station measured, no cell mapped, stderr its one line',
+              g is not None and not g['phase'].any() and not g['group'].any() and not g['hits'].any()
+              and p.stderr.count('\n') == 1 and ': 0 station picks, mean stack 0.0 traces; 0 of 4 cells' in p.stderr,
+              p.stderr)
+
+
 def test_eikonal_master_cov(build, work):
     ## a given master= below 0 is refused as one past the stations is; it
     ## ran every source, and with timesout= said master= was missing
@@ -23604,6 +23653,7 @@ def main():
         test_eikonal(build, work)
         test_eikonal_hits_sources(build, work)
         test_eikonal_master_cov(build, work)
+        test_eikonal_conversions(build, work)
         test_pickheatmap(build, work)
         test_pickheatmap_ref_zero_bins(build, work)
         test_pickheatmap_reflo_floor(build, work)
