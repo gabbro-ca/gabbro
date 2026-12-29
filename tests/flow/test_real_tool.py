@@ -113,6 +113,22 @@ def seam_table():
     return out
 
 
+_PY_HOME = {}
+
+
+def py_home(work, build):
+    '''where the suite puts a package that PYTHONPATH must name: the
+    work folder, or, when its path holds os.pathsep (a temporary root
+    of that kind), a folder of the build, since PYTHONPATH cannot name
+    such a path (issue #668)'''
+    if os.pathsep not in str(work):
+        return work
+    if 'dir' not in _PY_HOME:
+        _PY_HOME['dir'] = Path(tempfile.mkdtemp(prefix='gb-realtool-py-', dir=build))
+        atexit.register(tidy, str(_PY_HOME['dir']))
+    return _PY_HOME['dir']
+
+
 def seam_checks(work, build):
     '''a tool that runs the python package is keyed on that package's
     source as well as on its binary (review 2026-10-08): an edit to
@@ -126,7 +142,7 @@ def seam_checks(work, build):
     Path(work / 'seam.rsf').write_text(
         'n1=3\nd1=0.004\no1=0\nn2=2\nd2=1\no2=0\n'
         'esize=4\ndata_format="native_float"\nin="seam.rsf@"\n')
-    pkg = work / 'pkg'
+    pkg = py_home(work, build) / 'pkg'
     shutil.copytree(ROOT / 'python', pkg,
                     ignore=shutil.ignore_patterns('__pycache__'))
     saved = os.environ.get('GB_PYTHONPATH')
@@ -258,7 +274,7 @@ def sibling_seam_checks(work, build):
           and py_of('grey') == {'module': 'gabbro.plot.cli', 'named': True}
           and py_of('window') is None,
           f'{py_of("velbody")}, {py_of("grey")}, {py_of("window")}')
-    sib  = work / 'sib'
+    sib  = py_home(work, build) / 'sib'
     pkg  = sib / 'python' / 'fakesib'
     pkg.mkdir(parents=True)
     (pkg / '__init__.py').write_text('')
@@ -322,6 +338,80 @@ def sibling_seam_checks(work, build):
     finally:
         if saved is not None:
             os.environ['GB_PYTHONPATH'] = saved
+
+
+def split_path_checks(work, build):
+    '''a directory whose path holds os.pathsep cannot be named on
+    PYTHONPATH, which python splits there (issue #668): GB_PYTHONPATH
+    naming one, and a checkout above the binary in one, are refused
+    in one line by the launcher and by the engine, never with a
+    traceback, and nothing is run.'''
+    sep  = os.pathsep
+    rsf  = work / 'seam.rsf'
+    trap = work / f'split{sep}gb'
+    (trap / _pkg_name()).mkdir(parents=True)
+    (trap / _pkg_name() / '__init__.py').write_text('')
+
+    def launch(binary, env):
+        return subprocess.run([str(binary), 'from=rsf', 'to=su', str(rsf),
+                               str(work / 'split.su')], capture_output=True,
+                              text=True, env=env)
+
+    def one_line(p, what, d):
+        err = p.stderr.strip()
+        return (p.returncode == 1 and p.stdout == '' and len(err.splitlines()) == 1
+                and 'Traceback' not in err and f'{what} {d}, whose path holds' in err)
+
+    def plan_error(binary, env):
+        f = Flow(workdir=work / '.split', env=env)
+        f.tool(describe(binary))
+        f.add(Task(name='su', tool='convert', inputs=[str(rsf)],
+                   output=str(work / 'split.su'), params={'from': 'rsf', 'to': 'su'}))
+        try:
+            f.stale()
+        except FlowError as exc:
+            return str(exc)
+        return ''
+
+    env = dict(os.environ, GB_PYTHONPATH=str(trap))
+    p   = launch(Path(build) / 'gbconvert', env)
+    check('the launcher refuses a GB_PYTHONPATH whose path holds the separator, in one line',
+          one_line(p, 'GB_PYTHONPATH names', trap), f'{p.returncode} {p.stderr!r}')
+    err = plan_error(Path(build) / 'gbconvert', env)
+    check('the engine refuses that GB_PYTHONPATH at plan time, naming it',
+          f'GB_PYTHONPATH names {trap}, whose path holds' in err, err)
+    env = dict(os.environ, GB_PYTHONPATH=f'{trap}{sep}{ROOT / "python"}')
+    p   = launch(Path(build) / 'gbconvert', env)
+    check('a list of GB_PYTHONPATH whose one entry holds the package still runs',
+          p.returncode == 0 and (work / 'split.su').exists(), f'{p.returncode} {p.stderr!r}')
+
+    ## a checkout whose path holds the separator: the binary, a link
+    ## to it and the package's marker file, as the walk up finds them
+    co = Path(os.path.realpath(work)) / f'check{sep}out'
+    (co / 'bin').mkdir(parents=True)
+    shutil.copy2(Path(build) / 'gb', co / 'bin' / 'gb')
+    os.symlink('gb', co / 'bin' / 'gbconvert')
+    cli = co / 'python' / _pkg_name() / 'flow' / 'cli.py'
+    cli.parent.mkdir(parents=True)
+    cli.write_text('')
+    saved = os.environ.pop('GB_PYTHONPATH', None)
+    try:
+        env = dict(os.environ)
+        p   = launch(co / 'bin' / 'gbconvert', env)
+        check('the launcher refuses a checkout whose path holds the separator, in one line',
+              one_line(p, 'the package is in', co / 'python'), f'{p.returncode} {p.stderr!r}')
+        err = plan_error(co / 'bin' / 'gbconvert', env)
+        check('the engine refuses that checkout at plan time, naming it',
+              f'the package is in {co / "python"}, whose path holds' in err, err)
+    finally:
+        if saved is not None:
+            os.environ['GB_PYTHONPATH'] = saved
+
+
+def _pkg_name():
+    '''the core's top-level package, as the engine names it'''
+    from gabbro.flow.graph import _PACKAGE
+    return _PACKAGE
 
 
 def header_class_checks(work, build):
@@ -773,6 +863,7 @@ def main():
     seam_checks(work, build)
     seam_start_checks(work, build)
     sibling_seam_checks(work, build)
+    split_path_checks(work, build)
     header_class_checks(work, build)
     missing_tool_checks(work, build)
     default_executor_checks(work, build)

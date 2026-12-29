@@ -140,6 +140,10 @@ Newest entries appear at the top of each section.
 - `3887ee5a` (2026-12-28) matchfilter: tmin=, tmax= and taper= past the traces, or nan, are refused before lround (#720)
 - `fbd419f7` (2026-12-28) histogram: a range too narrow for its bins is refused, and the bin is cut while a double (#720)
 - `f32c1f84` (2026-12-28) spike: a k= position past int, or nan, is refused before it is cast (#720)
+- `7da795e6` (2026-12-28) Merge fix-seam-root: check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are (#737)
+- `ed10d286` (2026-12-28) Merge fix-pythonpath-sep: launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback (#736)
+- `903f8686e` (2026-12-28) launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback
+- `6ba011c14` (2026-12-28) check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are
 - `03b79668` (2026-12-28) Merge macos-rerun-each-attempt: ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass (#732)
 - `d8e9dfb5` (2026-12-28) Merge fix-spray-stale-keys: spray: a key past the last axis moves up too, so no two take one name (#729)
 - `a0296664` (2026-12-28) Merge fix-zerocross: zerocross and pickheatmap: a zero lag past axis 1 is refused, a ratio window past the trace holds no peak, and no pick is below reflo= (#728)
