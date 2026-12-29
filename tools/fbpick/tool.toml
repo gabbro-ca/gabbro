@@ -49,6 +49,10 @@ smoothed by a running median of gmed= traces, are the next guide. A
 running median holds its ends, and a trace of no pick takes its
 side's medians interpolated by trace.
 
+The times pre=, post=, rpre=, rpost=, cpre=, cpost=, maxlag=,
+snrwin= and gap= are each from 0 to the trace's length, n1 d1, and
+t0= is finite.
+
 The output is a table of n1 = 3 (time, the correlation, the SNR;
 fbpick_columns) per trace, zero where no pick is kept, the axes
 beyond 1 the input's. A weak arrival is picked better on a stack of

@@ -19052,6 +19052,50 @@ def test_fbpick(build, work):
         bad.unlink(missing_ok=True)
         pr = run(build, 'fbpick', *args, work / 'fb_g0.rsf', out=bad)
         check(f'fbpick F4 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
+    ## F5: a window longer than the trace, a t0= not finite, and an axis 1 not finite are refused in one line, with
+    ## nothing written: each became a count of samples past int, or a start of nan, before any range test (issue
+    ## #720); gap=1e12 ran with SNRs of a noise window of none, and t0=nan picked from the first sample
+    long_ = ('is longer than the trace, 0.5 s (n1=500 samples of 0.001 s): pre=, post=, rpre=, rpost=, cpre=, cpost=, '
+             'maxlag=, snrwin= and gap= are times in seconds, each from 0 to the trace\'s length (the manual\'s '
+             'description says what each one sets)\n')
+    t0s   = ('is not a time: t0= is the intercept of the guide t0 + |x| / v, a finite number of seconds (the manual\'s '
+             'description says how the guide is placed)\n')
+    for arg, said in [('post=1000000000000', long_), ('gap=1000000000000', long_), ('snrwin=inf', long_),
+                      ('maxlag=0.6', long_), ('t0=nan', t0s), ('t0=inf', t0s)]:
+        bad = work / 'fb_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'fbpick', 'v=2500', arg, work / 'fb_g0.rsf', out=bad)
+        check(f'fbpick F5 refuses {arg} in one line, with nothing written',
+              pr.returncode == 1 and pr.stderr == f'fbpick: {arg} {said}' and not bad.exists(),
+              f'exit {pr.returncode}: {pr.stderr}')
+    g[:10].astype('=f4').tofile(work / 'fb_hdr.bin')
+    src = work / 'fb_hdr.rsf'
+    src.write_text(f'n1=500 d1=0.001 o1=nan n2=10 esize=4 data_format="native_float" in="{work / "fb_hdr.bin"}"\n')
+    bad = work / 'fb_bad.rsf'
+    bad.unlink(missing_ok=True)
+    pr = run(build, 'fbpick', 'v=2500', src, out=bad)
+    check('fbpick F5 refuses an axis 1 of o1=nan in one line, with nothing written',
+          pr.returncode == 1 and not bad.exists() and pr.stderr == 'fbpick: a gather needs time on axis 1, eight '
+          'samples or more at a positive interval, in seconds, o1 and the trace\'s length n1 d1 finite\n', pr.stderr)
+    ## F6: a guide of 1e300 s is past long in samples; its window is placed while a double, holds zeros, and with
+    ## snrmin=0 niter=0 keeps the page's pick, o1 + (i0 + 2) d1 with an SNR of 0, the other traces as they were (a
+    ## double gather, so the time is written as it is)
+    gd = 0.02 + np.abs(x) / 2500.0
+    gd[7] = 1e300
+    write_double(work / 'fb_gfar.rsf', gd, [rsf.Axis(96, 1, 0, None, None)])
+    write_double(work / 'fb_gnear.rsf', np.where(np.arange(96) == 7, 0.1, gd), [rsf.Axis(96, 1, 0, None, None)])
+    far, near = work / 'fb_far.rsf', work / 'fb_near.rsf'
+    pf = run(build, 'fbpick', f'guide={work / "fb_gfar.rsf"}', 'niter=0', 'snrmin=0', 'pre=0.03', 'post=0.03',
+             work / 'fb_g1.rsf', out=far)
+    pn = run(build, 'fbpick', f'guide={work / "fb_gnear.rsf"}', 'niter=0', 'snrmin=0', 'pre=0.03', 'post=0.03',
+             work / 'fb_g1.rsf', out=near)
+    a  = read_output(far).reshape(96, 3) if pf.returncode == 0 else None
+    b  = read_output(near).reshape(96, 3) if pn.returncode == 0 else None
+    i0 = np.rint((1e300 - 0.03) / 0.001)
+    check('fbpick F6 a guide of 1e300 s: its pick is o1 + (i0 + 2) d1 in double with an SNR of 0, the rest unchanged',
+          a is not None and b is not None and pf.stderr == pn.stderr and a[7, 0] == (i0 + 2.0) * 0.001
+          and a[7, 2] == 0 and np.array_equal(np.delete(a, 7, 0), np.delete(b, 7, 0)),
+          f'{pf.stderr} {pn.stderr} {None if a is None else a[7]}')
 
 ## ---- pickpanel method=ridge ------------------------------------------
 ## the continuity-tracked ridge of the Kilauea review (docs/specs/
