@@ -1158,6 +1158,12 @@ check "spike refuses d1=0" "1" \
     "$("$GB"spike n1=5 d1=0 2>&1 >/dev/null | grep -c 'd1=0 must be positive')"
 check "spike refuses a negative d2" "1" \
     "$("$GB"spike n1=5 n2=2 d2=-1 >/dev/null 2>&1; echo $?)"
+# a position past int, or nan, is refused while a double: its cast came
+# before the range test (issue #720)
+refuses "spike refuses k1=nan" "spike: k1=nan outside 0..n1=5" /dev/null spike n1=5 k1=nan
+refuses "spike refuses k1=1e30" "spike: k1=1000000000000000000000000000000 outside 0..n1=5" \
+    /dev/null spike n1=5 k1=1e30
+refuses "spike refuses k2=-inf" "spike: k2=-inf outside 0..n2=3" /dev/null spike n1=5 n2=3 k2=-inf
 check "spike default mean" "1" \
     "$("$GB"spike n1=5 | "$GB"attr want=mean)"
 check "spike places one spike" \
