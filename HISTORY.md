@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `434eed44` (2026-12-28) ftan: a zero lag, a window and a noise gap past int are held while doubles (#720)
 - `6f9f88ea` (2026-12-28) pickclean: nan for dx=, aperture=, flat=, dev=, jump=, fmin= or fmax= is refused by name (#720)
 - `e0a128a5` (2026-12-28) pickphase: a record whose o1 is not finite is refused before its windows are placed (#720)
 - `3887ee5a` (2026-12-28) matchfilter: tmin=, tmax= and taper= past the traces, or nan, are refused before lround (#720)
