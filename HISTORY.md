@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b5fc1eb6` (2026-12-28) winselect: a window holding an inf is left out as a nan one is, and a double window's squares past the range of double are summed again scaled (#718)
 - `58c4b9f8a` (2026-12-28) winselect: under stat=stalta a nan window's ratio is nan and is left out of its neighbours' means, so it is never kept (#718)
 - `2d5883120` (2026-12-28) pickpanel: a nan is left out of its bin's median and maximum, so it adds or removes no pick (#717)
 - `03b79668` (2026-12-28) Merge macos-rerun-each-attempt: ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass (#732)
