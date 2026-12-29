@@ -625,10 +625,25 @@ fn dash(p: &Path) -> Option<PathBuf> {
 }
 
 /// The history line: "# <tool> <version> <key>:<value> ... < <inputs>",
-/// parameters in the order given, floats as the header carries them, and
+/// parameters in the order given, each by its option's long name (so
+/// `--key=value` types it back), floats as the header carries them, and
 /// nothing from a clock or the environment.
 pub fn stamp(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>]) -> String {
     let sane = |s: &str| s.replace('=', ":").replace(['\n', '\r', '\t', '\x0c'], " ");
+    let longs: Vec<(String, String)> = crate::tools::find(tool)
+        .map(|t| {
+            t.cli()
+                .get_arguments()
+                .filter_map(|a| Some((a.get_id().to_string(), a.get_long()?.to_string())))
+                .collect()
+        })
+        .unwrap_or_default();
+    let name = |id: &str| {
+        longs
+            .iter()
+            .find(|(i, _)| i == id)
+            .map_or(id.to_string(), |(_, l)| l.clone())
+    };
     let mut given: Vec<(usize, String)> = m
         .ids()
         .filter(|id| !ROUTING.contains(&id.as_str()))
@@ -649,7 +664,7 @@ pub fn stamp(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>]) -> String {
                     .collect::<Vec<_>>()
                     .join(",")
             };
-            Some((at, format!("{}:{}", sane(id), sane(&val))))
+            Some((at, format!("{}:{}", sane(&name(id)), sane(&val))))
         })
         .collect();
     given.sort();
