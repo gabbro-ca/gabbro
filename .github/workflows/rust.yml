@@ -20,8 +20,8 @@
 ## (rust/compat/check_examples.py, held to example-departures.txt), and
 ## checks that each ported tool's clap options and its tool.toml
 ## [[param]] rows name the same options (rust/compat/check_params.py),
-## while both exist (ADR 0078). a sums job runs the core's tests on a
-## cpu without FMA under qemu and the workspace with 32 lanes, and the last runs cargo deny
+## while both exist (ADR 0078). a sums job runs the workspace with 32
+## lanes, and the last runs cargo deny
 ## check (rust/deny.toml): advisories, licenses, bans and sources over
 ## the whole dependency tree.
 ##
@@ -111,17 +111,14 @@ jobs:
           "$py" -m pip install --quiet --no-index --find-links wheels gabbro-rs
           "$py" -m pytest -q -rs gabbro-py/tests
 
-  ## the sums of lanes.rs off their usual path, on linux x86-64 only:
-  ## the core's tests under qemu as a Nehalem (no FMA, no AVX), so the
-  ## multiversion fallback runs and libm's fma is glibc's software one
-  ## (on the runner's own cpu it resolves to the instruction), with the
-  ## pinned digests holding the bytes; and the workspace built and tested
-  ## with 32 lanes, where the digests skip and the version says +lanes32.
-  ## ubuntu-24.04, since ubuntu-latest (26.04) installs its amd64v3
-  ## packages: its own libc needs AVX2, so nothing runs as a Nehalem there.
+  ## the sums of lanes.rs at another lane count: the workspace built and
+  ## tested with 32 lanes, where the digests skip and the version says
+  ## +lanes32. the other path, a cpu without FMA, is the tests of each
+  ## multiversioned kernel in every job above, which hold its dispatched
+  ## build to the bits of its body built for the baseline target.
   sums:
-    name: sums (nehalem, 32 lanes)
-    runs-on: ubuntu-24.04
+    name: sums (32 lanes)
+    runs-on: ubuntu-latest
     defaults:
       run:
         shell: bash
@@ -131,17 +128,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: the toolchain and qemu
+      - name: the toolchain
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup default "$RUST_VERSION"
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-user
-
-      - name: the core's tests on a cpu without FMA
-        env:
-          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: qemu-x86_64 -cpu Nehalem
-        run: cargo test --release --locked -p gabbro-core
 
       - name: the workspace with 32 lanes
         env:
