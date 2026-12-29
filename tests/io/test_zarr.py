@@ -20,6 +20,8 @@ since zarr is an optional dependency by design.
 '''
 import contextlib
 import io
+import json
+import math
 import sys
 import tempfile
 import warnings
@@ -30,10 +32,39 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent
                        / 'python'))
 
+from gabbro.header import SEPARATOR, Bare  # noqa: E402
 from gabbro.io import convert, info, rsf, segy, store, zarr_store  # noqa: E402
 
 CHECKS = 0
 FAILED = 0
+
+## free keys as an rsf header holds them, what the store holds of
+## each, and what comes back (spec, The mapping and Round trip; issue
+## #724): a bare number in the writer's spelling is a json number and
+## comes back bare, anything else is a string and comes back quoted.
+## a float that holds a whole number comes back in the spelling of
+## main's writers, digits alone.
+INT64_MAX = (1 << 63) - 1
+PAST      = str(INT64_MAX + 1)
+FREE_KEYS = [
+    ('z',    '42',                  42,                    '42'),
+    ('q',    '"42"',                '42',                  '"42"'),
+    ('neg',  '-5',                  -5,                    '-5'),
+    ('dt',   '0.004',               0.004,                 '0.004'),
+    ('tiny', '0.0000001',           1e-07,                 '0.0000001'),
+    ('gain', '2.0',                 2.0,                   '2'),
+    ('m',    '-0.0',                -0.0,                  '-0'),
+    ('big',  str(INT64_MAX),        INT64_MAX,             str(INT64_MAX)),
+    ('past', PAST,                  PAST,                  f'"{PAST}"'),
+    ('key1', '0.50',                '0.50',                '"0.50"'),
+    ('e5',   '1e5',                 '1e5',                 '"1e5"'),
+    ('id',   '007',                 '007',                 '"007"'),
+    ('plus', '+5',                  '+5',                  '"+5"'),
+    ('mz',   '-0',                  '-0',                  '"-0"'),
+    ('many', '1.00000000000000001', '1.00000000000000001', '"1.00000000000000001"'),
+    ('inf',  'inf',                 'inf',                 '"inf"'),
+    ('flag', 'y',                   'y',                   '"y"'),
+]
 
 
 def check(cond, what):
@@ -42,6 +73,14 @@ def check(cond, what):
     if not cond:
         FAILED += 1
         print(f'FAIL: {what}')
+
+
+def header_lines(path):
+    '''the key=value lines of a packed rsf file's header, as text, by
+    key, the last line of each key winning.'''
+    text = Path(path).read_bytes().split(SEPARATOR)[0].decode('utf-8')
+    return {line.split('=', 1)[0]: line for line in text.splitlines()
+            if '=' in line and not line.startswith('#')}
 
 
 def run(*argv):
@@ -125,6 +164,40 @@ def main():
         check(g.history[0] == '# spike 1.2 n1:5'
               and len(g.history) == 3,
               f'history lost on the way back: {g.history}')
+
+        ## a free key comes back through the store as FREE_KEYS says
+        ## (issue #724): the bare z=42 came back z="42", since the
+        ## store held every key as a string.
+        kin = tmp / 'keys.rsf'
+        with rsf.create(kin, (rsf.Axis(3),), dtype='float32', pack=True,
+                        keys={k: v[1:-1] if v[:1] == '"' else Bare(v)
+                              for k, v, _, _ in FREE_KEYS}) as w:
+            w.array[:] = 1.0
+        lines = header_lines(kin)
+        check(all(lines.get(k) == f'{k}={v}' for k, v, _, _ in FREE_KEYS),
+              f'the source header: {lines}')
+        kz, kb = tmp / 'keys.zarr', tmp / 'keys_back.rsf'
+        ok('free keys to zarr', 'from=rsf', 'to=zarr', str(kin), str(kz))
+        kept = json.loads((kz / 'zarr.json').read_text())
+        kept = kept['attributes'][zarr_store.PKG]['keys']
+        for k, _, want, _ in FREE_KEYS:
+            got = kept.get(k)
+            check(type(got) is type(want) and got == want
+                  and (not isinstance(want, float)
+                       or math.copysign(1, got) == math.copysign(1, want)),
+                  f'{k}: the store holds {got!r}, want {want!r}')
+        ok('free keys back', 'from=zarr', 'to=rsf', str(kz), str(kb),
+           'pack=y')
+        lines = header_lines(kb)
+        for k, _, _, want in FREE_KEYS:
+            check(lines.get(k) == f'{k}={want}',
+                  f'{k}: back as {lines.get(k)!r}, want {k}={want}')
+        fk = zarr_store.open(kz)
+        check(isinstance(fk.header['z'], Bare) and fk.header['z'] == '42'
+              and not isinstance(fk.header['q'], Bare)
+              and fk.header['q'] == '42',
+              f'ChunkStore.header gives z={fk.header["z"]!r}, '
+              f'q={fk.header["q"]!r}')
 
         ## gbin's store report (the io.info module the C tool runs):
         ## the axes in the C report's columns, the chunk grid, and
@@ -238,6 +311,11 @@ def main():
               and (np.asarray(s6.array[:]) == d64).all(),
               'float64 line lost precision')
         check(s6.header.get('segy_format') == '6', 'segy_format lost')
+        ## a number a reader sets is a json number in the store (#724)
+        k6 = json.loads((z6 / 'zarr.json').read_text())
+        k6 = k6['attributes'][zarr_store.PKG]['keys']['segy_format']
+        check(type(k6) is int and k6 == 6,
+              f'the store holds segy_format as {k6!r}, not the number 6')
         t6 = zarr_store.open(h6)
         check(t6.rsf_shape == (92, 2)
               and t6.header.get('key12') == 'offset',
@@ -405,6 +483,39 @@ def main():
                                     'keys': {'tags': ['a', 'b']},
                                     'history': []}
         refuses('a list-valued key', 'not a string',
+                'from=zarr', 'to=rsf', str(lst), str(tmp / 'lst.rsf'),
+                'pack=y')
+
+        ## a store the old writer made holds every key as a string, so
+        ## each comes back quoted: it never recorded which were bare. a
+        ## store whose axis numbers and keys are json numbers, as the
+        ## rust core writes one, reads, a key that is a number bare. an
+        ## integer past a signed 64-bit one is refused by name.
+        made = [('old', {'store': 1, 'axes': [{'d': '0.5', 'o': '0'}],
+                         'keys': {'z': '42', 'q': '42'}, 'history': []},
+                 {'z': 'z="42"', 'q': 'q="42"'}),
+                ('rust', {'store': 2, 'axes': [{'d': 0.5, 'o': 0}],
+                          'keys': {'line': 7, 'scale': 2.0, 'dt': 0.004,
+                                   'survey': '41'}, 'history': []},
+                 {'line': 'line=7', 'scale': 'scale=2', 'dt': 'dt=0.004',
+                  'survey': 'survey="41"'})]
+        for name, attr, want in made:
+            zo, ro = tmp / f'{name}.zarr', tmp / f'{name}.rsf'
+            za = zarr.create_array(store=str(zo), shape=(3, 4), dtype='f4',
+                                   overwrite=True)
+            za[:] = 1.0
+            za.attrs[zarr_store.PKG] = attr
+            ok(f'a store the {name} writer made', 'from=zarr', 'to=rsf',
+               str(zo), str(ro), 'pack=y')
+            lines = header_lines(ro) if ro.exists() else {}
+            check(all(lines.get(k) == v for k, v in want.items())
+                  and rsf.open(ro).axes[0].d == 0.5,
+                  f'a store the {name} writer made: back as {lines}')
+        za = zarr.create_array(store=str(lst), shape=(3, 4), dtype='f4',
+                               overwrite=True)
+        za[:] = 1.0
+        za.attrs[zarr_store.PKG] = {'store': 1, 'keys': {'n': INT64_MAX + 1}}
+        refuses('an integer past int64', 'past a signed 64-bit one',
                 'from=zarr', 'to=rsf', str(lst), str(tmp / 'lst.rsf'),
                 'pack=y')
 
