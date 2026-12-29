@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3887ee5a` (2026-12-28) matchfilter: tmin=, tmax= and taper= past the traces, or nan, are refused before lround (#720)
 - `fbd419f7` (2026-12-28) histogram: a range too narrow for its bins is refused, and the bin is cut while a double (#720)
 - `f32c1f84` (2026-12-28) spike: a k= position past int, or nan, is refused before it is cast (#720)
 - `03b79668` (2026-12-28) Merge macos-rerun-each-attempt: ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass (#732)
