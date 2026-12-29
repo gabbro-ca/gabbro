@@ -134,13 +134,15 @@ Newest entries appear at the top of each section.
 - `d8e9dfb5` (2026-12-28) Merge fix-spray-stale-keys: spray: a key past the last axis moves up too, so no two take one name (#729)
 - `a0296664` (2026-12-28) Merge fix-zerocross: zerocross and pickheatmap: a zero lag past axis 1 is refused, a ratio window past the trace holds no peak, and no pick is below reflo= (#728)
 - `29008fbf` (2026-12-28) Merge fix-docs: in, filter and the docs: gbin reads a pipe to its end, filter's manual gives pad=y's residue as measured, and the last math spans render on GitHub (#731)
-- `9c52cdc46` (2026-12-27) spray: a key past the last axis moves up too, so no two take one name
+- `634121c70` (2026-12-28) ci: a macos rerun pass whose rerun someone else made first ends green
+- `ae58acde6` (2026-12-28) ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass
 - `c8cca2dce` (2026-12-27) tests: the smoke suite runs #655's pair, so ci's sanitizer build catches a read past zerocross's buffers
-- `3a10b43b1` (2026-12-27) pickheatmap: no pick of either kind is below reflo=, and the parabola moves a pick at most half a cell
-- `e8b0640e7` (2026-12-27) zerocross: a zero lag past axis 1 is refused, and a ratio window past the trace holds no peak
 - `53f1af4e3` (2026-12-27) docs: the last math spans GitHub showed wrong render, so every tracked markdown file holding a dollar renders whole on GitHub
 - `7972b9b0b` (2026-12-27) in: a header on a pipe is followed by reading the rest of the pipe, so its writer is never stopped by SIGPIPE
 - `ffb5da7c2` (2026-12-27) filter: the manual gives pad=y's residue as about a thousandth, and up to about a hundredth for a response large near Nyquist
+- `9c52cdc46` (2026-12-27) spray: a key past the last axis moves up too, so no two take one name
+- `3a10b43b1` (2026-12-27) pickheatmap: no pick of either kind is below reflo=, and the parabola moves a pick at most half a cell
+- `e8b0640e7` (2026-12-27) zerocross: a zero lag past axis 1 is refused, and a ratio window past the trace holds no peak
 - `7d3075df` (2026-12-28) Merge copied-keys-as-read: a tool that copies a header writes each free key as it was read, bare or quoted (#708) (#725)
 - `60753c23` (2026-12-28) Merge pickclean-span-range: pickclean: an infinite or huge span= takes the whole curve, and a span= not positive or an axis 1 not finite is refused (#719)
 - `04403767` (2026-12-28) Merge fix-test-gates: tests: test_zarr passes under a TMPDIR holding e-07, and the flow gate's NEEDS_ENV self-test runs without matplotlib (#730)

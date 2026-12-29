@@ -14,12 +14,18 @@
 ## machines rather than falling back to his own, where a pull request's
 ## code would run as him.
 ##
-## only the end of a run's first attempt starts the job: the script
-## waits on each rerun it starts, so the end of a rerun has nothing to
-## start. until 2026-12-26 each one queued a run of this workflow behind
-## the first, in a concurrency group per run, and the next one cancelled
-## it: 79 cancelled runs in a week, each a notice to whoever pushed.
-## one job a run needs no group.
+## the end of each attempt that is not green starts the job, up to the
+## attempt the third rerun made (the script's GB_MACOS_RERUNS, 3), and
+## the job reruns once and does not wait: the end of its rerun starts
+## the next job. until 2026-12-28 only a first attempt started it, and
+## the job waited up to 40 minutes on each rerun it made; a rerun still
+## queued then was never looked at again (a rust run of 2026-12-28 went
+## unplaced again minutes after its wait ran out, and waited for a
+## person). until 2026-12-26 the end of each rerun also queued a run of
+## this workflow behind the waiting one, in a concurrency group per
+## run, and the next one cancelled it: 79 cancelled runs in a week, each
+## a notice to whoever pushed. a job that does not wait has nothing to
+## queue behind, so there is no group.
 ##
 ## nightly.yml's report job asks the same script (--ask) whether a
 ## rerun is coming, and files no issue on a yes. the script answers for
@@ -39,11 +45,11 @@ jobs:
   rerun:
     name: rerun a macos job github did not place
     if: >-
-      github.event.workflow_run.run_attempt == 1
+      github.event.workflow_run.run_attempt <= 3
       && (github.event.workflow_run.conclusion == 'failure'
       || github.event.workflow_run.conclusion == 'cancelled')
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 10
     permissions:
       actions: write
       checks: read
@@ -52,7 +58,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
-      - name: rerun and wait, up to three times
+      - name: rerun once, if github left only macos jobs unplaced
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
