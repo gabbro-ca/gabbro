@@ -18555,6 +18555,18 @@ def test_matchfilter(build, work):
         bad.unlink(missing_ok=True)
         pr = run(build, 'matchfilter', f'green={work / "mf_m2_g.rsf"}', *args, work / 'mf_m2_d.rsf', out=bad)
         check(f'matchfilter M4 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
+    ## M5: a lag or a taper past the traces, or nan, is refused while a double: lround past long is unspecified and
+    ## its cast to int has no value (issue #720); tmax=1e30 ran with the lags to -1, and taper=nan with no taper
+    lags = ('matchfilter: tmin= and tmax= give the lags written, tmin= at or below tmax=, within the 0.796 s each '
+            'way that traces of 200 samples hold\n')
+    tap  = 'matchfilter: taper= is the length of the cosine at each end of the window, from 0 to half of it\n'
+    for args, said in [(['tmax=1e30'], lags), (['tmin=-inf'], lags), (['tmin=nan'], lags), (['tmax=nan'], lags),
+                       (['taper=nan'], tap), (['taper=1e30'], tap), (['taper=inf'], tap)]:
+        bad = work / 'mf_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'matchfilter', f'green={work / "mf_m2_g.rsf"}', *args, work / 'mf_m2_d.rsf', out=bad)
+        check(f'matchfilter M5 refuses {args[0]} in one line, with no output left',
+              pr.returncode == 1 and pr.stderr == said and not bad.exists(), f'exit {pr.returncode}: {pr.stderr}')
 
 
 ## ---- pickclean: a picked dispersion curve cleaned (issue #537) ----------
