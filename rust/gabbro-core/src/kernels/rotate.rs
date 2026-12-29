@@ -61,10 +61,21 @@ impl Rotate {
     /// The rotation of `src`, whole slabs of the axes `nin` names (the
     /// whole cube, or any run of them), of `esize`-byte samples, into
     /// `dst`: output sample i of an axis comes from i - rot, wrapped.
+    ///
+    /// # Panics
+    ///
+    /// If `src` holds a partial slab, or `dst` is not of its length.
     pub fn apply(&self, src: &[u8], esize: usize, dst: &mut [u8]) {
         let (n1, r1) = (self.nin[0], self.rot[0]);
         let tb = n1 * esize;
         let split = (n1 - r1) * esize;
+        assert_eq!(
+            dst.len(),
+            src.len(),
+            "an output of another length than the input"
+        );
+        let slab = self.nin.iter().product::<usize>() * esize;
+        assert!(src.len().is_multiple_of(slab), "a partial slab");
         for (t, out) in dst.chunks_exact_mut(tb).enumerate() {
             let (mut rest, mut s, mut stride) = (t, 0, 1);
             for (&n, &r) in self.nin.iter().zip(&self.rot).skip(1) {

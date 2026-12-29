@@ -191,6 +191,7 @@ impl Pad {
         if n1 == 0 {
             return;
         }
+        assert!(src.len().is_multiple_of(n1), "a partial trace");
         for (t, trace) in src.chunks_exact(n1).enumerate() {
             let at = (self.out_trace(first + t) - start) * o1 + at1;
             dst[at..at + n1].copy_from_slice(trace);

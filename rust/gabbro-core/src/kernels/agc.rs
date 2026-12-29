@@ -142,7 +142,8 @@ impl Agc {
     /// With the box on axis 1 alone: every trace of `v` in place.
     pub fn traces<T: Real>(&self, v: &mut [T]) {
         let (n1, np) = (self.slab(), nparts::<T>());
-        v.par_chunks_mut(n1).for_each_init(
+        assert!(v.len().is_multiple_of(n1), "a partial trace");
+        v.par_chunks_exact_mut(n1).for_each_init(
             || (Vec::<Vec<f64>>::new(), Lines::default()),
             |(ss, lines), x| {
                 // a trace whose squares all add as they are takes the
@@ -309,6 +310,7 @@ impl Agc {
     /// whole cube or any run of them, their gain into a new array of the
     /// same type.
     pub fn whole<T: Real>(&self, v: &[T]) -> Result<Vec<T>> {
+        assert!(v.len().is_multiple_of(self.line()), "a partial line");
         let mut src = v.chunks_exact(self.slab());
         let mut out = Vec::with_capacity(v.len());
         self.slide_lines(

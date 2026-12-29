@@ -142,11 +142,21 @@ impl Nmo {
     /// The gathers of `inp`, n2 traces of n1 samples each, corrected into
     /// `out`. The arithmetic is double for either type, in the C tool's
     /// order, and a float output takes each value narrowed once.
+    ///
+    /// # Panics
+    ///
+    /// If `inp` holds a partial gather, or `out` is not of its length.
     pub fn apply<T: Real, U: Real>(&self, inp: &[T], out: &mut [U]) {
         let mo = &self.mo;
         let n1 = mo.n1;
-        out.par_chunks_mut(n1)
-            .zip(inp.par_chunks(n1))
+        assert!(inp.len().is_multiple_of(n1 * mo.n2), "a partial gather");
+        assert_eq!(
+            out.len(),
+            inp.len(),
+            "an output of another length than the input"
+        );
+        out.par_chunks_exact_mut(n1)
+            .zip(inp.par_chunks_exact(n1))
             .enumerate()
             .for_each(|(tr, (o, g))| {
                 let x = mo.offset(tr % mo.n2);
@@ -338,9 +348,15 @@ impl Correction for Inmo {
     /// and a float output takes each value narrowed once.
     fn apply<T: Real, U: Real>(&self, inp: &[T], out: &mut [U]) {
         let mo = &self.mo;
+        assert!(inp.len().is_multiple_of(mo.n1 * mo.n2), "a partial gather");
+        assert_eq!(
+            out.len(),
+            inp.len(),
+            "an output of another length than the input"
+        );
         let maps: Vec<Map> = (0..mo.n2).into_par_iter().map(|j| mo.map(j)).collect();
-        out.par_chunks_mut(mo.n1)
-            .zip(inp.par_chunks(mo.n1))
+        out.par_chunks_exact_mut(mo.n1)
+            .zip(inp.par_chunks_exact(mo.n1))
             .enumerate()
             .for_each(|(tr, (o, g))| {
                 self.trace(&maps[tr % mo.n2], g, o);

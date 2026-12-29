@@ -206,6 +206,12 @@ impl Dip {
     /// pass, and rounded to `T` once at the end.
     fn panel<T: Real>(&self, x: &[T], s: &mut [T], wk: &mut Work) {
         let (n1, w) = (self.n1, self.n2 - 1);
+        assert_eq!(x.len(), n1 * self.n2, "a partial panel");
+        assert_eq!(
+            s.len(),
+            x.len(),
+            "a slope field of another length than its panel"
+        );
         let len = n1 * w;
         for v in [&mut wk.num, &mut wk.den, &mut wk.nfb, &mut wk.dfb] {
             v.clear();
@@ -299,9 +305,10 @@ impl Dip {
     /// The slope field of every panel of `x`, of the same type.
     pub fn field<T: Real>(&self, x: &[T]) -> Vec<T> {
         let size = self.n1 * self.n2;
+        assert!(x.len().is_multiple_of(size), "a partial panel");
         let mut s = vec![T::zero(); x.len()];
-        s.par_chunks_mut(size)
-            .zip(x.par_chunks(size))
+        s.par_chunks_exact_mut(size)
+            .zip(x.par_chunks_exact(size))
             .for_each_init(Work::default, |wk, (s, x)| self.panel(x, s, wk));
         s
     }

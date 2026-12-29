@@ -69,6 +69,7 @@ impl Scan {
         // a window past the axis is clipped to the whole axis, as one that
         // reaches just to its ends is
         let rect = self.v.rect.get().min(n1);
+        assert!(data.len().is_multiple_of(n1 * n2), "a partial gather");
         let mut out = vec![T::zero(); data.len() / (n1 * n2) * nv * n1];
         // the gathers in parallel, each one's panel as on one thread
         out.par_chunks_exact_mut(nv * n1)
@@ -94,6 +95,11 @@ impl Scan {
 #[multiversion(targets = "simd")]
 fn moveout<T: Real>(scan: &Scan, gather: &[T], v: f64, scale: f64, w: &mut Work) {
     let (n1, o1, d1) = (scan.n1, scan.o1, scan.d1.get());
+    assert_eq!(
+        gather.len(),
+        n1 * scan.offsets.len(),
+        "a gather of another count of traces than offsets"
+    );
     w.stk.fill(0.0);
     w.nrg.fill(0.0);
     for (trace, &x) in gather.chunks_exact(n1).zip(&scan.offsets) {

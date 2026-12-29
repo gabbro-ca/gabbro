@@ -125,7 +125,16 @@ impl Select {
     /// nan (a nan sample) has no rank, so it is left out of the level as a
     /// dropped one is, and never kept. A --drop that leaves no window is
     /// refused, and so is an input whose every window is nan.
+    ///
+    /// # Panics
+    ///
+    /// If `drop` is not of the length of `stat`.
     pub fn level(&self, stat: &[f64], drop: &[bool]) -> Result<f64> {
+        assert_eq!(
+            drop.len(),
+            stat.len(),
+            "a drop list of another length than the windows"
+        );
         if let Some(t) = self.thresh {
             return Ok(t);
         }
@@ -149,9 +158,22 @@ impl Select {
     /// The windows kept, in order: those not dropped whose statistic is at
     /// or below `level`. Keeping none is refused, naming the level and the
     /// quietest window's statistic.
+    ///
+    /// # Panics
+    ///
+    /// If `drop` is not of the length of `stat`.
     pub fn kept(&self, stat: &[f64], drop: &[bool], level: f64) -> Result<Vec<usize>> {
-        let kept: Vec<usize> = (0..stat.len())
-            .filter(|&w| !drop[w] && stat[w] <= level)
+        assert_eq!(
+            drop.len(),
+            stat.len(),
+            "a drop list of another length than the windows"
+        );
+        let kept: Vec<usize> = stat
+            .iter()
+            .zip(drop)
+            .enumerate()
+            .filter(|&(_, (&s, &d))| !d && s <= level)
+            .map(|(w, _)| w)
             .collect();
         if kept.is_empty() {
             // f64::min passes over a nan window
@@ -326,5 +348,15 @@ mod tests {
     fn rms_sums_squares_in_double() {
         let v: Vec<f32> = vec![3.0, 4.0, 0.0, 0.0];
         assert_eq!(rms_each(&v, 2), vec![(12.5f64).sqrt(), 0.0]);
+    }
+
+    #[test]
+    #[should_panic(expected = "drop list")]
+    fn a_drop_list_short_of_the_windows_is_a_bug() {
+        let s = Select {
+            thresh: None,
+            ..Select::default()
+        };
+        let _ = s.level(&[1.0, 2.0, 3.0], &[false; 2]);
     }
 }
