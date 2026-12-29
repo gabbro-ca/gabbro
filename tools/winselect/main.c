@@ -105,14 +105,27 @@ static double window_rms(const float *win, int64_t per)
     return sqrt(ss / (double)per);
 }
 
-/* the same of a double input's window */
+/* the same of a double input's window. squares past the range of
+ * double with every sample finite (samples past about 1e154) are
+ * summed again scaled by the largest magnitude, so only a sample that
+ * is not finite gives an rms that is not; a float's square cannot
+ * overflow. any other window gives the bytes it always did */
 static double window_rms_d(const double *win, int64_t per)
 {
-    double  ss = 0.0;
+    double  ss = 0.0, big = 0.0;
     int64_t i;
 
     for (i = 0; i < per; i++) ss += win[i] * win[i];
-    return sqrt(ss / (double)per);
+    if (!isinf(ss)) return sqrt(ss / (double)per);
+    for (i = 0; i < per; i++) if (fabs(win[i]) > big) big = fabs(win[i]);
+    if (isinf(big)) return ss;
+    ss = 0.0;
+    for (i = 0; i < per; i++) {
+        const double y = win[i] / big;
+
+        ss += y * y;
+    }
+    return big * sqrt(ss / (double)per);
 }
 
 static int cmp_double(const void *pa, const void *pb)
@@ -364,11 +377,12 @@ int gb_tool_winselect(int argc, char **argv)
 
     /* the statistic ranked: the rms itself, or the rms over the mean
      * rms of the lta windows centred on it, clipped at the ends. a
-     * window holding a nan has a nan rms; under stalta its ratio is
-     * nan and it is left out of its neighbours' means, so the nan
+     * window holding a sample that is not finite has an rms that is
+     * not finite, nan or inf; its statistic is nan under either stat,
+     * and under stalta it is left out of its neighbours' means, so it
      * reaches no other window (issue #718) */
     for (w = 0; w < nwin; w++) {
-        if (stalta && isnan(rms[w])) {
+        if (!isfinite(rms[w])) {
             stt[w] = NAN;
         } else if (stalta) {
             int    lo  = w - (lta - 1) / 2 < 0 ? 0 : w - (lta - 1) / 2;
@@ -377,7 +391,7 @@ int gb_tool_winselect(int argc, char **argv)
             int    k, m = 0;
 
             for (k = lo; k <= hi; k++)
-                if (!isnan(rms[k])) { avg += rms[k]; m++; }
+                if (isfinite(rms[k])) { avg += rms[k]; m++; }
             avg   /= (double)m;
             stt[w] = avg > 0.0 ? rms[w] / avg : 0.0;
         } else {

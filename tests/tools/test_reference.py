@@ -9751,6 +9751,90 @@ def test_winselect_stalta_nan(build, work):
           p.returncode == 0 and p.stderr == '', repr(p.stderr))
 
 
+def ws_ratio(rms, lta):
+    '''the stalta ratio of each window, nan where the rms is not finite,
+    each box's mean over the windows of finite rms'''
+    nw    = len(rms)
+    ratio = np.full(nw, np.nan)
+    for w in range(nw):
+        box = rms[max(0, w - (lta - 1) // 2):min(nw, w + lta // 2 + 1)]
+        if np.isfinite(rms[w]):
+            ratio[w] = rms[w] / box[np.isfinite(box)].mean()
+    return ratio
+
+
+def test_winselect_nonfinite(build, work):
+    '''
+    An inf is left out as a nan is (the follow-up to issue #718). A
+    window holding an inf has rms inf: under stat=stalta every box
+    holding it had mean inf, so its neighbours' ratio was 0 and they
+    ranked quietest and were kept; under stat=rms its statistic was inf,
+    counted nowhere, and keep=100 kept it. Its statistic is nan under
+    either stat. A double window of finite samples whose squares pass
+    the range of double has the rms they give, summed again scaled by
+    the largest magnitude, so it is ranked and nothing is said.
+    '''
+    nw, lta = 12, 5
+    amp  = 1.0 + 0.5 * ((5 * np.arange(nw)) % nw)
+    axes = [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None),
+            rsf.Axis(nw, 1.0, 0.0, None, None)]
+    src  = work / 'wsnf_in.rsf'
+    out, kout, rout = (work / f'wsnf_{k}.rsf' for k in ('out', 'idx', 'stat'))
+    for bad, val, say in (([5], [np.inf], 'winselect: 1 window holds a sample that is not finite '
+                           'and was left out (window 5)\n'),
+                          ([5, 6], [np.inf, -np.inf], 'winselect: 2 windows hold a sample that is '
+                           'not finite and were left out (the first is window 5)\n')):
+        arr = np.stack([[[a, -a, a, -a]] for a in amp]).astype('=f4')
+        arr[bad, 0, 1] = val
+        write_input(src, arr, axes)
+        rms   = np.sqrt(np.mean(arr.astype('=f8') ** 2, axis=(1, 2)))
+        ratio = ws_ratio(rms, lta)
+        idx   = np.nonzero(ratio <= np.percentile(ratio[np.isfinite(ratio)], 50))[0]
+        p = run(build, 'winselect', 'stat=stalta', f'lta={lta}', 'keep=50', f'keepout={kout}',
+                f'rmsout={rout}', src, out=out)
+        check(f'winselect stat=stalta with inf windows {bad} runs', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            check(f'winselect stat=stalta never keeps inf windows {bad}, and keeps the windows '
+                  'their neighbours rank over the other windows of their box',
+                  not set(bad) & set(idx) and np.array_equal(read_output(kout), idx),
+                  f'{read_output(kout)} vs {idx}')
+            check(f'winselect stat=stalta rmsout= is nan at inf windows {bad}, and each other the '
+                  'rms over the mean of the windows of its box whose rms is finite',
+                  np.allclose(read_output(rout), ratio, rtol=1e-6, equal_nan=True),
+                  f'{read_output(rout)} vs {ratio}')
+            check(f'winselect stat=stalta counts inf windows {bad} on stderr', p.stderr == say,
+                  repr(p.stderr))
+        keep = np.setdiff1d(np.arange(nw), bad)
+        want = np.where(np.isfinite(rms), rms, np.nan)
+        p = run(build, 'winselect', 'keep=100', f'keepout={kout}', f'rmsout={rout}', src, out=out)
+        check(f'winselect stat=rms keep=100 keeps every window but inf windows {bad}, writes no '
+              'sample that is not finite, gives them nan in rmsout= and counts them on stderr',
+              p.returncode == 0 and np.array_equal(read_output(kout), keep) and
+              np.isfinite(read_output(out)).all() and
+              np.allclose(read_output(rout), want, rtol=1e-6, equal_nan=True) and p.stderr == say,
+              f'exit {p.returncode}: {p.stderr!r}' if p.returncode else
+              f'{read_output(kout)}, {read_output(rout)}, {p.stderr!r}')
+
+    ## a double window of samples near 1e200, none infinite
+    src8 = work / 'wsnf_in8.rsf'
+    arr  = np.stack([[[a, -a, a, -a]] for a in amp]).astype('=f8')
+    arr[5, 0] = [1e200, -3e199, 2e200, -5e199]
+    write_double(src8, arr, axes)
+    big  = np.abs(arr).max(axis=(1, 2))
+    rms  = big * np.sqrt(np.mean((arr / big[:, None, None]) ** 2, axis=(1, 2)))
+    for stat, want in (('rms', rms), ('stalta', ws_ratio(rms, lta))):
+        idx = np.nonzero(want <= np.percentile(want, 50))[0]
+        p   = run(build, 'winselect', f'stat={stat}', f'lta={lta}', 'keep=50', f'keepout={kout}',
+                  f'rmsout={rout}', src8, out=out)
+        check(f'winselect stat={stat}: a double window of samples near 1e200 has the rms they '
+              'give, scaled by its largest magnitude, is ranked by it, and nothing is said',
+              p.returncode == 0 and p.stderr == '' and
+              np.allclose(read_output(rout), want, rtol=1e-12, atol=0) and
+              np.array_equal(read_output(kout), idx),
+              f'exit {p.returncode}: {p.stderr!r}' if p.returncode else
+              f'{read_output(rout)} vs {want}, {read_output(kout)} vs {idx}, {p.stderr!r}')
+
+
 def test_winselect(build, work):
     rng = np.random.default_rng(20260916)
     n1, n2 = 50, 4
@@ -23597,6 +23681,7 @@ def main():
         test_winselect(build, work)
         test_winselect_nan(build, work)
         test_winselect_stalta_nan(build, work)
+        test_winselect_nonfinite(build, work)
         test_deburst(build, work)
         test_psd(build, work)
         test_dispersion(build, work)
