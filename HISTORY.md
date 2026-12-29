@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3183ac3ee` (2026-12-28) rust: winselect leaves out a window whose rms is not finite, inf as well as nan, under either --stat, and sums a double window's squares past the range of double again scaled, as C does now (#718)
 - `1f795d171` (2026-12-28) rust: winselect under --stat=stalta gives a nan window a nan ratio and leaves it out of its neighbours' means, as C does now (#718)
 - `50f4a564` (2026-12-28) Merge rust-spray-origin: rust: spray's --o has an id of its own (#705)
 - `46c953a5` (2026-12-28) Merge rust-clap-errors: rust: a refusal of the parser is one line that names the tool (#704)
