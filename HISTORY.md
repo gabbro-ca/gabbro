@@ -132,6 +132,9 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `1f795d171` (2026-12-28) rust: winselect under --stat=stalta gives a nan window a nan ratio and leaves it out of its neighbours' means, as C does now (#718)
+- `50f4a564` (2026-12-28) Merge rust-spray-origin: rust: spray's --o has an id of its own (#705)
+- `46c953a5` (2026-12-28) Merge rust-clap-errors: rust: a refusal of the parser is one line that names the tool (#704)
+- `3e3e2d08` (2026-12-28) Merge rust-agents-faer: rust: AGENTS.md drops the faer line (#711)
 - `8c341fff` (2026-12-28) Merge rust-main-2026-12-27: Merge main into rust: the weekly merge of 2026-12-27 (#726)
 - `c3cb8d0e` (2026-12-27) Merge main into rust-main-2026-12-27: main at 6fe23cb8 (#710, #716); HISTORY keeps both sides
 - `d03c54b6` (2026-12-27) Merge rust into rust-main-2026-12-27: rust at 96099ba4 (#715); HISTORY keeps both sides

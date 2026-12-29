@@ -49,7 +49,7 @@ The port keeps C's behavior and drops C's idioms (ADR 0078, points 5 and 6): it 
 
 ## Dependencies
 
-A new crate passes `cargo deny check` (`rust/deny.toml`) and gets its row in `docs/design/dependency-policy.md`. faer is approved for linear algebra. zaft is not used: realfft and rustfft stay the FFTs.
+A new crate passes `cargo deny check` (`rust/deny.toml`) and gets its row in `docs/design/dependency-policy.md`. zaft is not used: realfft and rustfft stay the FFTs.
 
 ## Before a PR
 
