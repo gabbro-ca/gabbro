@@ -710,6 +710,10 @@ pub fn window(sels: Vec<AxisSel>, names: Option<Vec<String>>, squeeze: bool) -> 
 }
 
 impl StepSpec for WindowSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let rows: Option<Vec<usize>> = match &self.names {
             None => None,
@@ -949,6 +953,10 @@ pub fn transp_step(plane: Plane) -> Step {
 }
 
 impl StepSpec for TranspSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let mut counts = m.counts();
         counts.resize(counts.len().max(self.plane.hi()), 1);
@@ -1124,6 +1132,10 @@ pub fn cut(sels: Vec<AxisSel>) -> Step {
 }
 
 impl StepSpec for CutSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("cut", dtype)?;
         let run = CutRun(Cut::new(m, &self.0)?);
@@ -1173,6 +1185,10 @@ pub fn pad(asked: Vec<AxisPad>) -> Step {
 }
 
 impl StepSpec for PadSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let pad = Pad::new(m, &self.0)?;
         let meta = pad.meta(m);
@@ -1241,6 +1257,10 @@ pub fn spray(s: Spray) -> Step {
 }
 
 impl StepSpec for SpraySpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         self.0.check(m)?;
         let n1 = m.axes.first().map_or(0, |a| a.n);
@@ -1597,6 +1617,10 @@ pub fn rotate(rot: Vec<Option<i64>>) -> Step {
 }
 
 impl StepSpec for RotateSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let r = Rotate::new(m, &self.0)?;
         if holds_nothing(m) {
@@ -1922,6 +1946,10 @@ pub fn reverse(which: usize, opt: bool) -> Step {
 }
 
 impl StepSpec for ReverseSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let flip = flips(self.which, m.axes.len())?;
         let counts = m.counts();
@@ -2024,6 +2052,11 @@ pub fn sort_step(order: Order, absolute: bool) -> Step {
 }
 
 impl StepSpec for SortSpec {
+    /// A sort moves samples; --abs clears their signs first.
+    fn moves(&self, _: Dtype) -> bool {
+        !self.absolute
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("sort", dtype)?;
         if holds_nothing(m) {
@@ -2071,6 +2104,10 @@ pub fn segment(s: Segment) -> Step {
 }
 
 impl StepSpec for SegmentSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let nd = m.axes.len();
         if nd >= crate::MAX_AXES {
@@ -2641,6 +2678,10 @@ pub fn cp() -> Step {
 }
 
 impl StepSpec for CpSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         Ok(Started {
             meta: m.clone(),
@@ -2678,6 +2719,11 @@ pub fn dd(to: Option<Dtype>, notes: Notes) -> Step {
 }
 
 impl StepSpec for DdSpec {
+    /// Same-type samples pass as they are; a conversion computes.
+    fn moves(&self, input: Dtype) -> bool {
+        self.to.is_none_or(|t| t == input)
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let to = self.to.unwrap_or(dtype);
         if dtype.is_complex() && !to.is_complex() {
@@ -2740,6 +2786,10 @@ pub fn put(p: Put) -> Result<Step> {
 }
 
 impl StepSpec for PutSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let meta = self.0.apply(m)?;
         let same_traces = meta.axes.first().map(|a| a.n) == m.axes.first().map(|a| a.n);

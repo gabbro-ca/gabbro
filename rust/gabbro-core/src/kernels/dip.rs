@@ -405,7 +405,8 @@ mod tests {
         // before its traces were walked as slices (#698), taken on macOS
         // arm64 and held on every ci leg: the least panel the tool takes
         // (3 samples by 2 traces) and a volume of three panels, float and
-        // double. a nan's bits are the cpu's, so no output may hold one.
+        // double. a nan the kernel makes has the cpu's bits (the one NaN is
+        // the output stage's, not the kernel's), so no output may hold one.
         // the boxes: of one sample, which step on the ends' own residuals,
         // the least along a trace of three, and wider ones; a start off zero
         let mut got = Vec::new();

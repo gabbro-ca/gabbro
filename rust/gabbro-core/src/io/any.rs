@@ -16,7 +16,7 @@ use super::arrow::{ArrowIn, ArrowOut, MAGIC};
 use super::rsf::{Encoding, check_encoding, check_writable};
 use super::stream::{Std, refuse_terminal, same_file, std_is_file, stream_path};
 use super::zarr::{ZarrIn, ZarrOut};
-use super::{Block, Dtype, Layout, RsfIn, RsfOut, Sink, Source};
+use super::{Block, Dtype, Layout, Nans, RsfIn, RsfOut, Sink, Source, one_nan};
 use crate::meta::Meta;
 use crate::{Error, Result, bail};
 
@@ -189,9 +189,16 @@ impl Source for Reader {
     }
 }
 
-/// An output being written.
+/// An output being written, in its container, every NaN written as the
+/// one pattern unless [`Sink::nans`] says the samples were only moved.
+pub struct Writer {
+    out: Out,
+    nans: Nans,
+    dtype: Option<Dtype>,
+}
+
 #[allow(clippy::large_enum_variant, reason = "one per tool run")]
-pub enum Writer {
+enum Out {
     Rsf(RsfOut),
     Zarr(ZarrOut),
     Arrow(ArrowOut),
@@ -248,11 +255,11 @@ impl Writer {
             (Container::Rsf, _) => {
                 check_writable(meta, dtype)?;
                 check_encoding(dtype, form)?;
-                Ok(Writer::Rsf(RsfOut::create_guarded(
+                Ok(Writer::new(Out::Rsf(RsfOut::create_guarded(
                     path, layout, form, inputs,
-                )?))
+                )?)))
             }
-            (Container::Zarr, Some(p)) => Ok(Writer::Zarr(ZarrOut::create(p, inputs)?)),
+            (Container::Zarr, Some(p)) => Ok(Writer::new(Out::Zarr(ZarrOut::create(p, inputs)?))),
             (Container::Zarr, None) => {
                 bail!(
                     "a zarr store is a directory, so it can't go to standard output; name the output"
@@ -262,10 +269,10 @@ impl Writer {
                 refuse_input(p)?;
                 let f = File::create(p)
                     .map_err(|e| Error::io(format!("cannot create '{}': {e}", p.display())))?;
-                Ok(Writer::Arrow(ArrowOut::new(
+                Ok(Writer::new(Out::Arrow(ArrowOut::new(
                     Box::new(BufWriter::with_capacity(1 << 20, f)),
                     Some(p),
-                )))
+                ))))
             }
             (Container::Arrow, None) => {
                 refuse_terminal()?;
@@ -276,10 +283,10 @@ impl Writer {
                 {
                     refuse_input(&r)?;
                 }
-                Ok(Writer::Arrow(ArrowOut::new(
+                Ok(Writer::new(Out::Arrow(ArrowOut::new(
                     Box::new(BufWriter::with_capacity(1 << 20, io::stdout())),
                     None,
-                )))
+                ))))
             }
         }
     }
@@ -336,45 +343,75 @@ impl Writer {
         Ok(())
     }
 
+    fn new(out: Out) -> Writer {
+        Writer {
+            out,
+            nans: Nans::One,
+            dtype: None,
+        }
+    }
+
+    /// The bytes to the container, as they are.
+    fn write_out(&mut self, bytes: &[u8]) -> Result<()> {
+        match &mut self.out {
+            Out::Rsf(o) => Sink::write(o, bytes),
+            Out::Zarr(z) => z.write(bytes),
+            Out::Arrow(a) => a.write(bytes),
+        }
+    }
+
     /// Where an RSF output's binary went, when worth saying.
     pub fn note(&self) -> Option<&str> {
-        match self {
-            Writer::Rsf(o) => o.note.as_deref(),
+        match &self.out {
+            Out::Rsf(o) => o.note.as_deref(),
             _ => None,
         }
     }
 
     pub fn finish(self) -> Result<()> {
-        match self {
-            Writer::Rsf(o) => o.finish(),
-            Writer::Zarr(z) => z.finish(),
-            Writer::Arrow(a) => a.finish(),
+        match self.out {
+            Out::Rsf(o) => o.finish(),
+            Out::Zarr(z) => z.finish(),
+            Out::Arrow(a) => a.finish(),
         }
     }
 }
 
 impl Sink for Writer {
+    fn nans(&mut self, nans: Nans) {
+        self.nans = nans;
+    }
+
     fn start(&mut self, m: &Meta, dtype: Dtype) -> Result<()> {
-        match self {
-            Writer::Rsf(o) => o.start(m, dtype),
-            Writer::Zarr(z) => z.start(m, dtype),
-            Writer::Arrow(a) => a.start(m, dtype),
+        self.dtype = Some(dtype);
+        match &mut self.out {
+            Out::Rsf(o) => o.start(m, dtype),
+            Out::Zarr(z) => z.start(m, dtype),
+            Out::Arrow(a) => a.start(m, dtype),
         }
     }
 
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
-        match self {
-            Writer::Rsf(o) => Sink::write(o, bytes),
-            Writer::Zarr(z) => z.write(bytes),
-            Writer::Arrow(a) => a.write(bytes),
+        match self.dtype {
+            // bytes are borrowed, so the NaNs are fixed in a copy (every
+            // tool that computes hands over blocks, so this is rare)
+            Some(dtype) if self.nans == Nans::One => {
+                let mut v = bytes.to_vec();
+                one_nan(dtype, &mut v);
+                self.write_out(&v)
+            }
+            _ => self.write_out(bytes),
         }
     }
 
-    fn write_block(&mut self, b: Block) -> Result<()> {
-        match self {
-            Writer::Rsf(o) => o.write_block(b),
-            Writer::Zarr(z) => z.write_block(b),
-            Writer::Arrow(a) => a.write_block(b),
+    fn write_block(&mut self, mut b: Block) -> Result<()> {
+        if self.nans == Nans::One {
+            b.one_nan();
+        }
+        match &mut self.out {
+            Out::Rsf(o) => o.write_block(b),
+            Out::Zarr(z) => z.write_block(b),
+            Out::Arrow(a) => a.write_block(b),
         }
     }
 }

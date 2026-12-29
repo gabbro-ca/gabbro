@@ -17,7 +17,7 @@ use std::time::SystemTime;
 use clap::ArgMatches;
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::io::any::reads_store;
-use gabbro_core::io::{Block, Reader, Sink, Source};
+use gabbro_core::io::{Block, Nans, Reader, Sink, Source};
 use gabbro_core::kernels::winselect::{Select, Stat, rms_each};
 use gabbro_core::pipeline::steps::{self, Windows};
 use gabbro_core::pipeline::{Step, side};
@@ -468,6 +468,8 @@ impl ToolArgs for Args {
         if let Some(note) = out.note() {
             eprintln!("winselect: {note}");
         }
+        // samples moved, not computed: each NaN keeps its bits
+        out.nans(Nans::Kept);
         out.start(&out_meta, dtype)?;
         let mut buf = vec![0u8; bytes];
         match again {
