@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `46c953a5` (2026-12-28) Merge rust-clap-errors: rust: a refusal of the parser is one line that names the tool (#704)
 - `3e3e2d08` (2026-12-28) Merge rust-agents-faer: rust: AGENTS.md drops the faer line (#711)
 - `8c341fff` (2026-12-28) Merge rust-main-2026-12-27: Merge main into rust: the weekly merge of 2026-12-27 (#726)
 - `c3cb8d0e` (2026-12-27) Merge main into rust-main-2026-12-27: main at 6fe23cb8 (#710, #716); HISTORY keeps both sides
