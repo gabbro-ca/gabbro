@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1fc753fa` (2026-12-28) zerocross: a d1 outside binary32's normal range is refused, and a far pair's window is held while a float (#720)
 - `8a1ec266` (2026-12-28) eikonal: a zero lag, a window or a cell past int is found while a double (#720)
 - `434eed44` (2026-12-28) ftan: a zero lag, a window and a noise gap past int are held while doubles (#720)
 - `6f9f88ea` (2026-12-28) pickclean: nan for dx=, aperture=, flat=, dev=, jump=, fmin= or fmax= is refused by name (#720)
