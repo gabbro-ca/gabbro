@@ -1306,6 +1306,33 @@ def build(f):
     f.add(Task(name='a', tool='mk', inputs=[], output='a.txt', action=mk))
 '''
 
+## a flow file that raises an interrupt inside a weakref's callback,
+## where python drops it and goes on, as it did with one that came
+## inside the import system's lock callback (issue #427), and then
+## waits as EARLYFLOW does.
+DROPFLOW = '''\
+import time
+import weakref
+
+
+class Held:
+    pass
+
+
+def dropped(ref):
+    raise KeyboardInterrupt
+
+
+held = Held()
+keep = weakref.ref(held, dropped)
+del held
+time.sleep(20)
+
+
+def build(f):
+    pass
+'''
+
 ## python's own start held up: site imports the sitecustomize it finds
 ## on the path, and this one says so in a file and waits for another.
 HOLDSITE = '''\
@@ -1378,6 +1405,22 @@ def early_interrupts(gb, env):
             check(f'an interrupt at any of 8 early moments of gb {verb} '
                   f'ends in the line or by the signal, never in a '
                   f'traceback', not bad, '\n'.join(bad))
+
+        ## one that python drops is kept: the verb ends in the line
+        ## soon after, not when the flow file has slept its 20 s
+        (work / 'drop').mkdir()
+        (work / 'drop' / 'flow.py').write_text(DROPFLOW)
+        for verb in ('plan', 'run'):
+            t0 = time.monotonic()
+            p  = subprocess.Popen([str(gb), verb], cwd=work / 'drop', env=env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  text=True, start_new_session=True)
+            _, err = ended(p)
+            span = time.monotonic() - t0
+            check(f'an interrupt python drops in a callback is kept and '
+                  f'said in one line, gb {verb}',
+                  p.returncode == 130 and err == line and span < 15,
+                  f'exit {p.returncode} after {span:.1f} s: {err}')
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
