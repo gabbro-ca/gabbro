@@ -19530,6 +19530,63 @@ def test_pickpanel_double(build, work):
               max(worst.values()) < DTOL, str(worst))
 
 
+def test_pickpanel_nan(build, work):
+    '''
+    A sample that is not finite has no rank (issue #717): the median's
+    comparator called a nan equal to every number, so one nan anywhere
+    in a bin could add or remove a pick, and a nan first in a bin made
+    the bin's maximum nan. It is left out of the bin's median and
+    maximum, so a nan away from the ridge leaves the curve as it is,
+    and stderr counts it.
+    '''
+    ## the issue's panel: five bins of 41 velocities, each holding a peak
+    ## at 3.0 below cfac= times the bin's median, so no ridge; a nan in
+    ## bin 2 away from the peak adds none, wherever it is
+    nk, nv, dv = 5, 41, 0.1
+    f   = 1.0 + np.arange(nk)
+    c   = dv * np.arange(nv)
+    row = 0.5 * (1 - c / 4) + 0.8 * np.exp(-((c - 3) / 0.3) ** 2)
+    B   = np.tile(row, (nk, 1)).astype('=f4')
+    p, clean = rg_run(build, work, 'nan_clean', f, c, B, 'method=ridge')
+    check('pickpanel nan [control] the issue\'s panel without a nan holds no ridge',
+          clean is not None and np.all(clean['c'] == 0) and 'no ridge' in p.stderr, p.stderr)
+    bad = []
+    for iv in (1, 5, 10, 30, 38, 39, 40):
+        Bn = B.copy()
+        Bn[2, iv] = np.nan
+        p, got = rg_run(build, work, f'nan_{iv}', f, c, Bn, 'method=ridge')
+        say = ('pickpanel: 1 panel sample is not finite and was left out of its bin\'s '
+               f'median (bin 2, velocity index {iv}, of panel 0)\n')
+        if (got is None or clean is None or not all(np.array_equal(got[k], clean[k]) for k in got)
+                or not p.stderr.startswith(say)):
+            bad.append((iv, p.stderr))
+    check('pickpanel nan in bin 2 of the issue\'s panel, at seven velocities away from the peak, '
+          'adds no pick, and stderr counts it', not bad, str(bad))
+
+    ## R4's ridge at 1000 m/s with a nan first in bins 3, 10 and 20, where
+    ## it made the bin's maximum nan, and one at 1800 m/s in bin 15: the
+    ## curve, qout=, hwout= and gapout= are those of the panel without them
+    nk, nv = 30, 201
+    f = 0.5 + 0.05 * np.arange(nk)
+    c = 200.0 + 10.0 * np.arange(nv)
+    B = (np.exp(-((c[None, :] - 1000.0) / 120.0) ** 2) +
+         0.02 * np.random.default_rng(7).random((nk, nv))).astype('=f4')
+    p, clean = rg_run(build, work, 'nan_r4', f, c, B, 'method=ridge')
+    Bn = B.copy()
+    Bn[[3, 10, 20], 0] = np.nan
+    Bn[15, 160] = np.nan
+    p, got = rg_run(build, work, 'nan_r4n', f, c, Bn, 'method=ridge')
+    check('pickpanel nan first in three bins and far from the ridge in a fourth leaves the '
+          'curve, qout=, hwout= and gapout= as they are without them',
+          got is not None and clean is not None and np.all(clean['c'] > 0) and
+          all(np.array_equal(got[k], clean[k]) for k in got),
+          p.stderr if got is None or clean is None else
+          str({k: np.nonzero(got[k] != clean[k])[0].tolist() for k in got}))
+    check('pickpanel nan: stderr counts the four samples and names the first in file order',
+          p.stderr == 'pickpanel: 4 panel samples are not finite and were left out of each '
+          'bin\'s median (the first at bin 3, velocity index 0, of panel 0)\n', repr(p.stderr))
+
+
 ## ---- zerocross ------------------------------------------------------
 ## the zero-crossing candidates of the Kilauea chain (docs/specs/
 ## crossing-heatmap-v1.md sect. 9). A correlation volume built in numpy
@@ -23525,6 +23582,7 @@ def main():
         test_pickpanel_refout(build, work)
         test_pickpanel_nfac(build, work)
         test_pickpanel_double(build, work)
+        test_pickpanel_nan(build, work)
         test_zerocross(build, work)
         test_zerocross_nonfinite(build, work)
         test_zerocross_lag_and_window(build, work)

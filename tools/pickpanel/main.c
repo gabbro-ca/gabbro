@@ -209,12 +209,17 @@ static int cmp_d(const void *a, const void *b)
     return (x > y) - (x < y);
 }
 
-/* numpy's median: the middle value, or the mean of the two middle ones */
+/* numpy's median of the row's finite values: the middle value, or the
+ * mean of the two middle ones; nan when none is finite. cmp_d is no
+ * order with a nan in it, so a nan or inf is not ranked (issue #717). */
 static double rg_median(const double *row, int n, double *tmp)
 {
-    memcpy(tmp, row, (size_t)n * sizeof *tmp);
-    qsort(tmp, (size_t)n, sizeof *tmp, cmp_d);
-    return (n % 2) ? tmp[n / 2] : 0.5 * (tmp[n / 2 - 1] + tmp[n / 2]);
+    int i, m = 0;
+
+    for (i = 0; i < n; i++) if (isfinite(row[i])) tmp[m++] = row[i];
+    if (m == 0) return NAN;
+    qsort(tmp, (size_t)m, sizeof *tmp, cmp_d);
+    return (m % 2) ? tmp[m / 2] : 0.5 * (tmp[m / 2 - 1] + tmp[m / 2]);
 }
 
 /* half the velocity span over which the row stays at or above half
@@ -348,7 +353,7 @@ static int rg_ridge(const double *B, int nk, int nv, const double *cax, const do
         const double *row = B + (size_t)k * (size_t)nv;
         double        mx  = 0.0, bg = rg_median(row, nv, tmp);
 
-        for (i = 0; i < nv; i++) if (i == 0 || row[i] > mx) mx = row[i];
+        for (i = 0; i < nv; i++) if (row[i] > mx) mx = row[i];
         if (mx < 1e-30) mx = 1e-30;
         for (i = 0; i < nv; i++) bn[(size_t)k * (size_t)nv + (size_t)i] = row[i] / mx;
         thr[k] = p->bfac * bg > p->bmin ? p->bfac * bg : p->bmin;
@@ -469,7 +474,7 @@ int gb_tool_pickpanel(int argc, char **argv)
     rg_par      rp;
     double      corr, qmin, nfac, nfloor = 0.0, f0, vmin, vmax;
     int         nd, nk, nv, blo, bhi, npan, pn, ax, ridge, which = 1, nnone = 0, q, dbl;
-    int64_t     total;
+    int64_t     total, nbad = 0, first = -1;
     ssize_t     got;
     int         rc = 0;
     static const char *const rkey[] = {
@@ -679,7 +684,8 @@ int gb_tool_pickpanel(int argc, char **argv)
         goto done;
     }
     if (ridge) {
-        int iv;
+        int     iv;
+        int64_t i64;
 
         bd   = malloc((size_t)nk * (size_t)nv * sizeof *bd);
         cax  = malloc((size_t)nv * sizeof *cax);
@@ -700,6 +706,10 @@ int gb_tool_pickpanel(int argc, char **argv)
         }
         /* ln c needs a positive velocity */
         while (blo <= bhi && !(cax[blo] > 0.0)) blo++;
+        /* a sample that is not finite is left out of its bin's median,
+         * and counted, the first named in file order */
+        for (i64 = 0; i64 < total; i64++)
+            if (!isfinite(pv(data, ddat, i64)) && nbad++ == 0) first = i64;
     }
 
     for (pn = 0; pn < npan; pn++) {
@@ -842,6 +852,15 @@ int gb_tool_pickpanel(int argc, char **argv)
             goto done;
         }
     }
+    if (nbad == 1)
+        fprintf(stderr, "pickpanel: 1 panel sample is not finite and was left out of its "
+                "bin's median (bin %d, velocity index %d, of panel %d)\n",
+                (int)(first % nk), (int)(first / nk % nv), (int)(first / ((int64_t)nk * nv)));
+    else if (nbad > 1)
+        fprintf(stderr, "pickpanel: %lld panel samples are not finite and were left out of "
+                "each bin's median (the first at bin %d, velocity index %d, of panel %d)\n",
+                (long long)nbad, (int)(first % nk), (int)(first / nk % nv),
+                (int)(first / ((int64_t)nk * nv)));
     if (ridge && nnone > 0)
         fprintf(stderr, "pickpanel: %d of %d panels hold no ridge%s\n", nnone, npan,
                 gbcli_has(&a, "f0") ? " (a seed row at f0= without a candidate is none)" : "");
