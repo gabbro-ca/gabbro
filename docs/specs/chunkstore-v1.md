@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-12-24 11:54 MST
+Updated 2026-12-28 19:11 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -34,8 +34,25 @@ holds:
     numbers `d` and `o` are **decimal strings** in the positional,
     shortest-round-trip form of ADR 0006, never exponent notation,
     exact to read back; `label` and `unit` are strings or absent.
-  - `keys`: a mapping of the free header keys, values as the
-    strings the RSF header grammar binds (`{"segy_lino": "41"}`).
+  - `keys`: a mapping of the free header keys, each value a JSON
+    number or a string. A value the RSF header carries bare and
+    spells as the writer spells that number is a JSON number: an
+    integer as its digits, through the signed 64-bit range (`z=42`,
+    `-5`), and a float positionally with a decimal point, the
+    shortest digits that read back as it (`dt=0.004`, `gain=2.0`,
+    `-0.0`). A number a tool set is a number too
+    (`{"segy_format": 5}`). Any other value is a string of its
+    characters: a quoted one (`line="41"`), and a bare one that is a
+    number in another spelling or no number at all (`0.50`, `1e5`,
+    `007`, `+5`, `-0`, `inf`, `y`, and an integer past the signed
+    64-bit range, kept as its digits). The python writer
+    (`gabbro.io.zarr_store`) and the Rust core (branch `rust`) record
+    a key read from an RSF header the same way. A float a tool set
+    that is not finite is a string, `"inf"`, `"-inf"` or `"nan"` from
+    the python writer, as for `d` and `o`, where the Rust core writes
+    `"Infinity"`, `"-Infinity"` or `"NaN"`. Changed 2026-12-28 18:58
+    MST (issue #724): every key was a string, so a bare `z=42` came
+    back from the store as `z="42"`.
   - `history`: a list of the provenance lines, each a `# tool
     version params < inputs` stamp, oldest first.
   - `finished`: `false` while a writer runs, `true` once it has
@@ -56,11 +73,27 @@ an RSF header with bare `n` keys would.
 
 RSF to ChunkStore to RSF preserves everything the RSF file states:
 values bit for bit (same element type), axes exactly (the decimal
-strings are shortest-round-trip), free keys byte for byte, and the
+strings are shortest-round-trip), the free keys as the next
+paragraph says, and the
 `# ` history lines, to which each conversion appends its own stamp.
 The RSF binary's byte layout (packed versus `GB_DATAPATH` mirror)
 is placement, not content, and is not preserved; `pack=` and the
 datapath rules govern the destination as for every writer.
+
+A free key that is a string in the store comes back with every
+character, in quotes: the store does not record whether the header
+carried the value bare, so `ver=1.10` comes back `ver="1.10"`, and
+a store the python writer made before 2026-12-28 holds every key as
+a string, so each comes back quoted. A free key that is a JSON
+number comes back bare: an integer as its digits, and a float as
+the C and python writers on `main` spell one, the shortest digits
+positionally. So `z=42` and `dt=0.004` come back as they were, and
+a float that holds a whole number comes back as its digits alone:
+`gain=2.0` as `gain=2`, which a second trip holds as an integer, and
+`-0.0` as `-0`, which it holds as text. As of 2026-12-28 18:58 MST,
+whether the writers on `main` take the Rust core's `.0` spelling for
+a free key's float has not been decided yet. Added 2026-12-28 18:58
+MST (issue #724).
 
 A chunk that was never written reads as the array's fill value, as
 Zarr has it. zarr-python leaves out a chunk whose samples are all
@@ -153,7 +186,8 @@ apply a default to data.
   naming how many are not there.
 - A Zarr group, or an array the library cannot open, is refused by
   name; so is a project attribute whose `keys` hold anything but
-  strings, whose `history` is not a list of lines, or whose `axes`
+  numbers and strings (or an integer past a signed 64-bit one),
+  whose `history` is not a list of lines, or whose `axes`
   entries do not parse. A foreign store is a refusal, never a
   traceback.
 
