@@ -24,22 +24,26 @@
 #define CHUNK 65536     /* samples a block of traces fills, at least one trace */
 
 /* replace the values along one line by their clipped box sums: out[i]
- * is the sum over max(0,i-r+1)..min(n-1,i+r-1), via a prefix sum. */
+ * is the sum over lo = max(0,i-r+1) .. hi = min(n-1,i+r-1), from the
+ * box's own samples through gb_block_sums in blocks of 2r - 1, a whole
+ * window's length (issue #617). tmp holds 3n doubles: the line and
+ * its head and tail sums. */
 static void box_line(double *v, int64_t base, int64_t stride, int n,
-                     int r, double *pfx)
+                     int r, double *tmp)
 {
-    int i;
+    const int64_t L    = 2 * (int64_t)r - 1;
+    double       *u    = tmp;
+    double       *head = tmp + n;
+    double       *tail = tmp + 2 * (int64_t)n;
+    int           i;
 
-    pfx[0] = 0.0;
-    for (i = 0; i < n; i++)
-        pfx[i + 1] = pfx[i] + v[base + (int64_t)i * stride];
+    for (i = 0; i < n; i++) u[i] = v[base + (int64_t)i * stride];
+    gb_block_sums(u, n, L, head, tail);
     for (i = 0; i < n; i++) {
-        int64_t lo = (int64_t)i - r + 1;
-        int64_t hi = (int64_t)i + r - 1;
+        const int64_t lo = i - r + 1 < 0     ? 0     : i - r + 1;
+        const int64_t hi = i + r - 1 > n - 1 ? n - 1 : i + r - 1;
 
-        if (lo < 0)     lo = 0;
-        if (hi > n - 1) hi = n - 1;
-        v[base + (int64_t)i * stride] = pfx[hi + 1] - pfx[lo];
+        v[base + (int64_t)i * stride] = gb_win_sum(head, tail, lo, hi, L);
     }
 }
 
@@ -112,64 +116,112 @@ static int agc_traces(gb_file *in, gb_file *out, double *data, double *ss,
     return 0;
 }
 
-/* write slab jo of a line along axis top: its box sums are the prefix
- * at hi + 1 less the prefix at lo, its count the slab's own count
- * times the window's length on axis top (whole numbers, so exact). */
-static int agc_emit(gb_file *out, double *xs, const double *ps,
-                    const double *cs, int64_t jo, int64_t nk, int64_t r,
-                    int64_t slab, double level, gb_error *e)
+/* write slab jo of a line along axis top: its box sums are s, or s
+ * and t added when the box spans two blocks (t NULL otherwise), its
+ * count the slab's own count times the window's length on axis top
+ * (whole numbers, so exact). */
+static int agc_emit(gb_file *out, double *xs, const double *s,
+                    const double *t, const double *cs, int64_t jo,
+                    int64_t nk, int64_t r, int64_t slab, double level,
+                    gb_error *e)
 {
     const int64_t lo = jo - r + 1 < 0      ? 0      : jo - r + 1;
     const int64_t hi = jo + r - 1 > nk - 1 ? nk - 1 : jo + r - 1;
     double       *x  = xs + (size_t)(jo % r) * (size_t)slab;
-    const double *up = ps + (size_t)((hi + 1) % (2 * r)) * (size_t)slab;
-    const double *dn = ps + (size_t)(lo % (2 * r)) * (size_t)slab;
     const double  w  = (double)(hi - lo + 1);
     int64_t       p;
 
     for (p = 0; p < slab; p++)
-        x[p] = agc_of(x[p], up[p] - dn[p], cs[p] * w, level);
+        x[p] = agc_of(x[p], t != NULL ? s[p] + t[p] : s[p], cs[p] * w,
+                      level);
     if (gb_write_reals(out, x, (size_t)slab, e) < 0)
         return gbcli_fail("agc", e);
     return 0;
 }
 
-/* a window on axis top > 1: along each line of that axis the box sum
- * is a difference of running prefix sums, so the input streams a slab
- * (a block of axes 1..top-1) at a time. the last r slabs of input and
- * the last 2r prefix slabs are held, and slab jo is written once the
- * prefix has reached r - 1 slabs past it: the sums the whole line
- * gives, added in the same order. */
-static int agc_slide(gb_file *in, gb_file *out, double *xs, double *ps,
-                     const double *cs, double *pfx, const int *n,
+/* suffix sums of m slabs in place: slab k becomes slabs k .. m - 1. */
+static void suffix(double *q, int64_t m, int64_t slab)
+{
+    int64_t k, p;
+
+    for (k = m - 2; k >= 0; k--) {
+        double       *a = q + (size_t)k * (size_t)slab;
+        const double *b = a + (size_t)slab;
+
+        for (p = 0; p < slab; p++) a[p] += b[p];
+    }
+}
+
+/* a window on axis top > 1: the line along that axis is cut into
+ * blocks of L = 2r - 1 slabs (a slab is a block of axes 1..top-1), and
+ * slab jo's box is the end of one block (its suffix sums, from lo to
+ * the block's end) and the start of the next (a sum running from that
+ * block's start up to hi), as box_line does along one line: additions
+ * alone, so a nan or a loud stretch reaches only the boxes that hold
+ * it (issue #617). the input streams a slab at a time. held: the last
+ * r slabs of input, the squares of the block being read (cur), the
+ * suffix sums of the block before it (prev) and the running sum; slab
+ * jo is written once slab jo + r - 1 is read. ss holds 2L + 1 slabs. */
+static int agc_slide(gb_file *in, gb_file *out, double *xs, double *ss,
+                     const double *cs, double *tmp, const int *n,
                      const int *rect, int top, int64_t slab, int64_t nouter,
                      double level, gb_error *e)
 {
-    const int64_t nk = n[top];
-    const int64_t r  = rect[top];
-    int64_t       outer, j, p;
+    const int64_t nk  = n[top];
+    const int64_t r   = rect[top];
+    const int64_t L   = 2 * r - 1;
+    double       *run = ss + (size_t)(2 * L) * (size_t)slab;
+    int64_t       outer, j, jo, p, nb;
     ssize_t       got;
 
     for (outer = 0; outer < nouter; outer++) {
-        for (p = 0; p < slab; p++) ps[p] = 0.0;
+        double *cur  = ss;
+        double *prev = ss + (size_t)L * (size_t)slab;
+
         for (j = 0; j < nk; j++) {
-            double *x    = xs + (size_t)(j % r) * (size_t)slab;
-            double *prev = ps + (size_t)(j % (2 * r)) * (size_t)slab;
-            double *next = ps + (size_t)((j + 1) % (2 * r)) * (size_t)slab;
+            double *x = xs + (size_t)(j % r) * (size_t)slab;
+            double *q = cur + (size_t)(j % L) * (size_t)slab;
 
             got = gb_read_reals(in, x, (size_t)slab, e);
             if (got < 0)                return gbcli_fail("agc", e);
             if (got < (ssize_t)slab)    return ended_early();
-            for (p = 0; p < slab; p++) next[p] = x[p] * x[p];
-            box_block(next, n, rect, top - 1, slab, pfx);
-            for (p = 0; p < slab; p++) next[p] = prev[p] + next[p];
-            if (j >= r - 1 &&
-                agc_emit(out, xs, ps, cs, j - r + 1, nk, r, slab, level, e) != 0)
-                return 1;
+            for (p = 0; p < slab; p++) q[p] = x[p] * x[p];
+            box_block(q, n, rect, top - 1, slab, tmp);
+            if (j % L == 0) for (p = 0; p < slab; p++) run[p]  = q[p];
+            else            for (p = 0; p < slab; p++) run[p] += q[p];
+            if (j >= r - 1) {
+                const int64_t lo = j - L + 1;
+                const int     one = lo <= 0 || j % L == L - 1;
+                const double *s  = one ? run : prev + (size_t)(lo % L) * (size_t)slab;
+
+                if (agc_emit(out, xs, s, one ? NULL : run, cs, j - r + 1, nk,
+                             r, slab, level, e) != 0)
+                    return 1;
+            }
+            if (j % L == L - 1 && j != nk - 1) {
+                double *w = prev;
+
+                suffix(cur, L, slab);
+                prev = cur;
+                cur  = w;
+            }
         }
-        for (j = nk - r + 1; j < nk; j++)
-            if (agc_emit(out, xs, ps, cs, j, nk, r, slab, level, e) != 0)
-                return 1;
+        /* the last block, cut short by the end of the line, and the
+         * slabs whose boxes end there */
+        nb = (nk - 1) / L * L;
+        suffix(cur, nk - nb, slab);
+        for (jo = nk - r + 1; jo < nk; jo++) {
+            const int64_t lo = jo - r + 1;
+            int           rc;
+
+            if (lo >= nb)
+                rc = agc_emit(out, xs, cur + (size_t)(lo - nb) * (size_t)slab,
+                              NULL, cs, jo, nk, r, slab, level, e);
+            else
+                rc = agc_emit(out, xs, prev + (size_t)(lo - nb + L) * (size_t)slab,
+                              run, cs, jo, nk, r, slab, level, e);
+            if (rc != 0) return 1;
+        }
     }
     return 0;
 }
@@ -214,6 +266,12 @@ int gb_tool_agc(int argc, char **argv)
     }
 
     level = gbcli_float(&a, "level", 1.0);
+    if (!isfinite(level)) {
+        fprintf(stderr, "agc: level=%s is not finite\n",
+                gbcli_str(&a, "level", ""));
+        rc = 1;
+        goto done;
+    }
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("agc", &e); goto done; }
@@ -276,9 +334,10 @@ int gb_tool_agc(int argc, char **argv)
     }
 
     /* the highest windowed axis bounds what is held: a block of traces
-     * for axis 1 alone, else rect slabs of the axes below it and 2 rect
-     * slabs of prefix sums. a slab is boxed on axes 1..nbox, and cnt
-     * is the box's count on one, found by boxing ones the same way. */
+     * for axis 1 alone, else rect slabs of the axes below it and the
+     * 2 (2 rect - 1) + 1 slabs of sums agc_slide keeps. a slab is boxed
+     * on axes 1..nbox, and cnt is the box's count on one, found by
+     * boxing ones the same way. */
     nbox = top == 1 ? 1 : top - 1;
     slab = 1;
     maxn = 1;
@@ -288,7 +347,7 @@ int gb_tool_agc(int argc, char **argv)
     }
     nblk  = 1;
     nkeep = rect[top];
-    nsum  = 2 * nkeep;
+    nsum  = 4 * nkeep - 1;
     if (top == 1) {
         nblk = CHUNK / n[1];
         if (nblk > total / n[1]) nblk = (int)(total / n[1]);
@@ -305,7 +364,7 @@ int gb_tool_agc(int argc, char **argv)
     data = malloc((size_t)nkeep * (size_t)slab * sizeof *data);
     ss   = malloc((size_t)nsum  * (size_t)slab * sizeof *ss);
     cnt  = malloc((size_t)slab * sizeof *cnt);
-    pfx  = malloc(((size_t)maxn + 1) * sizeof *pfx);
+    pfx  = malloc(3 * (size_t)maxn * sizeof *pfx);
     if (data == NULL || ss == NULL || cnt == NULL || pfx == NULL) {
         fprintf(stderr, "agc: out of memory\n");
         rc = 1;

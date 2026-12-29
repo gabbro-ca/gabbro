@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-12-14 15:29 MST
+Updated 2026-12-21 11:56 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -1092,6 +1092,8 @@ Neither repo is scaffolded until this phase opens; their PyPI names stay reserve
 **Exit:** RTM on the SEG/EAGE Overthrust model meets the imaging criterion recorded in `docs/design/overthrust-model-pin.md`. GPU kernel achieves ≥ 60% of roofline on an A100/H100. CPU/GPU agree to `rtol=1e-4`.
 
 *Amended 2026-10-30 23:40 MDT, the maintainer's rulings of that day: phase 11 opens beside phase 10 rather than after 1.0, with 1.0's promise unchanged, in the order acoustic 2D, its CUDA backend, elastic 2D, 3D, topography, then RTM and ETRI (ADR 0070). How the `CWP_CTEAM` kernels inform the work is ADR 0069, proposed the same day: a reader team that writes no code produces a reviewed functional specification, a writer team that reads no tree implements from it and the literature. "Not importable" above stands for the code; the capability is specified, not ported.*
+
+*Amended 2026-12-21 11:56 MST, the maintainer's rulings of 2026-12-21: all migration and imaging go in `gabbro-image`, post-stack time migration, Kirchhoff depth migration and LSRTM included, and the core ships none, the small Kirchhoff for QC of ADR 0031 included, which is `gabbro-image`'s Kirchhoff time migration. ADR 0031's hold is lifted in full. Time migration comes first in `gabbro-image`, ahead of RTM 2-D, since a stack in time needs no wave engine, and LSRTM comes right after RTM 2-D. The exit above is unchanged (ADR 0082).*
 
 ---
 
