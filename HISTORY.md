@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3c4efbf4` (2026-12-28) Merge fix-early-interrupt: flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on (#738)
 - `f993f6921` (2026-12-28) ttfield: a cube spacing of inf, and a station whose near-field box doubles cannot hold, are refused before any index is cast (#720)
 - `53c8f3ac` (2026-12-28) fbpick: a window longer than the trace, a t0= or an o1 not finite are refused, and a far guide is placed while a double (#720)
 - `1fc753fa` (2026-12-28) zerocross: a d1 outside binary32's normal range is refused, and a far pair's window is held while a float (#720)
@@ -145,6 +146,7 @@ Newest entries appear at the top of each section.
 - `ed10d286` (2026-12-28) Merge fix-pythonpath-sep: launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback (#736)
 - `903f8686e` (2026-12-28) launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback
 - `6ba011c14` (2026-12-28) check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are
+- `08700a643` (2026-12-28) flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on
 - `03b79668` (2026-12-28) Merge macos-rerun-each-attempt: ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass (#732)
 - `d8e9dfb5` (2026-12-28) Merge fix-spray-stale-keys: spray: a key past the last axis moves up too, so no two take one name (#729)
 - `a0296664` (2026-12-28) Merge fix-zerocross: zerocross and pickheatmap: a zero lag past axis 1 is refused, a ratio window past the trace holds no peak, and no pick is below reflo= (#728)
