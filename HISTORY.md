@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d9aa0c9e7` (2026-12-28) chunkstore-v1: a store holds a bare number in the writer's spelling as a JSON number, and any other value as a string (#724)
 - `2b793d556` (2026-12-28) io: a zarr store holds a bare number as a JSON number, so a bare key comes back bare (#724)
 - `03b79668` (2026-12-28) Merge macos-rerun-each-attempt: ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass (#732)
 - `d8e9dfb5` (2026-12-28) Merge fix-spray-stale-keys: spray: a key past the last axis moves up too, so no two take one name (#729)
