@@ -710,6 +710,10 @@ pub fn window(sels: Vec<AxisSel>, names: Option<Vec<String>>, squeeze: bool) -> 
 }
 
 impl StepSpec for WindowSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let rows: Option<Vec<usize>> = match &self.names {
             None => None,
@@ -949,6 +953,10 @@ pub fn transp_step(plane: Plane) -> Step {
 }
 
 impl StepSpec for TranspSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let mut counts = m.counts();
         counts.resize(counts.len().max(self.plane.hi()), 1);
@@ -1124,6 +1132,10 @@ pub fn cut(sels: Vec<AxisSel>) -> Step {
 }
 
 impl StepSpec for CutSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("cut", dtype)?;
         let run = CutRun(Cut::new(m, &self.0)?);
@@ -1173,6 +1185,10 @@ pub fn pad(asked: Vec<AxisPad>) -> Step {
 }
 
 impl StepSpec for PadSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let pad = Pad::new(m, &self.0)?;
         let meta = pad.meta(m);
@@ -1241,6 +1257,10 @@ pub fn spray(s: Spray) -> Step {
 }
 
 impl StepSpec for SpraySpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         self.0.check(m)?;
         let n1 = m.axes.first().map_or(0, |a| a.n);
@@ -1597,6 +1617,10 @@ pub fn rotate(rot: Vec<Option<i64>>) -> Step {
 }
 
 impl StepSpec for RotateSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let r = Rotate::new(m, &self.0)?;
         if holds_nothing(m) {
@@ -1685,6 +1709,7 @@ struct ResampRun(Grid);
 impl ResampRun {
     fn traces<T: Real>(&self, v: &[T]) -> Vec<T> {
         let g = &self.0;
+        assert!(v.len().is_multiple_of(g.nin), "a partial trace");
         let mut out = vec![T::zero(); v.len() / g.nin * g.n];
         for (tr, o) in v.chunks_exact(g.nin).zip(out.chunks_exact_mut(g.n)) {
             g.trace(tr, o);
@@ -1922,6 +1947,10 @@ pub fn reverse(which: usize, opt: bool) -> Step {
 }
 
 impl StepSpec for ReverseSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let flip = flips(self.which, m.axes.len())?;
         let counts = m.counts();
@@ -2024,6 +2053,11 @@ pub fn sort_step(order: Order, absolute: bool) -> Step {
 }
 
 impl StepSpec for SortSpec {
+    /// A sort moves samples; --abs clears their signs first.
+    fn moves(&self, _: Dtype) -> bool {
+        !self.absolute
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("sort", dtype)?;
         if holds_nothing(m) {
@@ -2071,6 +2105,10 @@ pub fn segment(s: Segment) -> Step {
 }
 
 impl StepSpec for SegmentSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let nd = m.axes.len();
         if nd >= crate::MAX_AXES {
@@ -2641,6 +2679,10 @@ pub fn cp() -> Step {
 }
 
 impl StepSpec for CpSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         Ok(Started {
             meta: m.clone(),
@@ -2678,6 +2720,11 @@ pub fn dd(to: Option<Dtype>, notes: Notes) -> Step {
 }
 
 impl StepSpec for DdSpec {
+    /// Same-type samples pass as they are; a conversion computes.
+    fn moves(&self, input: Dtype) -> bool {
+        self.to.is_none_or(|t| t == input)
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let to = self.to.unwrap_or(dtype);
         if dtype.is_complex() && !to.is_complex() {
@@ -2740,6 +2787,10 @@ pub fn put(p: Put) -> Result<Step> {
 }
 
 impl StepSpec for PutSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let meta = self.0.apply(m)?;
         let same_traces = meta.axes.first().map(|a| a.n) == m.axes.first().map(|a| a.n);
@@ -3165,9 +3216,10 @@ impl SlantRun {
         use rayon::prelude::*;
         let nout = if self.inv { self.x.len() } else { self.p.len() };
         let (gin, gout) = (self.n1 * self.nin, self.n1 * nout);
+        assert!(v.len().is_multiple_of(gin), "a partial gather");
         let mut out = vec![T::zero(); v.len() / gin * gout];
-        v.par_chunks(gin)
-            .zip(out.par_chunks_mut(gout))
+        v.par_chunks_exact(gin)
+            .zip(out.par_chunks_exact_mut(gout))
             .for_each(|(g, o)| {
                 if self.inv {
                     slant::adjoint(g, &self.p, &self.x, self.n1, self.d1, o);
@@ -3965,6 +4017,7 @@ impl CorrelateRun {
     fn traces<T: Real, U: Real>(&self, v: &[T], first: usize) -> Vec<U> {
         use rayon::prelude::*;
         let (na, nb, nl) = (self.na, self.nb, self.lags.len());
+        assert!(v.len().is_multiple_of(na), "a partial trace");
         let mut out = vec![U::zero(); v.len() / na * nl];
         out.par_chunks_exact_mut(nl)
             .zip(v.par_chunks_exact(na))
@@ -4158,6 +4211,7 @@ impl TimeshiftRun {
     /// in parallel.
     fn traces<T: Real>(&self, v: &[T], first: usize) -> Vec<T> {
         use rayon::prelude::*;
+        assert!(v.len().is_multiple_of(self.n), "a partial trace");
         let mut out = vec![T::zero(); v.len()];
         out.par_chunks_exact_mut(self.n)
             .zip(v.par_chunks_exact(self.n))

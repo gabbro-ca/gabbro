@@ -137,6 +137,7 @@ impl MaskPlan {
     /// the window makes its stack, and so its mask, nan, as in C.
     fn mask<T: Real>(&self, w: &[T], r: &mut Rows, mask: &mut [T]) {
         let n1 = self.n1;
+        assert_eq!(mask.len(), n1, "a mask of another length than a trace");
         let Rows {
             w: scratch,
             env,
@@ -147,7 +148,7 @@ impl MaskPlan {
         } = r;
         // the stack, each sample summed over the traces in order
         stk.fill(0.0);
-        for t in w.chunks(n1) {
+        for t in w.chunks_exact(n1) {
             envelope_into(&self.fft, scratch, t, env);
             stk.iter_mut().zip(env.iter()).for_each(|(s, e)| *s += e);
         }
@@ -202,15 +203,24 @@ impl MaskPlan {
     /// `n1`) masked in place, windows in parallel, and their masks, one
     /// trace a window in order. Each window is its own, so the result does
     /// not depend on the threads.
+    ///
+    /// # Panics
+    ///
+    /// If `v` holds a partial window or a window a partial trace.
     pub fn apply<T: Real>(&self, v: &mut [T], window: usize) -> Vec<T> {
+        assert!(
+            window.is_multiple_of(self.n1),
+            "a window of a partial trace"
+        );
+        assert!(v.len().is_multiple_of(window), "a partial window");
         let mut masks = vec![T::zero(); v.len() / window * self.n1];
-        v.par_chunks_mut(window)
-            .zip(masks.par_chunks_mut(self.n1))
+        v.par_chunks_exact_mut(window)
+            .zip(masks.par_chunks_exact_mut(self.n1))
             .for_each_init(
                 || self.scratch(),
                 |r, (w, mask)| {
                     self.mask(w, r, mask);
-                    for t in w.chunks_mut(self.n1) {
+                    for t in w.chunks_exact_mut(self.n1) {
                         t.iter_mut()
                             .zip(mask.iter())
                             .for_each(|(x, &m)| *x = T::of_f64(x.as_() * m.as_()));

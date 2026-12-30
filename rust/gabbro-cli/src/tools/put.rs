@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use clap::{ArgMatches, Args as _, Command, CommandFactory, FromArgMatches};
-use gabbro_core::io::{Reader, Sink, Source};
+use gabbro_core::io::{Nans, Reader, Sink, Source};
 use gabbro_core::kernels::put::{Put, stamp_value};
 use gabbro_core::pipeline::{Step, steps};
 use gabbro_core::{Result, VERSION, bail};
@@ -189,6 +189,8 @@ impl ToolArgs for Args {
         if let Some(note) = out.note() {
             eprintln!("put: {note}");
         }
+        // samples moved, not computed: each NaN keeps its bits
+        out.nans(Nans::Kept);
         out.start(&out_meta, dtype)?;
         let mut left = meta.counts().iter().product::<usize>() * dtype.size();
         let mut buf = vec![0u8; CHUNK.min(left)];

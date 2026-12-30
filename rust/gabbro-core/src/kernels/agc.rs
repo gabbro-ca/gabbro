@@ -122,27 +122,29 @@ impl Agc {
     /// blocked sums), so a NaN or a loud sample reaches only the boxes
     /// that hold it.
     fn box_block(&self, v: &mut [f64], lines: &mut Lines) {
-        let size = v.len();
-        for ax in 0..self.nbox() {
-            let r = self.rect[ax];
-            if r == 1 {
-                continue;
+        let nbox = self.nbox();
+        let mut stride = 1;
+        for (&r, &n) in self.rect[..nbox].iter().zip(&self.counts[..nbox]) {
+            if r != 1 {
+                lines.pre.resize(n, 0.0);
+                lines.suf.resize(n, 0.0);
+                // each line's first sample: `stride` of them in a row at
+                // the start of every block of stride n
+                for outer in (0..v.len()).step_by(stride * n) {
+                    for base in outer..outer + stride {
+                        box_line(v, base, stride, n, r, &mut lines.pre, &mut lines.suf);
+                    }
+                }
             }
-            let n = self.counts[ax];
-            let stride: usize = self.counts[..ax].iter().product();
-            lines.pre.resize(n, 0.0);
-            lines.suf.resize(n, 0.0);
-            for line in 0..size / n {
-                let base = (line / stride) * stride * n + line % stride;
-                box_line(v, base, stride, n, r, &mut lines.pre, &mut lines.suf);
-            }
+            stride *= n;
         }
     }
 
     /// With the box on axis 1 alone: every trace of `v` in place.
     pub fn traces<T: Real>(&self, v: &mut [T]) {
         let (n1, np) = (self.slab(), nparts::<T>());
-        v.par_chunks_mut(n1).for_each_init(
+        assert!(v.len().is_multiple_of(n1), "a partial trace");
+        v.par_chunks_exact_mut(n1).for_each_init(
             || (Vec::<Vec<f64>>::new(), Lines::default()),
             |(ss, lines), x| {
                 // a trace whose squares all add as they are takes the
@@ -224,11 +226,13 @@ impl Agc {
         // the suffix sums of the slots 0..len, the block before them
         // holding its own past len
         let suffix = |sums: &mut [f64], len: usize| {
-            for k in (0..len - 1).rev() {
-                let (here, next) = sums[k * slab..(k + 2) * slab].split_at_mut(slab);
-                for (h, &n) in here.iter_mut().zip(next.iter()) {
+            let mut slots = sums[..len * slab].chunks_exact_mut(slab).rev();
+            let mut next = slots.next().expect("a block holds a slot");
+            for here in slots {
+                for (h, &n) in here.iter_mut().zip(&*next) {
                     *h += n;
                 }
+                next = here;
             }
         };
         // slab jo of a line whose slabs are in up to its box's last
@@ -309,6 +313,7 @@ impl Agc {
     /// whole cube or any run of them, their gain into a new array of the
     /// same type.
     pub fn whole<T: Real>(&self, v: &[T]) -> Result<Vec<T>> {
+        assert!(v.len().is_multiple_of(self.line()), "a partial line");
         let mut src = v.chunks_exact(self.slab());
         let mut out = Vec::with_capacity(v.len());
         self.slide_lines(

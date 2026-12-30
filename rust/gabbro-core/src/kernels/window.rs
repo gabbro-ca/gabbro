@@ -210,6 +210,10 @@ pub fn window_meta(
 /// j-th element walked as a chunk iterator, so a regular window checks
 /// no index per sample. `rows` (named rows, any order) is a gather and
 /// checks each one.
+///
+/// # Panics
+///
+/// If the window reaches past the trace.
 pub fn pick<T: Copy>(trace: &[T], unit: usize, w: &Win, rows: Option<&[usize]>, out: &mut Vec<T>) {
     match rows {
         Some(r) => {
@@ -228,11 +232,7 @@ pub fn pick<T: Copy>(trace: &[T], unit: usize, w: &Win, rows: Option<&[usize]>, 
                 out.extend_from_slice(c);
             }
             // the walk stops at the trace's end: a window past it would be short
-            debug_assert_eq!(
-                out.len() - before,
-                w.n * unit,
-                "window: picks past the trace"
-            );
+            assert_eq!(out.len() - before, w.n * unit, "a window past the trace");
         }
     }
 }

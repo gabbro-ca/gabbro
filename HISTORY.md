@@ -131,6 +131,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4c701208` (2026-12-30) Merge rust-slice-lengths: rust: a kernel asserts the lengths of the slices it pairs (#741)
+- `250d13d9` (2026-12-30) Merge rust-iter-kernels: rust: the warm kernels walk their buffers as slices and iterators (#740)
+- `fe5b0810` (2026-12-30) Merge rust-nan-pattern: rust: a tool that computes samples writes every NaN as the one pattern (#739)
+- `cf21f554` (2026-12-30) Merge rust-ci-once: rust: a rust pull request asks for one macos runner (#742)
 - `b44f6df50` (2026-12-29) rust: the winselect and zerocross manuals say what the C manuals now say of a long-term average past the range of double and of a pair too far apart for velocities in float
 - `86e87b8ec` (2026-12-29) rust: zerocross refuses a pair of --recs whose distance r, 2 pi --fmax r or r over d1 passes half the largest float, unless --dmax leaves it out, as C does now
 - `596d5ceb6` (2026-12-29) rust: zerocross refuses a pair of --recs farther apart than the largest float, unless --dmax leaves it out, before any output is opened, as C does now

@@ -30,8 +30,57 @@ pub trait Source {
     }
 }
 
+/// How an output writes a NaN (ADR 0083, amended for issue #707): a tool
+/// that computes samples writes every one as the one pattern, quiet, sign
+/// clear and no payload, since the sign and payload of a NaN an operation
+/// makes are the cpu's; a tool that only moves samples keeps each as it
+/// came.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Nans {
+    #[default]
+    One,
+    Kept,
+}
+
+/// The one NaN of a float: quiet, sign clear, no payload.
+pub const NAN32: u32 = 0x7FC0_0000;
+/// The one NaN of a double.
+pub const NAN64: u64 = 0x7FF8_0000_0000_0000;
+
+/// Every NaN in `bytes`, samples of `dtype` in host order, written as the
+/// one pattern (each part of a complex sample alike). Other types hold no
+/// NaN and are left as they are. Read as integers, so no float register
+/// touches a NaN on its way.
+pub fn one_nan(dtype: Dtype, bytes: &mut [u8]) {
+    debug_assert_eq!(bytes.len() % dtype.size(), 0, "a part of a sample");
+    match dtype {
+        Dtype::F32 | Dtype::C32 => {
+            for c in bytes.as_chunks_mut::<4>().0 {
+                if u32::from_ne_bytes(*c) & 0x7FFF_FFFF > 0x7F80_0000 {
+                    *c = NAN32.to_ne_bytes();
+                }
+            }
+        }
+        Dtype::F64 | Dtype::C64 => {
+            for c in bytes.as_chunks_mut::<8>().0 {
+                if u64::from_ne_bytes(*c) & 0x7FFF_FFFF_FFFF_FFFF > 0x7FF0_0000_0000_0000 {
+                    *c = NAN64.to_ne_bytes();
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Where samples go: an RSF file or pipe, a store, or memory.
 pub trait Sink {
+    /// How the samples' NaNs are written; [`Nans::One`] unless the caller
+    /// says the samples were only moved. A sink that writes its samples
+    /// as given (an RSF or store writer used on its own) ignores it.
+    fn nans(&mut self, nans: Nans) {
+        let _ = nans;
+    }
+
     /// The output's header, before any samples, which are `dtype` in host
     /// order. A sink that can't hold `dtype` refuses it here.
     fn start(&mut self, m: &Meta, dtype: Dtype) -> Result<()>;
@@ -48,3 +97,47 @@ pub use any::{Container, Reader, Writer};
 pub use block::Block;
 pub use dtype::{Dtype, Precision};
 pub use rsf::{Encoding, Layout, RsfIn, RsfOut, default_scratch};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_nan_becomes_the_one_and_nothing_else_moves() {
+        let f = [
+            0x7FC0_0001u32,
+            0xFFC0_0000,
+            0x7F80_0001,
+            0xFF80_0000,
+            0x8000_0000,
+            1,
+        ];
+        let mut b: Vec<u8> = f.iter().flat_map(|x| x.to_ne_bytes()).collect();
+        one_nan(Dtype::C32, &mut b);
+        let got: Vec<u32> = b
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|&c| u32::from_ne_bytes(c))
+            .collect();
+        assert_eq!(got, [NAN32, NAN32, NAN32, 0xFF80_0000, 0x8000_0000, 1]);
+        let d = [
+            0xFFF0_0000_0000_0001u64,
+            0x7FF0_0000_0000_0000,
+            0x7FF8_0000_0000_0000,
+        ];
+        let mut b: Vec<u8> = d.iter().flat_map(|x| x.to_ne_bytes()).collect();
+        one_nan(Dtype::F64, &mut b);
+        let got: Vec<u64> = b
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|&c| u64::from_ne_bytes(c))
+            .collect();
+        assert_eq!(got, [NAN64, 0x7FF0_0000_0000_0000, NAN64]);
+        // integers hold no nan
+        let mut b = 0xFFFF_FFFFu32.to_ne_bytes();
+        one_nan(Dtype::I32, &mut b);
+        assert_eq!(b, 0xFFFF_FFFFu32.to_ne_bytes());
+    }
+}
