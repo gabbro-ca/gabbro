@@ -275,7 +275,7 @@ impl ToolArgs for Args {
         }
 
         // the stations and the pairs, the transform and the zeros
-        let (xy, pairs) = steps::zerocross_recs(recs, vol.nrec, &z)?;
+        let (xy, pairs) = steps::zerocross_recs(recs, vol.nrec, vol.d1, &z)?;
         if pairs.same > 0 {
             eprintln!("zerocross: {}", zerocross::same_note(pairs.same));
         }

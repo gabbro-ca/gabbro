@@ -5338,8 +5338,14 @@ pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Res
 
 /// zerocross's `--recs`, `path`: the x and y in metres of each of the
 /// `nrec` stations (n1 = 2), float or double and held in double, every
-/// one finite; and the pairs between `z.dmin` and `z.dmax`.
-pub fn zerocross_recs(path: &Path, nrec: usize, z: &Zerocross) -> Result<(Vec<f64>, Pairs)> {
+/// one finite; and the pairs between `z.dmin` and `z.dmax`, each one's
+/// velocities finite in float at `z.fmax` and the lag interval `d1`.
+pub fn zerocross_recs(
+    path: &Path,
+    nrec: usize,
+    d1: Positive,
+    z: &Zerocross,
+) -> Result<(Vec<f64>, Pairs)> {
     let s = side::read_real("recs", path)?;
     if s.meta.axes.first().map_or(1, |a| a.n) != 2 || s.values.len() != 2 * nrec {
         bail!("--recs must hold n1 = 2 and n2 = {nrec} stations");
@@ -5349,7 +5355,7 @@ pub fn zerocross_recs(path: &Path, nrec: usize, z: &Zerocross) -> Result<(Vec<f6
     {
         bail!("station {k} of --recs is not finite");
     }
-    let pairs = Pairs::of(&s.values, z.dmin, z.dmax)?;
+    let pairs = Pairs::of(&s.values, z.dmin, z.dmax, z.fmax, d1)?;
     Ok((s.values, pairs))
 }
 
@@ -5387,7 +5393,7 @@ impl StepSpec for ZerocrossSpec {
         if let Some(note) = &vol.note {
             self.notes.say(note.clone());
         }
-        let (_, pairs) = zerocross_recs(&self.recs, vol.nrec, &self.z)?;
+        let (_, pairs) = zerocross_recs(&self.recs, vol.nrec, vol.d1, &self.z)?;
         if pairs.same > 0 {
             self.notes.say(zerocross::same_note(pairs.same));
         }
@@ -6014,36 +6020,48 @@ mod tests {
     }
 
     #[test]
-    fn zerocross_refuses_a_double_recs_pair_past_the_largest_float() {
+    fn zerocross_refuses_a_double_recs_pair_too_far_apart_for_velocities_in_float() {
         use crate::io::Sink;
         use crate::io::rsf::{Layout, RsfOut};
-        // two stations 1e39 m apart in a double --recs, and a third 500 m
-        // from the first, which --dmax=1e3 keeps alone
+        // a double --recs: stations 0 and 1 are 1e39 m apart, 0 and 2 1e38 m,
+        // and 3 is 500 m from 0, which --dmax=1e3 keeps alone
         let dir = std::env::temp_dir().join(format!("gb-zerocross-far-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let recs = dir.join("recs.rsf");
-        let mut out = RsfOut::create(Some(&recs), Layout::Packed).unwrap();
-        out.start(&Meta::of_shape(&[2, 3]), Dtype::F64).unwrap();
-        out.write_block(Block::F64(vec![0.0, 0.0, 1e39, 0.0, 500.0, 0.0]))
-            .unwrap();
-        out.finish().unwrap();
-        let e = zerocross_recs(&recs, 3, &Zerocross::default())
-            .unwrap_err()
-            .to_string();
-        assert_eq!(
-            e,
-            "stations 0 and 1 of --recs are farther apart than the largest float, about 3.4e38 m, in which the \
-             crossings are computed: --recs holds x and y in metres, and --dmax leaves out longer pairs (--recs in \
-             the manual)"
-        );
+        let write = |name: &str, xy: Vec<f64>| {
+            let path = dir.join(name);
+            let mut out = RsfOut::create(Some(&path), Layout::Packed).unwrap();
+            out.start(&Meta::of_shape(&[2, xy.len() / 2]), Dtype::F64)
+                .unwrap();
+            out.write_block(Block::F64(xy)).unwrap();
+            out.finish().unwrap();
+            path
+        };
+        let far = |i2: usize, i3: usize| {
+            format!(
+                "stations {i2} and {i3} of --recs are too far apart for velocities in float: their distance r must \
+                 keep r, 2 pi --fmax r and r over d1 below half the largest float, about 1.7e38, or a velocity of \
+                 the pair is inf; --recs holds x and y in metres, and --dmax leaves out longer pairs (--recs in the \
+                 manual)"
+            )
+        };
+        let err = |path: &Path, n: usize, d1: f64| {
+            zerocross_recs(path, n, pos(d1), &Zerocross::default())
+                .unwrap_err()
+                .to_string()
+        };
+        let recs = write("recs.rsf", vec![0.0, 0.0, 1e39, 0.0, 1e38, 0.0, 500.0, 0.0]);
+        assert_eq!(err(&recs, 4, 0.01), far(0, 1));
+        // 1e38 m alone, at the default --fmax and d1 = 1 s
+        let r38 = write("r38.rsf", vec![0.0, 0.0, 1e38, 0.0]);
+        assert_eq!(err(&r38, 2, 1.0), far(0, 1));
         let z = Zerocross {
             dmax: 1e3,
             ..Zerocross::default()
         };
-        let (_, pairs) = zerocross_recs(&recs, 3, &z).unwrap();
+        let (_, pairs) = zerocross_recs(&recs, 4, pos(0.01), &z).unwrap();
         assert_eq!(
             (pairs.master, pairs.receiver, pairs.dist),
-            (vec![2], vec![0], vec![500.0])
+            (vec![3], vec![0], vec![500.0])
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }
