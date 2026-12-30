@@ -347,10 +347,10 @@ impl Planned {
             // slab s holds sample j of the slab's every line
             out.par_chunks_mut(below).enumerate().for_each(|(r, row)| {
                 let (s, j) = (r / nfft, r % nfft);
-                let g = &gathered[s * below * nfft..];
+                let g = &gathered[s * below * nfft..][..below * nfft];
                 row.iter_mut()
-                    .enumerate()
-                    .for_each(|(b, o)| *o = g[b * nfft + j]);
+                    .zip(g.chunks_exact(nfft))
+                    .for_each(|(o, line)| *o = line[j]);
             });
         }
     }

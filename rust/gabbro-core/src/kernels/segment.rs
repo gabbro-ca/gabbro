@@ -71,16 +71,22 @@ impl Segment {
         Ok(out)
     }
 
+    /// The segments of one trace `tr`, `unit` (at least 1) elements of `T`
+    /// a sample: as many as fit whole, [`count`](Segment::count) of them
+    /// for a trace of n1 samples.
+    pub fn pieces<'a, T>(&self, tr: &'a [T], unit: usize) -> impl Iterator<Item = &'a [T]> {
+        tr.windows(self.len.get() * unit)
+            .step_by(self.hop.get() * unit)
+    }
+
     /// The segments of whole traces of `n1` samples, `unit` elements of
     /// `T` a sample, trace after trace.
     pub fn apply<T: Copy>(&self, v: &[T], n1: usize, unit: usize) -> Vec<T> {
-        let (len, hop) = (self.len.get() * unit, self.hop.get() * unit);
+        let len = self.len.get() * unit;
         let nseg = self.count(n1).unwrap_or(0);
         let mut out = Vec::with_capacity(v.len().checked_div(n1 * unit).unwrap_or(0) * nseg * len);
         for tr in v.chunks_exact((n1 * unit).max(1)) {
-            for s in 0..nseg {
-                out.extend_from_slice(&tr[s * hop..][..len]);
-            }
+            self.pieces(tr, unit).for_each(|s| out.extend_from_slice(s));
         }
         out
     }

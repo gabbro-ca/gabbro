@@ -66,24 +66,26 @@ impl Moveout {
         let n1 = self.n1;
         let x = self.offset(j);
         let mut t = vec![0.0; n1];
-        let mut turn = 0;
-        for (i, ti) in t.iter_mut().enumerate() {
+        for (i, (ti, &vel)) in t.iter_mut().zip(&self.vel[..n1]).enumerate() {
             let t0 = self.t0(i);
-            let xv = x / self.vel[i];
+            let xv = x / vel;
             *ti = (t0 * t0 + xv * xv).sqrt();
         }
-        for i in 0..n1 {
-            if t[i].partial_cmp(&t[turn]) != Some(std::cmp::Ordering::Greater) {
-                turn = i;
+        // the turn: the last sample not above the lowest time before it
+        // (after a NaN, every later sample is)
+        let (mut turn, mut low) = (0, t[0]);
+        for (i, &ti) in t.iter().enumerate() {
+            if ti.partial_cmp(&low) != Some(std::cmp::Ordering::Greater) {
+                (turn, low) = (i, ti);
             }
         }
         let mut kept = vec![false; n1];
         kept[n1 - 1] = true;
         let mut low = t[n1 - 1];
-        for i in (0..n1 - 1).rev() {
-            kept[i] = t[i] < low;
-            if kept[i] {
-                low = t[i];
+        for (k, &ti) in kept[..n1 - 1].iter_mut().zip(&t[..n1 - 1]).rev() {
+            *k = ti < low;
+            if *k {
+                low = ti;
             }
         }
         Map { t, turn, kept }
@@ -150,9 +152,9 @@ impl Nmo {
             .enumerate()
             .for_each(|(tr, (o, g))| {
                 let x = mo.offset(tr % mo.n2);
-                for (i, oi) in o.iter_mut().enumerate() {
+                for (i, (oi, &vel)) in o.iter_mut().zip(&mo.vel[..n1]).enumerate() {
                     let t0 = mo.t0(i);
-                    let xv = x / mo.vel[i];
+                    let xv = x / vel;
                     let t = (t0 * t0 + xv * xv).sqrt();
                     if self.stretch != 0.0 && t > self.stretch * t0 {
                         *oi = U::zero();
@@ -197,8 +199,9 @@ impl Nmo {
                 }
             }
             let (mut nb, mut run) = (0u64, 0usize);
-            for i in m.turn + 1..mo.n1 {
-                if m.kept[i] || self.gone(i, m.t[i]) {
+            let after = m.kept.iter().zip(&m.t).enumerate().skip(m.turn + 1);
+            for (i, (&kept, &t)) in after {
+                if kept || self.gone(i, t) {
                     run = 0;
                     continue;
                 }
@@ -278,10 +281,7 @@ impl Inmo {
         let none = turn == n1 - 1;
         let at = |k: usize| -> f64 { g[k].as_() };
         let mut lo = turn;
-        let mut hi = turn + 1;
-        while hi < n1 - 1 && !kept[hi] {
-            hi += 1;
-        }
+        let mut hi = next_kept(kept, turn + 1);
         for (i, oi) in o.iter_mut().enumerate() {
             let ti = mo.t0(i);
             if none || ti < t[turn] || ti > t[n1 - 1] {
@@ -292,10 +292,7 @@ impl Inmo {
             // first whose moveout time is not below ti
             while hi < n1 - 1 && t[hi] < ti {
                 lo = hi;
-                hi = lo + 1;
-                while hi < n1 - 1 && !kept[hi] {
-                    hi += 1;
-                }
+                hi = next_kept(kept, lo + 1);
             }
             // across a band, interpolated in moveout time between the
             // kept samples on either side of it
@@ -327,6 +324,16 @@ impl Inmo {
             *oi = U::of_f64((1.0 - f) * at(k) + f * at(k + 1));
         }
     }
+}
+
+/// The first kept sample from `from` on, the last sample standing in for
+/// one when none before it is; `from` itself when it is already past that.
+fn next_kept(kept: &[bool], from: usize) -> usize {
+    let last = kept.len() - 1;
+    from + kept[from.min(last)..last]
+        .iter()
+        .take_while(|&&k| !k)
+        .count()
 }
 
 impl Correction for Inmo {
