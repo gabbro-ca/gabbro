@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0bfd2578` (2026-12-29) Merge fix-conversions: Ten C tools hold a user's number to its range before they convert it to a count or an index (#746)
 - `2359d8e1` (2026-12-29) Merge macos-own-workflow: ci: the mac's leg is a workflow of its own, not a check main requires, and its rerun keeps going for six hours (#747)
 - `0978f7c2` (2026-12-29) Merge fix-nonfinite-rank: pickpanel and winselect: an inf is left out as a nan is, by every comparison of either picker and under either stat (#744)
 - `5d21c9d8` (2026-12-29) Merge fix-nan-rank: pickpanel and winselect: a nan is left out of a bin's median and of a window's long-term average, so it adds no pick and is never kept (#734)
