@@ -70,7 +70,9 @@ use crate::tools::ToolArgs;
                   at once."
 )]
 pub struct Args {
-    /// station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given
+    /// station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given; a pair whose
+    /// distance r, 2 pi --fmax r or r over d1 passes half the largest float, about 1.7e38, is refused unless --dmax
+    /// leaves it out
     #[arg(long, value_name = "FILE")]
     pub recs: Option<PathBuf>,
     /// the block, by its name in xcorr_blocks= or by index; a volume of several blocks, none of them ZZ, needs
@@ -275,7 +277,7 @@ impl ToolArgs for Args {
         }
 
         // the stations and the pairs, the transform and the zeros
-        let (xy, pairs) = steps::zerocross_recs(recs, vol.nrec, &z)?;
+        let (xy, pairs) = steps::zerocross_recs(recs, vol.nrec, vol.d1, &z)?;
         if pairs.same > 0 {
             eprintln!("zerocross: {}", zerocross::same_note(pairs.same));
         }

@@ -426,8 +426,12 @@ pub struct Pairs {
 
 impl Pairs {
     /// The pairs of the stations `xy` (x and y of each, double) between
-    /// `dmin` and `dmax`; none is refused.
-    pub fn of(xy: &[f64], dmin: f64, dmax: f64) -> Result<Pairs> {
+    /// `dmin` and `dmax`; none is refused, and so is the first pair taken
+    /// whose separation r, 2 pi fmax r or r over the lag interval `d1`
+    /// passes half the largest float, as C refuses it: the velocities are
+    /// float, and such a pair's would be inf.
+    pub fn of(xy: &[f64], dmin: f64, dmax: f64, fmax: f64, d1: Positive) -> Result<Pairs> {
+        let half = 0.5 * f64::from(f32::MAX);
         let nrec = xy.len() / 2;
         let mut p = Pairs {
             master: Vec::new(),
@@ -446,6 +450,14 @@ impl Pairs {
                 if d.is_nan() || d <= 0.0 {
                     p.same += 1;
                     continue;
+                }
+                if !(d <= half && 2.0 * PI * fmax * d <= half && d / d1.get() <= half) {
+                    bail!(
+                        "stations {i2} and {i3} of --recs are too far apart for velocities in float: their distance r \
+                         must keep r, 2 pi --fmax r and r over d1 below half the largest float, about 1.7e38, or a \
+                         velocity of the pair is inf; --recs holds x and y in metres, and --dmax leaves out longer \
+                         pairs (--recs in the manual)"
+                    );
                 }
                 p.master.push(i3);
                 p.receiver.push(i2);
@@ -1387,7 +1399,7 @@ mod tests {
     #[test]
     fn the_pairs_are_the_programs_order() {
         let xy = [0.0, 0.0, 3.0, 0.0, 0.0, 4.0, 0.0, 4.0];
-        let p = Pairs::of(&xy, 0.0, f64::INFINITY).unwrap();
+        let p = Pairs::of(&xy, 0.0, f64::INFINITY, 2.0, pos(0.01)).unwrap();
         assert_eq!(
             (p.master.clone(), p.receiver.clone(), p.same),
             (vec![1, 2, 2, 3, 3], vec![0, 0, 1, 0, 1], 1)
@@ -1396,9 +1408,55 @@ mod tests {
         assert_eq!(p.start, vec![0, 0, 1, 3, 5]);
         assert_eq!(p.table(1, &xy), vec![1.0, 0.0, 3.0, 0.0, 0.0, 0.0]);
         assert_eq!(
-            Pairs::of(&xy, 4.5, 4.9).unwrap_err().to_string(),
+            Pairs::of(&xy, 4.5, 4.9, 2.0, pos(0.01))
+                .unwrap_err()
+                .to_string(),
             "no pair between --dmin and --dmax"
         );
+    }
+
+    #[test]
+    fn a_pair_too_far_apart_for_velocities_in_float_is_refused_unless_dmax_leaves_it_out() {
+        // the first far pair in the program's order is named; r, 2 pi fmax
+        // r and r over d1 must each stay below half the largest float, and
+        // a hypot that is inf, which the default dmax of inf does not leave
+        // out, is refused too
+        let far = |i2: usize, i3: usize| {
+            format!(
+                "stations {i2} and {i3} of --recs are too far apart for velocities in float: their distance r must \
+                 keep r, 2 pi --fmax r and r over d1 below half the largest float, about 1.7e38, or a velocity of \
+                 the pair is inf; --recs holds x and y in metres, and --dmax leaves out longer pairs (--recs in the \
+                 manual)"
+            )
+        };
+        let inf = f64::INFINITY;
+        let err = |xy: &[f64], fmax: f64, d1: f64| {
+            Pairs::of(xy, 0.0, inf, fmax, pos(d1))
+                .unwrap_err()
+                .to_string()
+        };
+        // r = 1e39 m is past the bound itself
+        let xy = [0.0, 0.0, 10.0, 0.0, 1e39, 0.0];
+        assert_eq!(err(&xy, 2.0, 1.0), far(0, 2));
+        let p = Pairs::of(&xy, 0.0, 1e3, 2.0, pos(1.0)).unwrap();
+        assert_eq!(
+            (p.master, p.receiver, p.dist),
+            (vec![1], vec![0], vec![10.0])
+        );
+        assert_eq!(err(&[1e308, 0.0, -1e308, 0.0], 2.0, 1.0), far(0, 1));
+        // r = 1e38 m keeps r and r over d1 = 1 s below the bound, but not
+        // 2 pi r at the default fmax of 2 Hz
+        let r38 = [0.0, 0.0, 1e38, 0.0];
+        assert_eq!(err(&r38, 2.0, 1.0), far(0, 1));
+        // r = 1e30 m keeps r and 2 pi fmax r below it, and r over d1 = 1e-9 s
+        // is 1e39
+        let r30 = [0.0, 0.0, 1e30, 0.0, 5.0, 0.0];
+        assert_eq!(err(&r30, 2.0, 1e-9), far(0, 1));
+        let p = Pairs::of(&r30, 0.0, 1e3, 2.0, pos(1e-9)).unwrap();
+        assert_eq!((p.master, p.dist), (vec![2], vec![5.0]));
+        // within all three the pair is taken
+        let p = Pairs::of(&r30, 0.0, inf, 2.0, pos(1.0)).unwrap();
+        assert_eq!(p.dist, vec![1e30, 5.0, 1e30]);
     }
 
     #[test]
