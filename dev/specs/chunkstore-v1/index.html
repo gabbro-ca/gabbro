@@ -1958,7 +1958,7 @@
 
 
 <h1 id="chunkstore-v1-the-hypercube-on-zarr-v3">ChunkStore v1: the hypercube on Zarr v3<a class="headerlink" href="#chunkstore-v1-the-hypercube-on-zarr-v3" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-24 11:54 MST</p>
+<p>Updated 2026-12-28 19:33 MST</p>
 <p><strong>Status:</strong> normative. Written 2026-09-07, ahead of the
 <code>gabbro.io.zarr_store</code> implementation it governs (the
 build-the-gate-first rule of the phase 6 handoff). The chunked
@@ -1982,15 +1982,43 @@ holds:</p>
   where the SEG-Y formats the RSF conversion refuses go.</li>
 <li><strong>The metadata</strong> is one attribute named after the project, a
   mapping with:</li>
-<li><code>store</code>: the integer 1, this document's version.</li>
+<li><code>store</code>: the integer 2, this document's version (see the
+    note on version 1 below).</li>
 <li><code>axes</code>: a list, axis 1 first (RSF order), one entry per axis:
-    <code>{"d": "0.004", "o": "0", "label": "Time", "unit": "s"}</code>.
+    <code>{"d": 0.004, "o": 0, "label": "Time", "unit": "s"}</code>.
     <code>n</code> is not repeated; the shape carries it (reversed). The
-    numbers <code>d</code> and <code>o</code> are <strong>decimal strings</strong> in the positional,
-    shortest-round-trip form of ADR 0006, never exponent notation,
-    exact to read back; <code>label</code> and <code>unit</code> are strings or absent.</li>
-<li><code>keys</code>: a mapping of the free header keys, values as the
-    strings the RSF header grammar binds (<code>{"segy_lino": "41"}</code>).</li>
+    numbers <code>d</code> and <code>o</code> are <strong>JSON numbers</strong>, written so they read
+    back as the same double (shortest round trip; exponent form is
+    fine in JSON). NaN and the infinities, which JSON has no number
+    for, are the strings <code>"NaN"</code>, <code>"Infinity"</code> and <code>"-Infinity"</code>, as
+    zarr writes a fill value. <code>label</code> and <code>unit</code> are strings or
+    absent.</li>
+<li><code>keys</code>: a mapping of the free header keys, each value a JSON
+    number or a string: a number a tool set is a number
+    (<code>{"fft1_n": 500}</code>), and text is a string (<code>{"segy_lino": "41"}</code>).
+    A key read from an RSF header is a JSON number when the header
+    carries it bare and in the writer's own spelling of the number:
+    an integer as its digits (<code>z=42</code>), a float positionally with a
+    decimal point (<code>dt=0.004</code>, <code>gain=2.0</code>). Any other value is a
+    string of its characters: a quoted one (<code>line="41"</code>), and a bare
+    one that is a number in another spelling or no number at all
+    (<code>0.50</code>, <code>1e5</code>, <code>007</code>, <code>-0</code>, <code>inf</code>, <code>y</code>). The Rust port (branch
+    <code>rust</code>) and the pure-python writer (<code>gabbro.io.zarr_store</code>, on
+    <code>main</code>) make a store the same way. An integer is a JSON number
+    through the whole int64 range (one past it is kept as its text,
+    a string of its digits), and this project's readers (the Rust
+    core and Python) read it back exactly. A reader that holds JSON
+    numbers as doubles rounds one past <span class="arithmatex">\(2^{53}\)</span>, so a count that
+    large is exact only to readers that keep integers. A non-finite
+    float a tool set is written as for <code>d</code> and <code>o</code>, and reads back
+    as that string. Added 2026-12-26 22:56 MST on branch <code>rust</code>,
+    amended 2026-12-26 23:39 MST: until then every key read from an
+    RSF header was a string in every store. The two sentences on how
+    far an integer is exact were added 2026-12-27 21:09 MST, and the
+    clause on one past int64 21:40 MST. Changed 2026-12-28 19:21 MST
+    on <code>main</code> (issue #724): the pure-python writer made version 1
+    stores until then, so a bare <code>z=42</code> came back from a store as
+    <code>z="42"</code>.</li>
 <li><code>history</code>: a list of the provenance lines, each a <code># tool
     version params &lt; inputs</code> stamp, oldest first.</li>
 <li><code>finished</code>: <code>false</code> while a writer runs, <code>true</code> once it has
@@ -2006,14 +2034,38 @@ holds:</p>
 <p>A Zarr array without the project attribute is readable (its shape
 is a fact); every axis then defaults to <code>d=1</code>, <code>o=0</code>, no label, as
 an RSF header with bare <code>n</code> keys would.</p>
+<p>Version 1 (2026-09-07 to 2026-12-05 in the Rust port, and to
+2026-12-28 in the pure-python writer on <code>main</code>) wrote <code>d</code> and <code>o</code> as
+positional decimal strings (ADR 0006) and every key as a string. A
+reader still takes a version 1 store: an axis number may be a
+decimal string (<code>"inf"</code> and <code>"nan"</code> among them), and those keys
+read as text.</p>
 <h2 id="round-trip">Round trip<a class="headerlink" href="#round-trip" title="Permanent link">&para;</a></h2>
 <p>RSF to ChunkStore to RSF preserves everything the RSF file states:
-values bit for bit (same element type), axes exactly (the decimal
-strings are shortest-round-trip), free keys byte for byte, and the
+values bit for bit (same element type), axes exactly (the numbers
+are shortest-round-trip), the free keys as the next paragraph
+says, and the
 <code>#</code> history lines, to which each conversion appends its own stamp.
 The RSF binary's byte layout (packed versus <code>GB_DATAPATH</code> mirror)
 is placement, not content, and is not preserved; <code>pack=</code> and the
 datapath rules govern the destination as for every writer.</p>
+<p>A free key that is a string in the store comes back with every
+character, in quotes, from every writer: the store does not record
+whether the header carried the value bare, so <code>ver=1.10</code> comes back
+<code>ver="1.10"</code>, and a version 1 store holds every key as a string, so
+each comes back quoted. A free key that is a JSON number comes back
+as the token the header had, from the Rust port and from
+<code>gabbro.io.convert</code> alike: an integer as its digits, and a float
+positionally with a decimal point, with <code>.0</code> when it holds a whole
+number, so <code>gain=2.0</code> comes back <code>gain=2.0</code> and stays a float on
+every later trip. Decided 2026-12-28 19:21 MST (issue #724), where
+the text of 2026-12-26 23:39 MST on branch <code>rust</code> said it had not
+been decided yet whether the writers on <code>main</code> take the <code>.0</code>
+spelling for a free key's float: <code>gabbro.io.convert</code> takes it for a
+float it reads from a store. A float a C tool or
+<code>gabbro.io.rsf.create</code> sets in an RSF header is still written as its
+digits alone when it holds a whole number (<code>2</code>, ADR 0006), and a
+store holds that token as an integer.</p>
 <p>A chunk that was never written reads as the array's fill value, as
 Zarr has it. zarr-python leaves out a chunk whose samples are all
 the fill value (zero, for a store this writer makes), and it reads
@@ -2097,7 +2149,8 @@ apply a default to data.</p>
   naming how many are not there.</li>
 <li>A Zarr group, or an array the library cannot open, is refused by
   name; so is a project attribute whose <code>keys</code> hold anything but
-  strings, whose <code>history</code> is not a list of lines, or whose <code>axes</code>
+  numbers and strings (or an integer past a signed 64-bit one),
+  whose <code>history</code> is not a list of lines, or whose <code>axes</code>
   entries do not parse. A foreign store is a refusal, never a
   traceback.</li>
 </ul>
@@ -2123,7 +2176,7 @@ two further editors), which is backward compatible with 3.0.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>2c36e4acfe7a</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>9b5c24543fc2</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

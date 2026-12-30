@@ -7300,9 +7300,10 @@ dt, delrt).</p>
 
         <p>ChunkStore: the hypercube on Zarr v3, chunked and compressed.</p>
 <p>One store is one Zarr v3 array holding exactly what one RSF file
-holds: the samples, the axes (numbers as the positional decimal
-strings of ADR 0006), the free keys, and the provenance lines, all
-under a single attribute named after the project. The mapping and
+holds: the samples, the axes (numbers as JSON numbers that read back
+as the same double), the free keys (a bare number a JSON number,
+anything else a string), and the provenance lines, all under a
+single attribute named after the project. The mapping and
 its round-trip guarantee are docs/specs/chunkstore-v1.md; RSF stays
 the canonical interchange format, and this backend is where chunked
 access, compression, and object stores live (PLAN sect. 4.4).</p>
@@ -18825,7 +18826,7 @@ axes, as a map). returns the matplotlib Axes.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>2c36e4acfe7a</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>9b5c24543fc2</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
