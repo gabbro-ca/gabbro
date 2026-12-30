@@ -53,8 +53,9 @@ const HOLD_BYTES: u64 = 64 << 20;
                   finite (nan or inf) has a nan statistic under either --stat (nan in --rmsout): it is never \
                   kept, it is left out of the level and of its neighbours' long-term averages, and stderr \
                   counts such windows. The squares of a double window past the range of double are summed \
-                  again scaled by its largest magnitude, so only a sample that is not finite leaves a window \
-                  out. --drop names an int file of window \
+                  again scaled by its largest magnitude, and so is a long-term average whose sum passes it, \
+                  scaled by the largest rms of its windows: only a sample that is not finite leaves a window \
+                  out, and a window of finite rms never ranks 0. --drop names an int file of window \
                   indices left out before the level is set, and never kept. --rmsout writes the statistic the \
                   selection used, rms or ratio, one per window in input order, before any refusal, so the \
                   diagnostic outlives a run that keeps nothing; keeping nothing is refused. An axis beyond 3 \
