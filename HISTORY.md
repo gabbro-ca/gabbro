@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5d21c9d8` (2026-12-29) Merge fix-nan-rank: pickpanel and winselect: a nan is left out of a bin's median and of a window's long-term average, so it adds no pick and is never kept (#734)
 - `6f9c82f2` (2026-12-29) Merge fix-store-bare-keys: io: a zarr store is version 2, as the Rust core writes it, so a bare key comes back bare (#733)
 - `3c4efbf4` (2026-12-28) Merge fix-early-interrupt: flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on (#738)
 - `7da795e6` (2026-12-28) Merge fix-seam-root: check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are (#737)
