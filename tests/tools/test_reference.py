@@ -9695,6 +9695,62 @@ def test_winselect_nan(build, work):
           'ranked\n' and not none.exists(), f'exit {p.returncode}: {p.stderr!r}')
 
 
+def test_winselect_stalta_nan(build, work):
+    '''
+    Under stat=stalta a nan window has a nan ratio and is left out of
+    its neighbours' long-term average (issue #718): the nan mean of
+    every box holding it was turned into a ratio of 0, so it and every
+    window within lta= of it ranked quietest and were kept. The issue's
+    case: twelve windows of rms 1 + (5 k mod 12)/2, a nan in window 5;
+    then one in windows 5 and 6.
+    '''
+    nw, lta = 12, 5
+    amp  = 1.0 + 0.5 * ((5 * np.arange(nw)) % nw)
+    axes = [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None),
+            rsf.Axis(nw, 1.0, 0.0, None, None)]
+    src  = work / 'wssn_in.rsf'
+    out, kout, rout = (work / f'wssn_{k}.rsf' for k in ('out', 'idx', 'stat'))
+    for bad, say in (([5], 'winselect: 1 window holds a sample that is not finite and was left '
+                           'out (window 5)\n'),
+                     ([5, 6], 'winselect: 2 windows hold a sample that is not finite and were '
+                              'left out (the first is window 5)\n')):
+        arr = np.stack([[[a, -a, a, -a]] for a in amp]).astype('=f4')
+        arr[bad, 0, 1] = np.nan
+        write_input(src, arr, axes)
+        rms   = np.sqrt(np.mean(arr.astype('=f8') ** 2, axis=(1, 2)))
+        ratio = np.full(nw, np.nan)
+        for w in range(nw):
+            box = rms[max(0, w - (lta - 1) // 2):min(nw, w + lta // 2 + 1)]
+            if not np.isnan(rms[w]):
+                ratio[w] = rms[w] / box[~np.isnan(box)].mean()
+        level = np.percentile(ratio[~np.isnan(ratio)], 50)
+        idx   = np.nonzero(ratio <= level)[0]
+        p = run(build, 'winselect', 'stat=stalta', f'lta={lta}', 'keep=50', f'keepout={kout}',
+                f'rmsout={rout}', src, out=out)
+        check(f'winselect stat=stalta with nan windows {bad} runs', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            check(f'winselect stat=stalta never keeps nan windows {bad}, and keeps the windows '
+                  'their neighbours rank over the other windows of their box',
+                  not set(bad) & set(idx) and np.array_equal(read_output(kout), idx),
+                  f'{read_output(kout)} vs {idx}')
+            check(f'winselect stat=stalta with nan windows {bad} writes no nan sample out',
+                  not np.isnan(read_output(out)).any())
+            check(f'winselect stat=stalta rmsout= is nan at windows {bad}, and each other the '
+                  'rms over the mean of the windows of its box that are not nan',
+                  np.allclose(read_output(rout), ratio, rtol=1e-6, equal_nan=True),
+                  f'{read_output(rout)} vs {ratio}')
+            check(f'winselect stat=stalta counts nan windows {bad} on stderr', p.stderr == say,
+                  repr(p.stderr))
+        p = run(build, 'winselect', 'keep=50', src, out=out)
+        check(f'winselect stat=rms counts nan windows {bad} on stderr too',
+              p.returncode == 0 and p.stderr == say, repr(p.stderr))
+    arr = np.stack([[[a, -a, a, -a]] for a in amp]).astype('=f4')
+    write_input(src, arr, axes)
+    p = run(build, 'winselect', 'stat=stalta', f'lta={lta}', 'keep=50', src, out=out)
+    check('winselect [control] without a nan window says nothing on stderr',
+          p.returncode == 0 and p.stderr == '', repr(p.stderr))
+
+
 def test_winselect(build, work):
     rng = np.random.default_rng(20260916)
     n1, n2 = 50, 4
@@ -19530,6 +19586,63 @@ def test_pickpanel_double(build, work):
               max(worst.values()) < DTOL, str(worst))
 
 
+def test_pickpanel_nan(build, work):
+    '''
+    A sample that is not finite has no rank (issue #717): the median's
+    comparator called a nan equal to every number, so one nan anywhere
+    in a bin could add or remove a pick, and a nan first in a bin made
+    the bin's maximum nan. It is left out of the bin's median and
+    maximum, so a nan away from the ridge leaves the curve as it is,
+    and stderr counts it.
+    '''
+    ## the issue's panel: five bins of 41 velocities, each holding a peak
+    ## at 3.0 below cfac= times the bin's median, so no ridge; a nan in
+    ## bin 2 away from the peak adds none, wherever it is
+    nk, nv, dv = 5, 41, 0.1
+    f   = 1.0 + np.arange(nk)
+    c   = dv * np.arange(nv)
+    row = 0.5 * (1 - c / 4) + 0.8 * np.exp(-((c - 3) / 0.3) ** 2)
+    B   = np.tile(row, (nk, 1)).astype('=f4')
+    p, clean = rg_run(build, work, 'nan_clean', f, c, B, 'method=ridge')
+    check('pickpanel nan [control] the issue\'s panel without a nan holds no ridge',
+          clean is not None and np.all(clean['c'] == 0) and 'no ridge' in p.stderr, p.stderr)
+    bad = []
+    for iv in (1, 5, 10, 30, 38, 39, 40):
+        Bn = B.copy()
+        Bn[2, iv] = np.nan
+        p, got = rg_run(build, work, f'nan_{iv}', f, c, Bn, 'method=ridge')
+        say = ('pickpanel: 1 panel sample is not finite and was left out of its bin\'s '
+               f'median (bin 2, velocity index {iv}, of panel 0)\n')
+        if (got is None or clean is None or not all(np.array_equal(got[k], clean[k]) for k in got)
+                or not p.stderr.startswith(say)):
+            bad.append((iv, p.stderr))
+    check('pickpanel nan in bin 2 of the issue\'s panel, at seven velocities away from the peak, '
+          'adds no pick, and stderr counts it', not bad, str(bad))
+
+    ## R4's ridge at 1000 m/s with a nan first in bins 3, 10 and 20, where
+    ## it made the bin's maximum nan, and one at 1800 m/s in bin 15: the
+    ## curve, qout=, hwout= and gapout= are those of the panel without them
+    nk, nv = 30, 201
+    f = 0.5 + 0.05 * np.arange(nk)
+    c = 200.0 + 10.0 * np.arange(nv)
+    B = (np.exp(-((c[None, :] - 1000.0) / 120.0) ** 2) +
+         0.02 * np.random.default_rng(7).random((nk, nv))).astype('=f4')
+    p, clean = rg_run(build, work, 'nan_r4', f, c, B, 'method=ridge')
+    Bn = B.copy()
+    Bn[[3, 10, 20], 0] = np.nan
+    Bn[15, 160] = np.nan
+    p, got = rg_run(build, work, 'nan_r4n', f, c, Bn, 'method=ridge')
+    check('pickpanel nan first in three bins and far from the ridge in a fourth leaves the '
+          'curve, qout=, hwout= and gapout= as they are without them',
+          got is not None and clean is not None and np.all(clean['c'] > 0) and
+          all(np.array_equal(got[k], clean[k]) for k in got),
+          p.stderr if got is None or clean is None else
+          str({k: np.nonzero(got[k] != clean[k])[0].tolist() for k in got}))
+    check('pickpanel nan: stderr counts the four samples and names the first in file order',
+          p.stderr == 'pickpanel: 4 panel samples are not finite and were left out of each '
+          'bin\'s median (the first at bin 3, velocity index 0, of panel 0)\n', repr(p.stderr))
+
+
 ## ---- zerocross ------------------------------------------------------
 ## the zero-crossing candidates of the Kilauea chain (docs/specs/
 ## crossing-heatmap-v1.md sect. 9). A correlation volume built in numpy
@@ -23483,6 +23596,7 @@ def main():
         test_eventmask(build, work)
         test_winselect(build, work)
         test_winselect_nan(build, work)
+        test_winselect_stalta_nan(build, work)
         test_deburst(build, work)
         test_psd(build, work)
         test_dispersion(build, work)
@@ -23525,6 +23639,7 @@ def main():
         test_pickpanel_refout(build, work)
         test_pickpanel_nfac(build, work)
         test_pickpanel_double(build, work)
+        test_pickpanel_nan(build, work)
         test_zerocross(build, work)
         test_zerocross_nonfinite(build, work)
         test_zerocross_lag_and_window(build, work)
