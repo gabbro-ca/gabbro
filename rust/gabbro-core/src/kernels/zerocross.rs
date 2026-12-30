@@ -426,7 +426,9 @@ pub struct Pairs {
 
 impl Pairs {
     /// The pairs of the stations `xy` (x and y of each, double) between
-    /// `dmin` and `dmax`; none is refused.
+    /// `dmin` and `dmax`; none is refused, and so is the first pair taken
+    /// whose separation is past the largest float, in which the crossings
+    /// are computed, as C refuses it.
     pub fn of(xy: &[f64], dmin: f64, dmax: f64) -> Result<Pairs> {
         let nrec = xy.len() / 2;
         let mut p = Pairs {
@@ -446,6 +448,13 @@ impl Pairs {
                 if d.is_nan() || d <= 0.0 {
                     p.same += 1;
                     continue;
+                }
+                if d > f64::from(f32::MAX) {
+                    bail!(
+                        "stations {i2} and {i3} of --recs are farther apart than the largest float, about 3.4e38 m, \
+                         in which the crossings are computed: --recs holds x and y in metres, and --dmax leaves out \
+                         longer pairs (--recs in the manual)"
+                    );
                 }
                 p.master.push(i3);
                 p.receiver.push(i2);
@@ -1410,6 +1419,39 @@ mod tests {
         assert_eq!(
             Pairs::of(&xy, 4.5, 4.9).unwrap_err().to_string(),
             "no pair between --dmin and --dmax"
+        );
+    }
+
+    #[test]
+    fn a_pair_past_the_largest_float_is_refused_unless_dmax_leaves_it_out() {
+        // the first far pair in the program's order is named: master 2,
+        // receiver 0; a separation whose hypot is inf is refused too,
+        // which the default dmax of inf does not leave out
+        let far = |i2: usize, i3: usize| {
+            format!(
+                "stations {i2} and {i3} of --recs are farther apart than the largest float, about 3.4e38 m, in \
+                 which the crossings are computed: --recs holds x and y in metres, and --dmax leaves out longer \
+                 pairs (--recs in the manual)"
+            )
+        };
+        let xy = [0.0, 0.0, 10.0, 0.0, 1e39, 0.0];
+        let e = Pairs::of(&xy, 0.0, f64::INFINITY).unwrap_err().to_string();
+        assert_eq!(e, far(0, 2));
+        let p = Pairs::of(&xy, 0.0, 1e3).unwrap();
+        assert_eq!(
+            (p.master, p.receiver, p.dist),
+            (vec![1], vec![0], vec![10.0])
+        );
+        let inf = [1e308, 0.0, -1e308, 0.0];
+        assert_eq!(
+            Pairs::of(&inf, 0.0, f64::INFINITY).unwrap_err().to_string(),
+            far(0, 1)
+        );
+        // the largest float itself is a separation taken
+        let top = [0.0, 0.0, f64::from(f32::MAX), 0.0];
+        assert_eq!(
+            Pairs::of(&top, 0.0, f64::INFINITY).unwrap().dist,
+            vec![f32::MAX]
         );
     }
 

@@ -6012,4 +6012,39 @@ mod tests {
             "--recs must be given"
         );
     }
+
+    #[test]
+    fn zerocross_refuses_a_double_recs_pair_past_the_largest_float() {
+        use crate::io::Sink;
+        use crate::io::rsf::{Layout, RsfOut};
+        // two stations 1e39 m apart in a double --recs, and a third 500 m
+        // from the first, which --dmax=1e3 keeps alone
+        let dir = std::env::temp_dir().join(format!("gb-zerocross-far-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let recs = dir.join("recs.rsf");
+        let mut out = RsfOut::create(Some(&recs), Layout::Packed).unwrap();
+        out.start(&Meta::of_shape(&[2, 3]), Dtype::F64).unwrap();
+        out.write_block(Block::F64(vec![0.0, 0.0, 1e39, 0.0, 500.0, 0.0]))
+            .unwrap();
+        out.finish().unwrap();
+        let e = zerocross_recs(&recs, 3, &Zerocross::default())
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            e,
+            "stations 0 and 1 of --recs are farther apart than the largest float, about 3.4e38 m, in which the \
+             crossings are computed: --recs holds x and y in metres, and --dmax leaves out longer pairs (--recs in \
+             the manual)"
+        );
+        let z = Zerocross {
+            dmax: 1e3,
+            ..Zerocross::default()
+        };
+        let (_, pairs) = zerocross_recs(&recs, 3, &z).unwrap();
+        assert_eq!(
+            (pairs.master, pairs.receiver, pairs.dist),
+            (vec![2], vec![0], vec![500.0])
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
