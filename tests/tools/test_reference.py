@@ -9835,6 +9835,75 @@ def test_winselect_nonfinite(build, work):
               f'{read_output(rout)} vs {want}, {read_output(kout)} vs {idx}, {p.stderr!r}')
 
 
+def ws_ratio_seq(rms, lta):
+    '''the stalta ratio as the tool sums it (docs/specs/qc-chain-v1.md
+    sect. 4): each box's finite rms summed in window order and divided
+    by their count m, or, where that sum is inf, big (s / m) for big the
+    box's largest finite rms and s the sum in window order of each rms
+    over big; nan where the rms is not finite'''
+    nw    = len(rms)
+    ratio = np.full(nw, np.nan)
+    for w in range(nw):
+        if not np.isfinite(rms[w]):
+            continue
+        box = [float(r) for r in rms[max(0, w - (lta - 1) // 2):min(nw, w + lta // 2 + 1)]
+               if np.isfinite(r)]
+        avg = 0.0
+        for r in box:
+            avg += r
+        if np.isinf(avg):
+            big, s = max(box), 0.0
+            for r in box:
+                s += r / big
+            avg = big * (s / len(box))
+        else:
+            avg /= len(box)
+        ratio[w] = rms[w] / avg if avg > 0.0 else 0.0
+    return ratio
+
+
+def test_winselect_stalta_overflow(build, work):
+    '''
+    Under stat=stalta the long-term average is the mean of the finite
+    rms of the box. A double window's rms can be finite and near the
+    largest double (its squares are summed again scaled), and the box's
+    sum then passed the range of double: the mean was inf and the ratio
+    rms/inf = 0, so a window of finite rms ranked quietest and was kept.
+    That sum is now taken again scaled by the box's largest rms; a box
+    whose sum does not pass the range keeps its bytes.
+    '''
+    nw, lta = 12, 5
+    axes = [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None),
+            rsf.Axis(nw, 1.0, 0.0, None, None)]
+    src  = work / 'wsov_in.rsf'
+    out, kout, rout = (work / f'wsov_{k}.rsf' for k in ('out', 'idx', 'stat'))
+    for tag, amp in (('near 1e308', 1e307 * (6.0 + (5 * np.arange(nw)) % nw)),
+                     ('of 1 to 6.5 [control]', 1.0 + 0.5 * ((5 * np.arange(nw)) % nw))):
+        ## each window [a, -a, a, -a], whose rms is a to the bit
+        arr = np.stack([[[a, -a, a, -a]] for a in amp]).astype('=f8')
+        write_double(src, arr, axes)
+        ratio = ws_ratio_seq(amp, lta)
+        idx   = np.nonzero(ratio <= np.percentile(ratio, 50))[0]
+        with np.errstate(over='ignore'):
+            sums = [np.sum(amp[max(0, w - (lta - 1) // 2):min(nw, w + lta // 2 + 1)]) for w in range(nw)]
+        if tag.startswith('near'):
+            check('winselect stalta overflow [control] every box of the windows near 1e308 sums '
+                  'past the range of double, each rms finite',
+                  np.all(np.isfinite(amp)) and np.all(np.isinf(sums)), str(sums))
+        else:
+            check('winselect stalta overflow [control] no box of the windows of 1 to 6.5 sums past '
+                  'the range of double', np.all(np.isfinite(sums)), str(sums))
+        p = run(build, 'winselect', 'stat=stalta', f'lta={lta}', 'keep=50', f'keepout={kout}',
+                f'rmsout={rout}', src, out=out)
+        got = read_output(rout) if p.returncode == 0 else None
+        check(f'winselect stat=stalta on double windows of rms {tag}: rmsout= is the ratio numpy '
+              'sums in window order, to the bit, none of it 0, the windows kept by it, and nothing '
+              'is said', got is not None and p.stderr == '' and np.array_equal(got, ratio) and
+              np.all(got > 0) and np.array_equal(read_output(kout), idx),
+              f'exit {p.returncode}: {p.stderr!r}' if got is None else
+              f'{got} vs {ratio}, {read_output(kout)} vs {idx}, {p.stderr!r}')
+
+
 def test_winselect(build, work):
     rng = np.random.default_rng(20260916)
     n1, n2 = 50, 4
@@ -24165,6 +24234,7 @@ def main():
         test_winselect_nan(build, work)
         test_winselect_stalta_nan(build, work)
         test_winselect_nonfinite(build, work)
+        test_winselect_stalta_overflow(build, work)
         test_deburst(build, work)
         test_psd(build, work)
         test_dispersion(build, work)
