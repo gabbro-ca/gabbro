@@ -18,7 +18,7 @@ use clap::ArgMatches;
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use gabbro_core::io::any::reads_store;
 use gabbro_core::io::{Block, Nans, Reader, Sink, Source};
-use gabbro_core::kernels::winselect::{Select, Stat, rms_each};
+use gabbro_core::kernels::winselect::{Select, Stat, left_out_note, rms_each};
 use gabbro_core::pipeline::steps::{self, Windows};
 use gabbro_core::pipeline::{Step, side};
 use gabbro_core::{Axis, Dtype, Error, Meta, Result, bail};
@@ -49,7 +49,12 @@ const HOLD_BYTES: u64 = 64 << 20;
                   floor(lta/2) for window w, clipped at the ends of the volume: centred for an odd --lta, and \
                   with one more window after than before for an even one. A window is thus judged against its \
                   own hour rather than the whole input: the level then applies to that ratio, and a quiet hour \
-                  keeps every window while a noisy one may keep none. --drop names an int file of window \
+                  keeps every window while a noisy one may keep none. A window holding a sample that is not \
+                  finite (nan or inf) has a nan statistic under either --stat (nan in --rmsout): it is never \
+                  kept, it is left out of the level and of its neighbours' long-term averages, and stderr \
+                  counts such windows. The squares of a double window past the range of double are summed \
+                  again scaled by its largest magnitude, so only a sample that is not finite leaves a window \
+                  out. --drop names an int file of window \
                   indices left out before the level is set, and never kept. --rmsout writes the statistic the \
                   selection used, rms or ratio, one per window in input order, before any refusal, so the \
                   diagnostic outlives a run that keeps nothing; keeping nothing is refused. An axis beyond 3 \
@@ -518,7 +523,11 @@ impl ToolArgs for Args {
                 &files,
             )?;
         }
-        out.finish()
+        out.finish()?;
+        if let Some(note) = left_out_note(&stat, &drop) {
+            eprintln!("winselect: {note}");
+        }
+        Ok(())
     }
 }
 
