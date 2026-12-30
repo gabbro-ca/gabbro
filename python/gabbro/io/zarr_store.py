@@ -13,9 +13,10 @@
 ChunkStore: the hypercube on Zarr v3, chunked and compressed.
 
 One store is one Zarr v3 array holding exactly what one RSF file
-holds: the samples, the axes (numbers as the positional decimal
-strings of ADR 0006), the free keys, and the provenance lines, all
-under a single attribute named after the project. The mapping and
+holds: the samples, the axes (numbers as JSON numbers that read back
+as the same double), the free keys (a bare number a JSON number,
+anything else a string), and the provenance lines, all under a
+single attribute named after the project. The mapping and
 its round-trip guarantee are docs/specs/chunkstore-v1.md; RSF stays
 the canonical interchange format, and this backend is where chunked
 access, compression, and object stores live (PLAN sect. 4.4).
@@ -35,15 +36,27 @@ so the core package works without it and the converter names it
 when a zarr pair is asked for without it installed.
 '''
 import json
+import math
+import numbers
+import re
 import warnings
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
 
-from .rsf import Axis, RsfError, _fmt
+from ..header import Bare, is_bare
+from .rsf import INT64_MAX, Axis, RsfError
 
-PKG = __name__.split('.')[0]
-STORE_VERSION = 1
+PKG           = __name__.split('.')[0]
+STORE_VERSION = 2
+INT64_MIN     = -INT64_MAX - 1
+
+## a bare value the store holds as a json number: an integer as its
+## digits, or a float laid out positionally with a decimal point (the
+## spec, The mapping)
+_INT   = re.compile(r'-?(0|[1-9][0-9]*)')
+_FLOAT = re.compile(r'-?(0|[1-9][0-9]*)\.[0-9]+')
 
 
 def _zarr():
@@ -57,10 +70,19 @@ def _zarr():
     return zarr
 
 
+def _json_float(x):
+    '''a float as JSON: a number, or for the values JSON has no number
+    for, the strings zarr uses for them (the spec, The mapping).'''
+    x = float(x)
+    if math.isfinite(x):
+        return x
+    return 'NaN' if math.isnan(x) else 'Infinity' if x > 0 else '-Infinity'
+
+
 def _axes_meta(axes):
     out = []
     for a in axes:
-        entry = {'d': _fmt(a.d), 'o': _fmt(a.o)}
+        entry = {'d': _json_float(a.d), 'o': _json_float(a.o)}
         if a.label is not None:
             entry['label'] = str(a.label)
         if a.unit is not None:
@@ -71,8 +93,10 @@ def _axes_meta(axes):
 
 def _axes_from_meta(path, shape, meta):
     '''axes in RSF order from the reversed shape and the attribute
-    entries; a bare array gets the RSF defaults (spec). an entry that
-    does not parse is a refusal by name, not a traceback.'''
+    entries; a bare array gets the RSF defaults (spec). an axis number
+    is a JSON number or a string: "NaN", "Infinity" or "-Infinity", or
+    a decimal string of version 1 ("nan" and "inf" among them). an
+    entry that does not parse is a refusal by name, not a traceback.'''
     ns = tuple(reversed(shape))
     entries = (meta or {}).get('axes', [])
     axes = []
@@ -91,19 +115,73 @@ def _axes_from_meta(path, shape, meta):
     return tuple(axes)
 
 
+def _spelled(x):
+    '''a float as the store's rule spells one: the shortest digits that
+    read back as it, positionally, with .0 when it holds a whole
+    number (0.004, 2.0, -0.0).'''
+    r = repr(x)
+    if 'e' in r:
+        r = format(Decimal(r), 'f')
+    return r if '.' in r else r + '.0'
+
+
+def _bare_number(tok):
+    '''the number a bare header token is, when it is spelled as the
+    writer spells that number: an int within int64 or a float; None
+    for any other token (0.50, 1e5, 007, -0, y), which is text.'''
+    if _INT.fullmatch(tok) and tok != '-0':
+        n = int(tok)
+        return n if INT64_MIN <= n <= INT64_MAX else None
+    if _FLOAT.fullmatch(tok) and _spelled(float(tok)) == tok:
+        return float(tok)
+    return None
+
+
+def _key_json(v):
+    '''a free key's value as the store holds it (spec, The mapping):
+    a JSON number for a bare value spelled as a number and for a
+    number a tool set, a string for anything else.'''
+    if is_bare(v):
+        n = _bare_number(v)
+        return str(v) if n is None else n
+    if isinstance(v, numbers.Integral) and not isinstance(v, bool):
+        n = int(v)
+        return n if INT64_MIN <= n <= INT64_MAX else str(n)
+    if isinstance(v, numbers.Real) and not isinstance(v, bool):
+        return _json_float(v)
+    return str(v)
+
+
+def _key_value(path, k, v):
+    '''a free key's value from the store: a string as itself, written
+    quoted again; a JSON number as a Bare of its digits, an integer's
+    or a float's with its decimal point (2.0), written bare; anything
+    else a refusal by name, since an RSF header holds strings and
+    numbers only.'''
+    if isinstance(v, str):
+        return v
+    if isinstance(v, int) and not isinstance(v, bool):
+        if INT64_MIN <= v <= INT64_MAX:
+            return Bare(str(v))
+        what = f'the integer {v}, past a signed 64-bit one'
+    elif isinstance(v, float) and math.isfinite(v):
+        return Bare(_spelled(v))
+    elif isinstance(v, float):
+        what = f'{v}, which JSON has no number for'
+    else:
+        what = f'a {type(v).__name__}'
+    raise RsfError(f'{path}: key {k}= holds {what}, not a string or a '
+                   f'number; not a store this reader wrote (see '
+                   f'docs/specs/chunkstore-v1.md, The mapping)')
+
+
 def _keys_from_meta(path, meta):
-    '''the free keys, each a string (spec); anything else is a
-    refusal by name, since the RSF header it would go to holds
-    strings and numbers only.'''
+    '''the free keys, each a str: a Bare for a JSON number (spec).'''
     keys = (meta or {}).get('keys', {})
     if not isinstance(keys, dict):
         raise RsfError(f'{path}: the {PKG} attribute keys is not a '
                        f'mapping; not a store this reader wrote')
-    for k, v in keys.items():
-        if not isinstance(v, str):
-            raise RsfError(f'{path}: key {k}= holds a {type(v).__name__}, '
-                           f'not a string; not a store this reader wrote')
-    return dict(keys)
+    return {k: _key_value(path, k, v) for k, v in keys.items()}
 
 
 def _history_from_meta(path, meta):
@@ -253,7 +331,7 @@ class ChunkWriter:
         self._arr.attrs[PKG] = {
             'store': STORE_VERSION,
             'axes': _axes_meta(self.axes),
-            'keys': {str(k): str(v) for k, v in (keys or {}).items()},
+            'keys': {str(k): _key_json(v) for k, v in (keys or {}).items()},
             'history': ([history] if isinstance(history, str)
                         else list(history or [])),
             ## false until close, so a reader can tell a run that died

@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-12-27 23:40 MST
+Updated 2026-12-28 19:11 MST
 
 **Changed 2026-12-27 22:08 MST, issue #708: a tool that copies a
 header writes each free key as it was read, bare or quoted.** `put
@@ -133,8 +133,11 @@ renumbers as its axis moves (`coord_<name>_axis`, written bare), while
 one whose axis does not move is copied as read (`coord_lat_axis=02`
 stays `02`), and so is a key a tool writes under a name of its own
 from the input's text (`record_epoch1`, `mseed_ids`, quoted). A trip
-through a chunk store is not a copy: the store keeps each free key as
-a string (`chunkstore-v1.md`), and the key comes back quoted. Each
+through a chunk store is not a copy: the store holds a bare number in
+the writer's spelling as a JSON number, which comes back bare, and any
+other value as a string, which comes back quoted (`chunkstore-v1.md`;
+amended 2026-12-28 18:58 MST, issue #724, when every key was a
+string and came back quoted). Each
 reader keeps whether a value was bare: the C reader
 records it on the handle, and the python reader gives such a value as
 `gabbro.header.Bare`, a `str` of the same text, which the writer

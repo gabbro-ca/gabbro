@@ -131,6 +131,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0978f7c2` (2026-12-29) Merge fix-nonfinite-rank: pickpanel and winselect: an inf is left out as a nan is, by every comparison of either picker and under either stat (#744)
+- `5d21c9d8` (2026-12-29) Merge fix-nan-rank: pickpanel and winselect: a nan is left out of a bin's median and of a window's long-term average, so it adds no pick and is never kept (#734)
+- `6f9c82f2` (2026-12-29) Merge fix-store-bare-keys: io: a zarr store is version 2, as the Rust core writes it, so a bare key comes back bare (#733)
 - `3c4efbf4` (2026-12-28) Merge fix-early-interrupt: flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on (#738)
 - `f993f6921` (2026-12-28) ttfield: a cube spacing of inf, and a station whose near-field box doubles cannot hold, are refused before any index is cast (#720)
 - `53c8f3ac` (2026-12-28) fbpick: a window longer than the trace, a t0= or an o1 not finite are refused, and a far guide is placed while a double (#720)
@@ -144,9 +147,17 @@ Newest entries appear at the top of each section.
 - `f32c1f84` (2026-12-28) spike: a k= position past int, or nan, is refused before it is cast (#720)
 - `7da795e6` (2026-12-28) Merge fix-seam-root: check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are (#737)
 - `ed10d286` (2026-12-28) Merge fix-pythonpath-sep: launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback (#736)
+- `dc9a661a` (2026-12-28) pickpanel: an inf is left out as a nan is, every comparison of a sample passes over one that is not finite, and method=guided counts them too (#717)
+- `b5fc1eb6` (2026-12-28) winselect: a window holding an inf is left out as a nan one is, and a double window's squares past the range of double are summed again scaled (#718)
+- `58c4b9f8a` (2026-12-28) winselect: under stat=stalta a nan window's ratio is nan and is left out of its neighbours' means, so it is never kept (#718)
+- `2d5883120` (2026-12-28) pickpanel: a nan is left out of its bin's median and maximum, so it adds or removes no pick (#717)
+- `5242dc284` (2026-12-28) chunkstore-v1: version 2 as the rust branch's copy says it, written by the python writer too, and the .0 decided (#724)
+- `8c70c635f` (2026-12-28) io: a zarr store is version 2 as the rust spec defines it, and a float comes back with its .0 (#724)
+- `08700a643` (2026-12-28) flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on
+- `d9aa0c9e7` (2026-12-28) chunkstore-v1: a store holds a bare number in the writer's spelling as a JSON number, and any other value as a string (#724)
+- `2b793d556` (2026-12-28) io: a zarr store holds a bare number as a JSON number, so a bare key comes back bare (#724)
 - `903f8686e` (2026-12-28) launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback
 - `6ba011c14` (2026-12-28) check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are
-- `08700a643` (2026-12-28) flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on
 - `03b79668` (2026-12-28) Merge macos-rerun-each-attempt: ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass (#732)
 - `d8e9dfb5` (2026-12-28) Merge fix-spray-stale-keys: spray: a key past the last axis moves up too, so no two take one name (#729)
 - `a0296664` (2026-12-28) Merge fix-zerocross: zerocross and pickheatmap: a zero lag past axis 1 is refused, a ratio window past the trace holds no peak, and no pick is below reflo= (#728)

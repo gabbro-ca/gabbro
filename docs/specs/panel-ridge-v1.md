@@ -1,6 +1,6 @@
 # The continuity-tracked ridge of a panel: spec, v1
 
-Updated 2026-12-18 17:02 MST
+Updated 2026-12-28 21:27 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -53,7 +53,8 @@ bin. A parameter of the other method is refused rather than ignored
 
 This section pins one panel's ridge. Let $B_{k,i} \ge 0$ be the
 panel at bin $k$ and velocity $c_i$, $\tilde B_{k,i}$ its value over
-the bin's maximum, $m_k$ the bin's median, and $\ell_i = \ln c_i$.
+the bin's maximum, $m_k$ the bin's median, both of the bin's finite
+samples (item 7), and $\ell_i = \ln c_i$.
 
 1. **The states** of bin $k$ are the interior local maxima ($B_{k,i} \ge$
    both neighbours, $B_{k,i} > 0$), at least `edge=` samples
@@ -85,6 +86,21 @@ the bin's maximum, $m_k$ the bin's median, and $\ell_i = \ln c_i$.
 6. **The second ridge** (`ridge=2`) is the same search with the bins
    of the first left without states, so it is seeded at the strongest
    state outside them; `f0=` seeds the first only.
+7. **A sample that is not finite** (nan, inf or -inf). *Added
+   2026-12-28 21:27 MST, issue #717, on the maintainer's instruction of
+   2026-12-28 ("fix winselect, pickpanel, and the panel ridge spec").*
+   It is left out of its bin: out of the bin's median $m_k$ and
+   maximum, which are of the bin's finite samples ($m_k$ is nan in a
+   bin with none, which then has no state); it is never a state or the
+   seed; and where a state is compared with its neighbours (item 1),
+   and where its prominence and half-width are walked, it is passed
+   over, each step taking the nearest finite sample past it. Under
+   `method=guided` it is never a bin's maximum. Under either method
+   stderr counts such samples and names the first in file order, in
+   one line:
+
+       pickpanel: 1 panel sample is not finite and was left out (bin 2, velocity index 40, of panel 0)
+       pickpanel: 4 panel samples are not finite and were left out (the first at bin 3, velocity index 0, of panel 0)
 
 ## 4. Out of scope, on purpose
 
@@ -183,3 +199,6 @@ sect. 9.4 and the captions of Figure 9.5 for what it was run on.
   (issue #471, decided on the maintainer's rules 2026-12-13): a double
   panel is read in double, and the curve, `qout=` and `hwout=` are
   written as double; a binary32 panel is read and written as before.*
+  *Changed 2026-12-28 21:27 MST (issue #717): the median is of the bin's finite
+  samples, numpy's median of those, where numpy's of the whole bin is
+  nan when the bin holds a nan (sect. 3 item 7).*
