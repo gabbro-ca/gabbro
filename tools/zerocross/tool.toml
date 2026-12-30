@@ -124,7 +124,7 @@ refuses = true
 name = "recs"
 type = "string"
 file = "in"
-doc  = "station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given; a pair farther apart than the largest float, about 3.4e38 m, is refused unless dmax= leaves it out"
+doc  = "station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given; a pair whose distance r, 2 pi fmax= r or r over d1 passes half the largest float, about 1.7e38, is refused unless dmax= leaves it out"
 
 [[param]]
 name = "block"

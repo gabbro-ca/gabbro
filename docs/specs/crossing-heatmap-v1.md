@@ -1,6 +1,6 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-12-29 23:18 MST
+Updated 2026-12-29 23:42 MST
 
 **Changed 2026-12-14 00:14 MST (issue #471, decided on the maintainer's rules
 2026-12-13): `zerocross` takes a double volume, read as float.** A
@@ -516,6 +516,20 @@ named in the order of the pair ($i_2 < i_3$):
     zerocross: stations 0 and 2 of recs= are farther apart than the largest float, about 3.4e38 m, in which the crossings are computed: recs= holds x and y in metres, and dmax= leaves out longer pairs (recs= in the manual)
 
 A pair that `dmax=` leaves out is not refused.
+
+*Added 2026-12-29 23:42 MST, on the maintainer's instruction of 2026-12-29 ("fix the
+five noticed issues").* A pair just under the largest float still
+wrote inf velocities: a dot's velocity is $\omega r / z_g$ and the
+group velocity $r / (k\,\Delta t)$, both in binary32, and $\omega r$
+or $r/\Delta t$ passed the largest float first (a pair $10^{38}$ m
+apart under `smin=0` gave every dot inf). The bound is now on the
+double $r$ in the first pass over the pairs: $r$, $2\pi\,$`fmax=`$\,r$
+and $r/d_1$ must each be at most half the largest float, a margin so
+that the float rounding of $\omega$, $r$ and $\Delta t$ cannot pass it.
+`fmax=` below Nyquist and $d_1$ in binary32's normal range are refused
+before that pass. The line above becomes:
+
+    zerocross: stations 0 and 2 of recs= are too far apart for velocities in float: their distance r must keep r, 2 pi fmax= r and r over d1 below half the largest float, about 1.7e38, or a velocity of the pair is inf; recs= holds x and y in metres, and dmax= leaves out longer pairs (recs= in the manual)
 
 ### 9.2 One pair, pinned
 
