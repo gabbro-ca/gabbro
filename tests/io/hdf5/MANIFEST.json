@@ -1,0 +1,12 @@
+{
+  "generator": "tests/io/hdf5/make_fixtures.py",
+  "generated": "2026-12-30 00:47 MST",
+  "h5py": "3.15.1",
+  "hdf5": "1.14.5",
+  "numpy": "2.4.6",
+  "contents": "tests/io/hdf5/fixture_def.py",
+  "sha256": {
+    "library.h5": "e35de1ff0b2c74d2e43863fcd2163a871da924db499004125d7587858a347955",
+    "matlab73.mat": "515319c8656f882550719104f5d87976dcc1a25cf5f0da9b0f3577312195e747"
+  }
+}

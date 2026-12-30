@@ -601,7 +601,9 @@ static const gb_example examples_clip[] = {
 static const gb_param params_convert[] = {
     { "from",    "enum",   NULL,
       "the input format: rsf, segy, su, zarr, mseed (miniSEED, read "
-      "only, into rsf), or segd (SEG-D, read only, into rsf)", "rsf,segy,su,zarr,mseed,segd", NULL },
+      "only, into rsf), segd (SEG-D, read only, into rsf), or hdf5 "
+      "(HDF5 of the first file layout, a MATLAB 7.3 MAT-file among "
+      "them, read only, into rsf)", "rsf,segy,su,zarr,mseed,segd,hdf5", NULL },
     { "to",      "enum",   NULL,
       "the output format: rsf, segy, su, or zarr", "rsf,segy,su,zarr", NULL },
     { "hdr",     "string", NULL,
@@ -675,27 +677,35 @@ static const gb_param params_convert[] = {
       "their numbers; unset, every one. traces share axis 1, so "
       "channel sets that differ in sample count, interval or first "
       "sample are converted apart", NULL, NULL },
+    { "dataset", "string", NULL,
+      "reading hdf5: the dataset to convert, by its path in the "
+      "file (gather, or group/name); unset, the one dataset that "
+      "can be read, and a file with more is refused with their "
+      "names, shapes and types. whole numbers and IEEE floats are "
+      "read, stored whole or in chunks, deflate and shuffle undone; "
+      "the samples keep their type where rsf has it (float32, "
+      "float64, int32, int16, uint8)", NULL, NULL },
 };
 static const char desc_convert[] =
     "One converter, every pair named: from= and to= say what the\n"
     "input is and what the output becomes, and a pair nobody wrote is\n"
-    "an error, never a guess from a file extension. The pairs today\n"
-    "join rsf with segy, with su, and with zarr, and segy with zarr,\n"
-    "and miniSEED is read into rsf; both ends are named seekable\n"
-    "files (a zarr store is a directory), never pipes. The conversion\n"
-    "rules, the byte-identical round trips they guarantee, and every\n"
-    "refusal are stated in the SEG-Y header convention and ChunkStore\n"
-    "specs, which this tool implements; SU is the same trace layout\n"
+    "an error, never a guess from a file extension. The pairs join\n"
+    "rsf with segy, su and zarr, and segy with zarr, and miniSEED,\n"
+    "SEG-D and HDF5 are read into rsf; both ends are named seekable\n"
+    "files (a zarr store is a directory), never pipes. The rules, the\n"
+    "byte-identical round trips they guarantee, and every refusal are\n"
+    "in the SEG-Y header convention and ChunkStore\n"
+    "specs; SU is the same trace layout\n"
     "with no reel header, native endian, floats only, and a zarr\n"
     "store carries one cube with its axes, keys, and history, chunked\n"
     "(chunk=, RSF axis order) and compressed.\n"
     "\n"
-    "Reading SEG-Y produces the data cube (samples on axis 1, traces\n"
+    "Reading SEG-Y produces the cube (samples on axis 1, traces\n"
     "in file order on axis 2) and demands hdr=, a destination for the\n"
     "92-row trace header table, or hdr=none to state the headers are\n"
     "dropped. A trace of more than 65535 samples is stated by rev 2.0's\n"
-    "32-bit count; a rev 0 or rev 1 file holds only 16 bits, which its\n"
-    "writer clips at 65535, and ns= gives the length such a file cannot\n"
+    "32-bit count; a rev 0 or rev 1 file holds 16 bits, clipped at\n"
+    "65535 by its writer, and ns= gives the length such a file cannot\n"
     "state. f2= and n2= read only those traces; start= and end= (UTC)\n"
     "only the traces their times put in that window, joined\n"
     "into one trace from start= to before end=, epoch1 its first\n"
@@ -711,11 +721,10 @@ static const char desc_convert[] =
     "row of a table given with hdr= goes to its bytes by its name\n"
     "(key<k>), whatever the order of the rows; a table with no names\n"
     "is taken in the fixed order of the specification, in one line\n"
-    "that says so, and one with some names missing is refused. The\n"
-    "implementation lives in the python package, so this command needs\n"
-    "a python3 with numpy on PATH. The cube passes through numpy: a\n"
-    "memory-mapped read where the format allows, copied where samples\n"
-    "are converted.\n"
+    "that says so, and one with some names missing is refused. It\n"
+    "runs in the python package, so it needs a python3 with numpy on\n"
+    "PATH. The cube passes through numpy: memory-mapped where the\n"
+    "format allows, copied where samples are converted.\n"
     "\n"
     "Reading miniSEED (versions 2 and 3; int16, int32, float32,\n"
     "float64, Steim-1 and Steim-2, either byte order) writes one trace\n"
@@ -723,17 +732,17 @@ static const char desc_convert[] =
     "2, time on axis 1: d1 the sample interval, o1 0, and epoch1 the\n"
     "UTC time of the first sample. A channel's records are joined only\n"
     "where each starts within half a sample of the end of the one\n"
-    "before: a gap or an overlap is refused in one sentence that names\n"
-    "it, and so are a channel whose record times stray more than one\n"
-    "sample from the grid of its first sample, naming the first record\n"
-    "that far off, and channels that differ in interval, first sample or\n"
+    "before: a gap or an overlap is refused by name, and so are a\n"
+    "channel whose record times stray more than one sample from the\n"
+    "grid of its first sample (the first such record named) and\n"
+    "channels that differ in interval, first sample or\n"
     "length; channel= picks the ones to convert. fill= joins across a\n"
-    "gap instead, its samples set to the value fill= names, so the\n"
-    "channel comes out as one regular trace; the mseed_gaps key lists\n"
+    "gap instead, its samples set to that value, so the\n"
+    "channel is one regular trace; the mseed_gaps key lists\n"
     "each gap filled (first sample+count@channel) and mseed_fill the\n"
     "value, and an overlap is still refused. Integers stay integers\n"
-    "when the value is a whole number they hold. The rules are in the\n"
-    "miniSEED spec, docs/specs/mseed-v1.md.\n"
+    "when the value is a whole number they hold. The rules are in\n"
+    "docs/specs/mseed-v1.md.\n"
     "\n"
     "Reading SEG-D (revisions 1, 2.0, 2.1, 3.0 and 3.1; one\n"
     "demultiplexed record of format 8058, 8038 or 8036, and in revision 3\n"
@@ -746,12 +755,17 @@ static const char desc_convert[] =
     "hdr= is demanded as for SEG-Y: a 17-row table of the trace\n"
     "headers, the receiver line and point among them. chanset= picks\n"
     "the channel sets when they differ in length or interval. The\n"
-    "rules and refusals are in docs/specs/segd-v1.md.\n";
+    "rules are in docs/specs/segd-v1.md.\n"
+    "\n"
+    "Reading HDF5 (docs/specs/hdf5-v1.md; MATLAB 7.3 files too) writes\n"
+    "the dataset dataset= names, its last axis on axis 1 and every\n"
+    "axis d=1, o=0, since the file states no sampling.\n";
 static const char *const usage_convert[] = {
     "" GB_CLI_PREFIX "convert from=segy to=rsf line.sgy line.rsf hdr=hdr.rsf",
     "" GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy hdr=hdr.rsf",
     "" GB_CLI_PREFIX "convert from=mseed to=rsf day.mseed day.rsf",
     "" GB_CLI_PREFIX "convert from=segd to=rsf rec.sgd rec.rsf hdr=hdr.rsf",
+    "" GB_CLI_PREFIX "convert from=hdf5 to=rsf gather.mat gather.rsf dataset=gather",
 };
 static const gb_input inputs_convert[] = {
     { "line.sgy", "one", "any",
@@ -784,6 +798,10 @@ static const gb_example examples_convert[] = {
       "" GB_CLI_PREFIX "spike n1=1500 d1=0.04 n2=3 d2=1 mag=0 pack=y |\n" GB_CLI_PREFIX "math result=\"1000*x2+floor(25*x1+0.5)\" > min.rsf &&\n" GB_CLI_PREFIX "spike n1=92 d1=1 n2=3 d2=1 mag=0 pack=y |\n" GB_CLI_PREFIX "math result=\"2025*(floor((x1-59)/99)-floor((x1-60)/99))\\\n+227*(floor((x1-60)/99)-floor((x1-61)/99))\\\n+16*(floor((x1-61)/99)-floor((x1-62)/99))\\\n+(50+x2)*(floor((x1-62)/99)-floor((x1-63)/99))\\\n+4*(floor((x1-64)/99)-floor((x1-65)/99))\" | " GB_CLI_PREFIX "dd type=int > th.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=segy min.rsf min.sgy hdr=th.rsf &&\n" GB_CLI_PREFIX "convert from=segy to=rsf min.sgy w.rsf hdr=none pack=y \\\n    start=2025-08-15T16:50:59.92Z end=2025-08-15T16:51:00.08Z &&\n" GB_CLI_PREFIX "disfil < w.rsf",
       "0: 1498 1499 1000 1001", 0,
       NULL, NULL },
+    { "A file that is not HDF5 is refused by what it lacks",
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 pack=y > not.h5 &&\n" GB_CLI_PREFIX "convert from=hdf5 to=rsf not.h5 out.rsf",
+      "convert: not.h5: no HDF5 signature at byte 0, 512, 1024 or any doubling of it: the file is not an HDF5 file (docs/specs/hdf5-v1.md sect. 2)", 1,
+      NULL, NULL },
     { "Dropping trace headers is a choice, not an accident",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 pack=y > line2.rsf &&\n" GB_CLI_PREFIX "convert from=rsf to=segy line2.rsf line2.sgy &&\n" GB_CLI_PREFIX "convert from=segy to=rsf line2.sgy back2.rsf",
       "convert: reading SEG-Y drops nothing quietly: name a header table destination with hdr=table.rsf, or hdr=none to state that the trace headers are dropped", 1,
@@ -803,6 +821,7 @@ static const char *const refs_convert[] = {
     "SEG, 2015, SEG-D, Rev 3.1, by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.",
     "IERS, 2016, Bulletin C 52: International Earth Rotation and Reference Systems Service, Paris Observatory.",
     "IERS, 2026, Bulletin C 72: International Earth Rotation and Reference Systems Service, Paris Observatory.",
+    "HDFGroup, 2026, HDF5 File Format Specification Version 3.0, by The HDF Group: https://support.hdfgroup.org/documentation/hdf5/latest/_f_m_t3.html.",
 };
 
 static const gb_param params_convolve[] = {

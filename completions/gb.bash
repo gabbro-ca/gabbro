@@ -27,7 +27,7 @@ _gb_params() {
     beamsteer) echo "recs= pmax= np= fmin= fmax= ref= stack=" ;;
     cat) echo "axis=" ;;
     clip) echo "clip= lower= upper=" ;;
-    convert) echo "from= to= hdr= text= xtext= bin= format= endian= d1= ns= f2= n2= start= end= chunk= channel= fill= chanset=" ;;
+    convert) echo "from= to= hdr= text= xtext= bin= format= endian= d1= ns= f2= n2= start= end= chunk= channel= fill= chanset= dataset=" ;;
     convolve) echo "" ;;
     correlate) echo "maxlag= minlag=" ;;
     cp) echo "" ;;
@@ -126,7 +126,7 @@ _gb_choices() {
     attr:want) echo "want=rms want=mean want=norm want=variance want=stddev want=min want=max want=nonzero want=total" ;;
     backproject:sign) echo "sign=1 sign=-1 sign=both" ;;
     bandpass:design) echo "design=cascade design=band" ;;
-    convert:from) echo "from=rsf from=segy from=su from=zarr from=mseed from=segd" ;;
+    convert:from) echo "from=rsf from=segy from=su from=zarr from=mseed from=segd from=hdf5" ;;
     convert:to) echo "to=rsf to=segy to=su to=zarr" ;;
     convert:endian) echo "endian=big endian=little" ;;
     dd:type) echo "type=float type=complex type=int type=uchar type=double type=short" ;;
