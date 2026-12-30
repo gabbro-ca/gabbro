@@ -136,6 +136,8 @@ Newest entries appear at the top of each section.
 - `3c4efbf4` (2026-12-28) Merge fix-early-interrupt: flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on (#738)
 - `7da795e6` (2026-12-28) Merge fix-seam-root: check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are (#737)
 - `ed10d286` (2026-12-28) Merge fix-pythonpath-sep: launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback (#736)
+- `dc9a661a` (2026-12-28) pickpanel: an inf is left out as a nan is, every comparison of a sample passes over one that is not finite, and method=guided counts them too (#717)
+- `b5fc1eb6` (2026-12-28) winselect: a window holding an inf is left out as a nan one is, and a double window's squares past the range of double are summed again scaled (#718)
 - `58c4b9f8a` (2026-12-28) winselect: under stat=stalta a nan window's ratio is nan and is left out of its neighbours' means, so it is never kept (#718)
 - `2d5883120` (2026-12-28) pickpanel: a nan is left out of its bin's median and maximum, so it adds or removes no pick (#717)
 - `5242dc284` (2026-12-28) chunkstore-v1: version 2 as the rust branch's copy says it, written by the python writer too, and the .0 decided (#724)

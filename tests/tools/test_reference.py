@@ -9751,6 +9751,90 @@ def test_winselect_stalta_nan(build, work):
           p.returncode == 0 and p.stderr == '', repr(p.stderr))
 
 
+def ws_ratio(rms, lta):
+    '''the stalta ratio of each window, nan where the rms is not finite,
+    each box's mean over the windows of finite rms'''
+    nw    = len(rms)
+    ratio = np.full(nw, np.nan)
+    for w in range(nw):
+        box = rms[max(0, w - (lta - 1) // 2):min(nw, w + lta // 2 + 1)]
+        if np.isfinite(rms[w]):
+            ratio[w] = rms[w] / box[np.isfinite(box)].mean()
+    return ratio
+
+
+def test_winselect_nonfinite(build, work):
+    '''
+    An inf is left out as a nan is (the follow-up to issue #718). A
+    window holding an inf has rms inf: under stat=stalta every box
+    holding it had mean inf, so its neighbours' ratio was 0 and they
+    ranked quietest and were kept; under stat=rms its statistic was inf,
+    counted nowhere, and keep=100 kept it. Its statistic is nan under
+    either stat. A double window of finite samples whose squares pass
+    the range of double has the rms they give, summed again scaled by
+    the largest magnitude, so it is ranked and nothing is said.
+    '''
+    nw, lta = 12, 5
+    amp  = 1.0 + 0.5 * ((5 * np.arange(nw)) % nw)
+    axes = [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None),
+            rsf.Axis(nw, 1.0, 0.0, None, None)]
+    src  = work / 'wsnf_in.rsf'
+    out, kout, rout = (work / f'wsnf_{k}.rsf' for k in ('out', 'idx', 'stat'))
+    for bad, val, say in (([5], [np.inf], 'winselect: 1 window holds a sample that is not finite '
+                           'and was left out (window 5)\n'),
+                          ([5, 6], [np.inf, -np.inf], 'winselect: 2 windows hold a sample that is '
+                           'not finite and were left out (the first is window 5)\n')):
+        arr = np.stack([[[a, -a, a, -a]] for a in amp]).astype('=f4')
+        arr[bad, 0, 1] = val
+        write_input(src, arr, axes)
+        rms   = np.sqrt(np.mean(arr.astype('=f8') ** 2, axis=(1, 2)))
+        ratio = ws_ratio(rms, lta)
+        idx   = np.nonzero(ratio <= np.percentile(ratio[np.isfinite(ratio)], 50))[0]
+        p = run(build, 'winselect', 'stat=stalta', f'lta={lta}', 'keep=50', f'keepout={kout}',
+                f'rmsout={rout}', src, out=out)
+        check(f'winselect stat=stalta with inf windows {bad} runs', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            check(f'winselect stat=stalta never keeps inf windows {bad}, and keeps the windows '
+                  'their neighbours rank over the other windows of their box',
+                  not set(bad) & set(idx) and np.array_equal(read_output(kout), idx),
+                  f'{read_output(kout)} vs {idx}')
+            check(f'winselect stat=stalta rmsout= is nan at inf windows {bad}, and each other the '
+                  'rms over the mean of the windows of its box whose rms is finite',
+                  np.allclose(read_output(rout), ratio, rtol=1e-6, equal_nan=True),
+                  f'{read_output(rout)} vs {ratio}')
+            check(f'winselect stat=stalta counts inf windows {bad} on stderr', p.stderr == say,
+                  repr(p.stderr))
+        keep = np.setdiff1d(np.arange(nw), bad)
+        want = np.where(np.isfinite(rms), rms, np.nan)
+        p = run(build, 'winselect', 'keep=100', f'keepout={kout}', f'rmsout={rout}', src, out=out)
+        check(f'winselect stat=rms keep=100 keeps every window but inf windows {bad}, writes no '
+              'sample that is not finite, gives them nan in rmsout= and counts them on stderr',
+              p.returncode == 0 and np.array_equal(read_output(kout), keep) and
+              np.isfinite(read_output(out)).all() and
+              np.allclose(read_output(rout), want, rtol=1e-6, equal_nan=True) and p.stderr == say,
+              f'exit {p.returncode}: {p.stderr!r}' if p.returncode else
+              f'{read_output(kout)}, {read_output(rout)}, {p.stderr!r}')
+
+    ## a double window of samples near 1e200, none infinite
+    src8 = work / 'wsnf_in8.rsf'
+    arr  = np.stack([[[a, -a, a, -a]] for a in amp]).astype('=f8')
+    arr[5, 0] = [1e200, -3e199, 2e200, -5e199]
+    write_double(src8, arr, axes)
+    big  = np.abs(arr).max(axis=(1, 2))
+    rms  = big * np.sqrt(np.mean((arr / big[:, None, None]) ** 2, axis=(1, 2)))
+    for stat, want in (('rms', rms), ('stalta', ws_ratio(rms, lta))):
+        idx = np.nonzero(want <= np.percentile(want, 50))[0]
+        p   = run(build, 'winselect', f'stat={stat}', f'lta={lta}', 'keep=50', f'keepout={kout}',
+                  f'rmsout={rout}', src8, out=out)
+        check(f'winselect stat={stat}: a double window of samples near 1e200 has the rms they '
+              'give, scaled by its largest magnitude, is ranked by it, and nothing is said',
+              p.returncode == 0 and p.stderr == '' and
+              np.allclose(read_output(rout), want, rtol=1e-12, atol=0) and
+              np.array_equal(read_output(kout), idx),
+              f'exit {p.returncode}: {p.stderr!r}' if p.returncode else
+              f'{read_output(rout)} vs {want}, {read_output(kout)} vs {idx}, {p.stderr!r}')
+
+
 def test_winselect(build, work):
     rng = np.random.default_rng(20260916)
     n1, n2 = 50, 4
@@ -19611,8 +19695,8 @@ def test_pickpanel_nan(build, work):
         Bn = B.copy()
         Bn[2, iv] = np.nan
         p, got = rg_run(build, work, f'nan_{iv}', f, c, Bn, 'method=ridge')
-        say = ('pickpanel: 1 panel sample is not finite and was left out of its bin\'s '
-               f'median (bin 2, velocity index {iv}, of panel 0)\n')
+        say = ('pickpanel: 1 panel sample is not finite and was left out '
+               f'(bin 2, velocity index {iv}, of panel 0)\n')
         if (got is None or clean is None or not all(np.array_equal(got[k], clean[k]) for k in got)
                 or not p.stderr.startswith(say)):
             bad.append((iv, p.stderr))
@@ -19639,8 +19723,113 @@ def test_pickpanel_nan(build, work):
           p.stderr if got is None or clean is None else
           str({k: np.nonzero(got[k] != clean[k])[0].tolist() for k in got}))
     check('pickpanel nan: stderr counts the four samples and names the first in file order',
-          p.stderr == 'pickpanel: 4 panel samples are not finite and were left out of each '
-          'bin\'s median (the first at bin 3, velocity index 0, of panel 0)\n', repr(p.stderr))
+          p.stderr == 'pickpanel: 4 panel samples are not finite and were left out '
+          '(the first at bin 3, velocity index 0, of panel 0)\n', repr(p.stderr))
+
+
+def test_pickpanel_nonfinite(build, work):
+    '''
+    An inf is left out as a nan is, and by either method (the follow-up
+    to issue #717). Under method=ridge an inf was its bin's maximum, so
+    the bin's values over it were 0, and it could be a state and the
+    seed; a sample that is not finite beside a state stopped the
+    comparison with its neighbours and the walks of its prominence and
+    half-width. Under method=guided a nan first in a bin's range, or an
+    inf anywhere in it, was the bin's maximum. Each is passed over, so
+    the curve is the one the panel gives without it, and stderr counts
+    them under either method in one line.
+    '''
+    ## the issue's panel, its peak at 3.0 below cfac= times the bin's
+    ## median: an inf in bin 2 is no state, so it adds no pick
+    nk, nv, dv = 5, 41, 0.1
+    f   = 1.0 + np.arange(nk)
+    c   = dv * np.arange(nv)
+    row = 0.5 * (1 - c / 4) + 0.8 * np.exp(-((c - 3) / 0.3) ** 2)
+    B   = np.tile(row, (nk, 1)).astype('=f4')
+    p, clean = rg_run(build, work, 'inf_clean', f, c, B, 'method=ridge')
+    bad = []
+    for iv in (1, 5, 10, 30, 38, 39, 40):
+        Bn = B.copy()
+        Bn[2, iv] = np.inf
+        p, got = rg_run(build, work, f'inf_{iv}', f, c, Bn, 'method=ridge')
+        say = ('pickpanel: 1 panel sample is not finite and was left out '
+               f'(bin 2, velocity index {iv}, of panel 0)\n')
+        if (got is None or clean is None or not all(np.array_equal(got[k], clean[k]) for k in got)
+                or not p.stderr.startswith(say)):
+            bad.append((iv, p.stderr))
+    check('pickpanel an inf in bin 2 of the issue\'s panel, at seven velocities, is no state or '
+          'seed and adds no pick, and stderr counts it', not bad, str(bad))
+
+    ## R4's ridge at 1000 m/s; the curve, qout=, hwout= and gapout= are
+    ## those of the panel without the samples that are not finite
+    nk, nv = 30, 201
+    f = 0.5 + 0.05 * np.arange(nk)
+    c = 200.0 + 10.0 * np.arange(nv)
+    B = (np.exp(-((c[None, :] - 1000.0) / 120.0) ** 2) +
+         0.02 * np.random.default_rng(7).random((nk, nv))).astype('=f4')
+    p, clean = rg_run(build, work, 'inf_r4', f, c, B, 'method=ridge')
+    check('pickpanel nonfinite [control] R4\'s ridge is picked at every bin',
+          clean is not None and np.all(clean['c'] > 0), p.stderr)
+    if clean is None:
+        return
+
+    def same(got):
+        return got is not None and all(np.array_equal(got[k], clean[k]) for k in got)
+
+    def diff(p, got):
+        return p.stderr if got is None else \
+            str({k: np.nonzero(got[k] != clean[k])[0].tolist() for k in got})
+
+    ## an inf far from the ridge in two bins, and a -inf in a third
+    Bn = B.copy()
+    Bn[15, 160] = Bn[22, 40] = np.inf
+    Bn[5, 120]  = -np.inf
+    p, got = rg_run(build, work, 'inf_r4far', f, c, Bn, 'method=ridge')
+    check('pickpanel an inf far from the ridge is no maximum, state or seed: the curve, qout=, '
+          'hwout= and gapout= are as they are without it', same(got), diff(p, got))
+    check('pickpanel nonfinite: stderr counts the three samples and names the first in file order',
+          p.stderr == 'pickpanel: 3 panel samples are not finite and were left out '
+          '(the first at bin 22, velocity index 40, of panel 0)\n', repr(p.stderr))
+
+    ## a nan, an inf and a -inf each beside the state the ridge takes in
+    ## its bin, a bin whose largest sample that state is
+    ivp = np.rint((clean['c'] - c[0]) / (c[1] - c[0])).astype(int)
+    ks  = [k for k in range(nk) if ivp[k] == int(B[k].argmax())]
+    Bn  = B.copy()
+    for k, off, v in zip(ks[2::4], (1, -1, 1), (np.nan, np.inf, -np.inf)):
+        Bn[k, ivp[k] + off] = v
+    p, got = rg_run(build, work, 'inf_r4near', f, c, Bn, 'method=ridge')
+    check('pickpanel a nan, an inf and a -inf beside the ridge\'s state are passed over by the '
+          'comparison with its neighbours and the walks of its prominence and half-width: the '
+          'curve, qout=, hwout= and gapout= are as they are without them',
+          len(ks[2::4]) >= 3 and same(got), f'bins {ks[2::4][:3]}: {diff(p, got)}')
+
+    ## method=guided: a nan first in bin 0, eleven at the lower end of
+    ## bin 20's corridor, an inf far from the ridge in bin 12 and a -inf
+    ## in bin 25; the curve and qout= are as they are without them
+    outs = {k: work / f'ppg_nf_{k}.rsf' for k in ('c', 'q', 'c0', 'q0')}
+    pin, pin0 = work / 'ppg_nf_panel.rsf', work / 'ppg_nf_clean.rsf'
+    axes = [rsf.Axis(nk, float(f[1] - f[0]), float(f[0]), None, None),
+            rsf.Axis(nv, float(c[1] - c[0]), float(c[0]), None, None)]
+    Bn = B.copy()
+    Bn[0, 0]      = np.nan
+    Bn[20, 55:66] = np.nan
+    Bn[12, 190]   = np.inf
+    Bn[25, 130]   = -np.inf
+    write_input(pin0, B.T, axes)
+    write_input(pin, Bn.T, axes)
+    p0 = run(build, 'pickpanel', f'qout={outs["q0"]}', pin0, out=outs['c0'])
+    p  = run(build, 'pickpanel', f'qout={outs["q"]}', pin, out=outs['c'])
+    ok = p.returncode == 0 and p0.returncode == 0
+    check('pickpanel method=guided passes over a nan first in a bin\'s range, nans in its '
+          'corridor and an inf far from the ridge: the curve and qout= are as they are without them',
+          ok and np.any(read_output(outs['c0']) > 0) and
+          all(np.array_equal(read_output(outs[k]), read_output(outs[k + '0'])) for k in ('c', 'q')),
+          p.stderr + p0.stderr if not ok else
+          str(np.nonzero(read_output(outs['c']).ravel() != read_output(outs['c0']).ravel())[0]))
+    check('pickpanel method=guided counts the samples that are not finite on stderr, in the line '
+          'method=ridge prints', p.stderr == 'pickpanel: 14 panel samples are not finite and were '
+          'left out (the first at bin 0, velocity index 0, of panel 0)\n', repr(p.stderr))
 
 
 ## ---- zerocross ------------------------------------------------------
@@ -23597,6 +23786,7 @@ def main():
         test_winselect(build, work)
         test_winselect_nan(build, work)
         test_winselect_stalta_nan(build, work)
+        test_winselect_nonfinite(build, work)
         test_deburst(build, work)
         test_psd(build, work)
         test_dispersion(build, work)
@@ -23640,6 +23830,7 @@ def main():
         test_pickpanel_nfac(build, work)
         test_pickpanel_double(build, work)
         test_pickpanel_nan(build, work)
+        test_pickpanel_nonfinite(build, work)
         test_zerocross(build, work)
         test_zerocross_nonfinite(build, work)
         test_zerocross_lag_and_window(build, work)
