@@ -21,10 +21,11 @@
 ## replaced: rerunning it would cancel the newer one. a run with another
 ## job failed or cancelled is left alone too, so a rerun never turns a
 ## real failure green. otherwise the run's failed and cancelled jobs,
-## all of them unplaced, are rerun, up to GB_MACOS_RERUNS reruns of one
-## run in all (3). a pass reruns once and does not wait: the end of the
-## rerun starts the next pass (.github/workflows/macos-rerun.yml), so a
-## rerun github leaves queued for an hour is looked at when it ends.
+## all of them unplaced, are rerun, until GB_MACOS_HOURS hours (6) have
+## passed since the run was made (until 2026-12-29, three reruns in
+## all). a pass reruns once and does not wait: the end of the rerun
+## starts the next pass (.github/workflows/macos-rerun.yml), so a rerun
+## github leaves queued for an hour is looked at when it ends.
 ## everything goes through gh: nothing of the run is checked out or run.
 ##
 ## --dry-run says what a pass would do, changes nothing and exits 0.
@@ -85,7 +86,7 @@ self_test() {
     printf '%s' "$stub_gh"            > "$top/bin/gh"
     chmod +x "$top/bin/gh"
 
-    unset GB_MACOS_RERUNS
+    unset GB_MACOS_HOURS
     PATH=$top/bin:$PATH
     STUB_DIR=$top/state
     export PATH STUB_DIR
@@ -102,10 +103,11 @@ self_test() {
         fi
     }
     ## one attempt of run 7 as gh answers for it: the attempt, its jobs
-    ## that are not green, the newest run of its group
+    ## that are not green, the newest run of its group, and the minutes
+    ## since the run was made
     night() {
         rm -rf "${STUB_DIR:?}"/*
-        printf '%s\n' "$1" 11 schedule main owner/name      > "$STUB_DIR/info"
+        printf '%s\n' "$1" 11 schedule main owner/name "${4:-30}" > "$STUB_DIR/info"
         printf '%b' "$2"                                    > "$STUB_DIR/jobs"
         echo "${3:-7}"                                      > "$STUB_DIR/newest"
         echo "The job was $note even after multiple attempts" > "$STUB_DIR/notes.101"
@@ -137,15 +139,15 @@ self_test() {
     night 1 ''
     ask --ask
     expect 'asked, a green attempt: no'                              '[ "$rc" = 1 ]'
-    night 4 "$mac"
+    night 9 "$mac" 7 360
     ask --ask
-    expect 'asked, three reruns made already: no'                    '[ "$rc" = 1 ]'
+    expect 'asked, six hours after the run was made: no'             '[ "$rc" = 1 ]'
     night 1 "$mac" 8
     ask --ask
     expect 'asked, a newer run of the group: no'                     '[ "$rc" = 1 ]'
-    night 3 "$mac"
+    night 9 "$mac" 7 359
     ask --ask
-    expect 'asked, a rerun with a rerun left, however long it took: yes' '[ "$rc" = 0 ]'
+    expect 'asked, the eighth rerun within six hours: yes'           '[ "$rc" = 0 ]'
     expect 'asked: nothing is rerun then either'                     '[ "$(reruns)" -eq 0 ]'
     night 1 "$mac"
     : > "$STUB_DIR/down"
@@ -162,17 +164,20 @@ self_test() {
     expect 'dry run, a failed job beside it: left alone, exit 0'     '[ "$rc" = 0 ] && echo "$out" | grep -q "other job"'
 
     ## a pass reruns once and does not wait on the rerun: the end of each
-    ## attempt starts a pass of its own, up to the third rerun
+    ## attempt starts a pass of its own, for six hours
     night 1 "$mac"
     ask
     expect 'a pass: one rerun'                                       '[ "$rc" = 0 ] && [ "$(reruns)" -eq 1 ]'
     expect 'a pass: no wait on the rerun'                            '! grep -q "\.status" "$STUB_DIR/gh.log"'
-    night 3 "$mac"
+    night 12 "$mac" 7 300
     ask
-    expect 'a pass on the second rerun'"'"'s end: the third rerun'       '[ "$rc" = 0 ] && [ "$(reruns)" -eq 1 ]'
-    night 4 "$mac"
+    expect 'a pass five hours in, at the twelfth attempt: one more'  '[ "$rc" = 0 ] && [ "$(reruns)" -eq 1 ]'
+    night 13 "$mac" 7 360
     ask
-    expect 'a pass after three reruns: none'                         '[ "$rc" = 0 ] && [ "$(reruns)" -eq 0 ]'
+    expect 'a pass six hours after the run was made: none'           '[ "$rc" = 0 ] && [ "$(reruns)" -eq 0 ]'
+    night 13 "$mac" 7 100
+    GB_MACOS_HOURS=1 ask
+    expect 'a pass past a limit of one hour: none'                   '[ "$rc" = 0 ] && [ "$(reruns)" -eq 0 ]'
     night 1 "$mac$red"
     ask
     expect 'a pass: a run with a failed job is not rerun'            '[ "$rc" = 0 ] && [ "$(reruns)" -eq 0 ]'
@@ -201,18 +206,19 @@ fi
 repo=$1
 run=$2
 mode=${3:-}
-max=${GB_MACOS_RERUNS:-3}        # reruns of one run, in all
+hours=${GB_MACOS_HOURS:-6}       # [h] reruns stop this long after the run was made
 left=0                           # exit status for a run left as it is
 if [ "$mode" = --ask ]; then
     left=1
 fi
 note='not acquired by Runner of type hosted'
 
-## the run's latest attempt, workflow, event, head branch and head
-## repository, one to a line
+## the run's latest attempt, workflow, event, head branch, head
+## repository, and the minutes since it was made, one to a line
 run_info() {
     gh api "repos/$repo/actions/runs/$run" \
-        --jq '.run_attempt, .workflow_id, .event, .head_branch, (.head_repository.full_name // "-")'
+        --jq '.run_attempt, .workflow_id, .event, .head_branch, (.head_repository.full_name // "-"),
+              ((now - (.created_at | fromdateiso8601)) / 60 | floor)'
 }
 
 ## the jobs of the run's latest attempt that failed or were cancelled
@@ -251,6 +257,7 @@ wf=$(printf '%s\n' "$info" | sed -n 2p)
 ev=$(printf '%s\n' "$info" | sed -n 3p)
 br=$(printf '%s\n' "$info" | sed -n 4p)
 hr=$(printf '%s\n' "$info" | sed -n 5p)
+age=$(printf '%s\n' "$info" | sed -n 6p)
 bad=$(failed)
 ids=$(unplaced "$bad")
 if [ -z "$ids" ]; then
@@ -263,8 +270,8 @@ if [ "$nbad" -ne "$nids" ]; then
     echo "macos rerun: run $run has $((nbad - nids)) other job(s) failed or cancelled; left as it is, for a person to look at"
     exit "$left"
 fi
-if [ "$att" -gt "$max" ]; then
-    echo "macos rerun: run $run was rerun $((att - 1)) times already; left as it is"
+if [ "$age" -ge $((hours * 60)) ]; then
+    echo "macos rerun: run $run was made $age minutes ago and rerun $((att - 1)) times; past $hours hours it is left as it is"
     exit "$left"
 fi
 top=$(newest)

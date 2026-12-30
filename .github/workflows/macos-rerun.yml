@@ -1,5 +1,6 @@
-## macos rerun: a run of ci, nightly or rust whose macos job github's
-## hosted pool never placed is run again, up to three reruns in all.
+## macos rerun: a run of macos, nightly or rust whose macos job
+## github's hosted pool never placed is run again, and again, until a
+## machine takes it or six hours have passed since the run was made.
 ## since the afternoon of 2026-12-21 github has cancelled such a job
 ## after 15 minutes in its queue, with the note "not acquired by Runner
 ## of type hosted" and no step run (7 of 30 c core (macos) legs that
@@ -14,10 +15,15 @@
 ## machines rather than falling back to his own, where a pull request's
 ## code would run as him.
 ##
-## the end of each attempt that is not green starts the job, up to the
-## attempt the third rerun made (the script's GB_MACOS_RERUNS, 3), and
-## the job reruns once and does not wait: the end of its rerun starts
-## the next job. until 2026-12-28 only a first attempt started it, and
+## the end of each attempt that is not green starts the job, and the
+## job reruns once and does not wait: the end of its rerun starts the
+## next job. the script stops at six hours (its GB_MACOS_HOURS): on
+## the worst days of december the pool left a job unplaced five times
+## running, and until 2026-12-29 three reruns were all a run got, so
+## a pull request waited for a person to rerun it by hand. a leg of
+## ci until then, the mac's is a workflow of its own since (macos.yml),
+## which main does not require, so a long wait holds back nothing but
+## that check. until 2026-12-28 only a first attempt started it, and
 ## the job waited up to 40 minutes on each rerun it made; a rerun still
 ## queued then was never looked at again (a rust run of 2026-12-28 went
 ## unplaced again minutes after its wait ran out, and waited for a
@@ -36,7 +42,7 @@ name: macos rerun
 
 on:
   workflow_run:  # zizmor: ignore[dangerous-triggers] checks out main only; runs no code of the triggering run
-    workflows: [ci, nightly, rust]
+    workflows: [macos, nightly, rust]
     types: [completed]
 
 permissions: {}
@@ -45,9 +51,8 @@ jobs:
   rerun:
     name: rerun a macos job github did not place
     if: >-
-      github.event.workflow_run.run_attempt <= 3
-      && (github.event.workflow_run.conclusion == 'failure'
-      || github.event.workflow_run.conclusion == 'cancelled')
+      github.event.workflow_run.conclusion == 'failure'
+      || github.event.workflow_run.conclusion == 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
