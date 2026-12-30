@@ -149,7 +149,7 @@ doc     = "the radius of the straight-ray start in node spacings, raised to the 
 name    = "fine"
 type    = "float"
 default = "0"
-doc     = "the near-field box's spacing in metres; 0 starts on the cube alone; a station whose box doubles cannot hold, its spacing rounding to 0 at the station's coordinates or a node past the largest double, is refused and named"
+doc     = "the near-field box's spacing in metres; 0 starts on the cube alone; a station whose box doubles cannot hold, its spacing rounding to 0 at the station's coordinates or a node past the largest double, is refused and named; the box's (2 boxh + 1)^2 (boxup + boxdown + 1) nodes are at most 2147483647, the heap the cube's are held to, and must fit mem="
 
 [[param]]
 name    = "boxh"

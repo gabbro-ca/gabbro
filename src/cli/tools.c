@@ -8173,7 +8173,9 @@ static const gb_param params_ttfield[] = {
       "the near-field box's spacing in metres; 0 starts on the cube "
       "alone; a station whose box doubles cannot hold, its spacing "
       "rounding to 0 at the station's coordinates or a node past "
-      "the largest double, is refused and named", NULL, NULL },
+      "the largest double, is refused and named; the box's (2 boxh "
+      "+ 1)^2 (boxup + boxdown + 1) nodes are at most 2147483647, "
+      "the heap the cube's are held to, and must fit mem=", NULL, NULL },
     { "boxh",     "int",    "50",
       "with fine=, the box's half width in fine spacings; 2 boxh + "
       "1 nodes across, at most 2147483647", NULL, NULL },

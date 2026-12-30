@@ -388,6 +388,16 @@ int gb_tool_ttfield(int argc, char **argv)
             rc = 1;
             goto done;
         }
+        /* the box's nodes, as the cube's, are held to the marcher's int32 heap indexes; nb2 * nb2 fits int64,
+         * and nb1 nb2 nb2 > INT32_MAX exactly when nb2 nb2 > INT32_MAX / nb1 */
+        if (nb2 * nb2 > INT32_MAX / nb1) {
+            fprintf(stderr, "ttfield: boxh=%d, boxup=%d and boxdown=%d make a near-field box of %lld by %lld by %lld "
+                    "nodes, more than the marcher's heap indexes (2^31): the box is boxh= fine= spacings to each side, "
+                    "boxup= above and boxdown= below; give a smaller box (fine= in the manual)\n",
+                    p.boxh, p.boxup, p.boxdown, (long long)nb2, (long long)nb2, (long long)nb1);
+            rc = 1;
+            goto done;
+        }
     }
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
@@ -499,16 +509,23 @@ int gb_tool_ttfield(int argc, char **argv)
     if (budget < 0) { rc = 1; goto done; }
     shared = n * (int64_t)(4 + 8 + 8 + 1) + nout * nsta * (dbl ? 8 : 4);
     per    = n * (int64_t)(8 + 8 + 1 + 4 + 4);
-    /* the near-field box's bytes, and the budget they are held to, in double: three lengths of up to
-     * INT_MAX nodes multiply past int64 */
+    /* the near-field box's bytes, and the budget they are held to, in double */
     if (p.fine > 0) box = (double)nb1 * (double)nb2 * (double)nb2 * (double)(8 * 5 + 1 + 1 + 8);
 #ifdef _OPENMP
     nthr_max = omp_get_max_threads();
 #endif
     if (nthr_max > nsta) nthr_max = nsta;
     if ((double)budget < (double)(shared + per) + box) {
-        fprintf(stderr, "ttfield: the cube needs about %.1f GB, more than the %.1f GB budget; raise mem= or use a coarser cube\n",
-                ((double)(shared + per) + box) / 1e9, (double)budget / 1e9);
+        const double need = (double)(shared + per) + box;
+
+        /* the box named where it is what passes the budget, or half of what is needed */
+        if (box > 0.0 && ((double)(shared + per) <= (double)budget || box >= 0.5 * need))
+            fprintf(stderr, "ttfield: the cube and its near-field box need about %.1f GB, the box %.1f GB of it, more "
+                    "than the %.1f GB budget; raise mem=, or give a smaller box (boxh=, boxup=, boxdown=) or a coarser "
+                    "cube (fine= in the manual)\n", need / 1e9, box / 1e9, (double)budget / 1e9);
+        else
+            fprintf(stderr, "ttfield: the cube needs about %.1f GB, more than the %.1f GB budget; raise mem= or use a coarser cube\n",
+                    need / 1e9, (double)budget / 1e9);
         rc = 1;
         goto done;
     }

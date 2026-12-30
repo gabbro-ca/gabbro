@@ -15287,8 +15287,8 @@ def test_ttfield_conversions(build, work):
 
 def test_ttfield_box_range(build, work):
     ## the near-field box's lengths, 2 boxh + 1 across and boxup + boxdown + 1 down, were computed in int, an
-    ## overflow past about 1e9, and its bytes in int64. each axis is held to 2147483647 nodes before the cube is
-    ## read, and the bytes to mem= in double
+    ## overflow past about 1e9, and its bytes in int64. each axis is held to 2147483647 nodes and the whole box to
+    ## the marcher's heap before the cube is read, and the bytes to mem= in double
     out = work / 'eqb_out.rsf'
     sta = work / 'eqb_sta.rsf'
     with rsf.create(sta, axes=[rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None)],
@@ -15311,16 +15311,42 @@ def test_ttfield_box_range(build, work):
               'line, nothing written', p.returncode == 1 and p.stderr == say and not out.exists(),
               f'exit {p.returncode}: {p.stderr!r}')
 
-    ## 2000000001 nodes across fit an int, and 71 by 2000000001 by 2000000001 nodes of 50 bytes, 1.42e22, pass
-    ## int64: the memory line refuses it, with the box's bytes counted
-    p = go('boxh=1000000000', 'mem=1')
-    m = re.fullmatch(r'ttfield: the cube needs about ([0-9.]+) GB, more than the 1\.1 GB budget; raise mem= or '
-                     r'use a coarser cube\n', p.stderr)
-    check('ttfield boxh=1000000000 mem=1: a box within 2147483647 nodes on each axis and past mem= is refused by '
-          'the memory line, its bytes counted in double, nothing written',
-          p.returncode == 1 and m is not None and not out.exists() and
-          abs(float(m.group(1)) - 71 * 2000000001.0 ** 2 * 50 / 1e9) < 1e-6 * float(m.group(1)),
-          f'exit {p.returncode}: {p.stderr!r}')
+    ## the box's nodes, as the cube's, are held to the marcher's int32 heap: 6001 by 6001 by 71 nodes, and
+    ## 2000000001 by 2000000001 by 71, within an int on each axis, are refused in one line before the cube is read
+    for bh in (3000, 1000000000):
+        p = go(f'boxh={bh}', 'mem=1')
+        check(f'ttfield boxh={bh}: a near-field box of more nodes than the marcher\'s heap indexes is refused in one '
+              'line, nothing written',
+              p.returncode == 1 and not out.exists() and
+              p.stderr == f'ttfield: boxh={bh}, boxup=10 and boxdown=60 make a near-field box of {2 * bh + 1} by '
+              f'{2 * bh + 1} by 71 nodes, more than the marcher\'s heap indexes (2^31): the box is boxh= fine= '
+              'spacings to each side, boxup= above and boxdown= below; give a smaller box (fine= in the manual)\n',
+              f'exit {p.returncode}: {p.stderr!r}')
+
+    ## the memory line names the box where it is what passes mem= (the cube alone fits) or half or more of the
+    ## need: 2001 by 2001 by 71 nodes of 50 bytes under mem=1, and 21 by 21 by 68 under mem=0.004, where the
+    ## cube's 3.7 MB fit and the box's 1.5 MB do not
+    boxline = (r'ttfield: the cube and its near-field box need about ([0-9.]+) GB, the box ([0-9.]+) GB of it, more '
+               r'than the ([0-9.]+) GB budget; raise mem=, or give a smaller box \(boxh=, boxup=, boxdown=\) or a '
+               r'coarser cube \(fine= in the manual\)\n')
+    cubeline = (r'ttfield: the cube needs about ([0-9.]+) GB, more than the ([0-9.]+) GB budget; raise mem= or use a '
+                r'coarser cube\n')
+    for args, gb_box, gb_mem, why in ((['boxh=1000', 'mem=1'], 71 * 2001.0 ** 2 * 50 / 1e9, '1.1',
+                                       'the box half or more of the need'),
+                                      (['boxh=10', 'boxup=10', 'boxdown=57', 'mem=0.004'], 0.0, '0.0',
+                                       'the cube alone within mem= and the box past it')):
+        p = go(*args)
+        m = re.fullmatch(boxline, p.stderr)
+        check(f'ttfield {" ".join(args)}: the memory line names the near-field box, {why}, nothing written',
+              p.returncode == 1 and m is not None and not out.exists() and m.group(3) == gb_mem and
+              abs(float(m.group(2)) - gb_box) <= 0.05 and float(m.group(1)) >= float(m.group(2)),
+              f'exit {p.returncode}: {p.stderr!r}')
+    for args in ([], ['fine=10', 'boxh=2', 'boxup=1', 'boxdown=2']):
+        out.unlink(missing_ok=True)
+        p = run(build, 'ttfield', f'stations={sta}', *args, 'mem=0.001', cube, out=out)
+        check(f'[control] ttfield {" ".join(args) or "without fine="} mem=0.001: the cube past mem= is refused by '
+              'the memory line as it was, which names no box', p.returncode == 1 and not out.exists() and
+              re.fullmatch(cubeline, p.stderr) is not None, f'exit {p.returncode}: {p.stderr!r}')
     p = go('boxh=50', 'boxup=10', 'boxdown=60', 'mem=1')
     check('[control] ttfield fine=10 with the default box runs within mem=1',
           p.returncode == 0 and out.exists(),
