@@ -791,6 +791,15 @@ int gb_tool_zerocross(int argc, char **argv)
 
                     if (d < dmin || d > dmax) continue;
                     if (!(d > 0.0)) { if (pass == 0) nsame++; continue; }
+                    /* the separation is a float in the crossings: past FLT_MAX, or a hypot past
+                     * double's range, it was inf there and every velocity of the pair inf */
+                    if (pass == 0 && !(d <= FLT_MAX)) {
+                        fprintf(stderr, PROG ": stations %d and %d of recs= are farther apart than the largest "
+                                "float, about 3.4e38 m, in which the crossings are computed: recs= holds x and y "
+                                "in metres, and dmax= leaves out longer pairs (recs= in the manual)\n", i2, i3);
+                        rc = 1;
+                        goto done;
+                    }
                     if (pass == 1) { pm[npair] = i3; pr[npair] = i2; rr[npair] = (float)d; }
                     npair++;
                 }

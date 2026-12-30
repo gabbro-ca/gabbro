@@ -20450,6 +20450,44 @@ def test_zerocross_conversions(build, work):
           and not g['dots'].any() and not g['gvel'].any(), p.stderr)
 
 
+def test_zerocross_far_pair(build, work):
+    ## a pair's separation is a float in the crossings: from a double recs= one past the largest float, or a hypot
+    ## past the largest double, was inf there and every velocity of the pair inf. such a pair is refused in one
+    ## line, nothing written, unless dmax= leaves it out
+    A   = rsf.Axis
+    vol = work / 'zcf_vol.rsf'
+    write_input(vol, np.random.default_rng(29).standard_normal((3, 3, 401)).astype('=f4'),
+                [A(401, 0.05, -10.0, 'Lag', 's'), A(3, 1.0, 0.0, 'Receiver', None), A(3, 1.0, 0.0, 'Master', None)])
+
+    def recs(tag, xy):
+        path = work / f'zcf_{tag}_recs.rsf'
+        write_double(path, np.array(xy, '=f8'), [A(2, 1.0, 0.0, None, None), A(len(xy), 1.0, 0.0, 'Receiver', None)])
+        return path
+
+    out  = work / 'zcf_dots.rsf'
+    base = ['fmin=0.5', 'fmax=2', 'smin=0']
+    far  = recs('far', [[0.0, 0.0], [800.0, 0.0], [1e39, 0.0]])
+    over = recs('over', [[-1.7e308, 0.0], [1.7e308, 0.0], [0.0, 800.0]])
+    near = recs('near', [[0.0, 0.0], [800.0, 0.0], [5000.0, 0.0]])
+    line = ('zerocross: stations {} and {} of recs= are farther apart than the largest float, about 3.4e38 m, in '
+            'which the crossings are computed: recs= holds x and y in metres, and dmax= leaves out longer pairs '
+            '(recs= in the manual)\n')
+    for r, i2, i3, why in ((far, 0, 2, 'two stations 1e39 m apart'),
+                           (over, 0, 1, 'two stations whose hypot passes the largest double')):
+        out.unlink(missing_ok=True)
+        p = run(build, 'zerocross', f'recs={r}', *base, vol, out=out)
+        check(f'zerocross refuses a double recs= of {why} in one line, nothing written',
+              p.returncode == 1 and p.stderr == line.format(i2, i3) and not out.exists(),
+              f'exit {p.returncode}: {p.stderr!r}')
+    p1, g1 = zc_run(build, work, 'zcf1', {'recs': far, 'vol': vol}, *base, 'dmax=1e3')
+    p2, g2 = zc_run(build, work, 'zcf2', {'recs': near, 'vol': vol}, *base, 'dmax=1e3')
+    check('zerocross dmax=1e3 leaves out the pairs of the station 1e39 m away and runs: every output and stderr are '
+          'those of the same pair beside a station 5 km away, and finite',
+          g1 is not None and g2 is not None and p1.stderr == p2.stderr and g1['pairs'].shape[0] == 1 and
+          all(np.array_equal(g1[k], g2[k]) and np.all(np.isfinite(g1[k])) for k in g1),
+          p1.stderr + p2.stderr)
+
+
 def test_zerocross(build, work):
     from gabbro.passive.seislib_pick import j0_zeros, j02_zeros
     fmin, fmax = 0.1, 2.0
@@ -24328,6 +24366,7 @@ def main():
         test_zerocross_nonfinite(build, work)
         test_zerocross_lag_and_window(build, work)
         test_zerocross_conversions(build, work)
+        test_zerocross_far_pair(build, work)
         test_noisesrc(build, work)
         test_membrane(build, work)
         test_noisecorr(build, work)

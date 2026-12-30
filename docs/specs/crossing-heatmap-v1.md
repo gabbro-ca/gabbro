@@ -1,6 +1,6 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-12-27 22:47 MST
+Updated 2026-12-29 23:18 MST
 
 **Changed 2026-12-14 00:14 MST (issue #471, decided on the maintainer's rules
 2026-12-13): `zerocross` takes a double volume, read as float.** A
@@ -503,6 +503,19 @@ the dots of sect. 2, with `kernel=` in the header for `pickheatmap
 spacing=zeros`; `curvesout=`, `maskout=`, `pairout=` and `gvelout=`
 are the program's other outputs in gabbro's layouts (D17). Every
 output opens before the work.
+
+*Added 2026-12-29 23:18 MST, on the maintainer's instruction of 2026-12-29 ("fix the
+five noticed issues").* The crossings are computed in binary32, so
+a pair's separation $r$, a double from a double `recs=`, is held as a
+float there; one past the largest float, or a hypot past the largest
+double, which `dmax=` at its default does not leave out, was inf there,
+and every velocity of its crossings inf. Such a pair within `dmin=` to
+`dmax=` is refused, before any output opens, in one line, the stations
+named in the order of the pair ($i_2 < i_3$):
+
+    zerocross: stations 0 and 2 of recs= are farther apart than the largest float, about 3.4e38 m, in which the crossings are computed: recs= holds x and y in metres, and dmax= leaves out longer pairs (recs= in the manual)
+
+A pair that `dmax=` leaves out is not refused.
 
 ### 9.2 One pair, pinned
 
