@@ -131,6 +131,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `454bbd659` (2026-12-30) rust: histogram refuses a range too narrow for its bins, as C does
+- `2aaf5fd41` (2026-12-30) rust: zerocross refuses a zero lag past axis 1, as C does
+- `844ff20ad` (2026-12-30) rust: zerocross refuses a d1 outside binary32's normal range, as C does
 - `729338af` (2026-12-30) Merge main into rust: the weekly merge of 2026-12-30
 - `4e1d97ab` (2026-12-30) Merge fix-five-followups: pickpanel, winselect, ttfield and zerocross: four places where a sample that is not finite or a number near its type's top gave a wrong number or an overflow, and the guided picker's spec (#752)
 - `819d84f5` (2026-12-30) Merge rust-five-followups: rust: winselect sums a long-term average past the range of double again scaled, and zerocross refuses a pair too far apart for velocities in float, as C does now (#751)
