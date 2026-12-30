@@ -69,6 +69,17 @@ the tree to that:
    block was never written fails here by name, where the suite alone
    would pass with one function fewer than the tree has.
 
+On a sibling's tree (issue #669), where a python-backed tool runs a
+module of the sibling's own package (ADR 0046, the amendment of
+2026-12-19), the package is the one src/cli/main.c names in
+gbcli_python_package, and the tools are those whose tools/*/main.c
+call gbcli_python_tool. The gate holds them to 2, 3 and 4 as it holds
+the core's, with no list of modules still to convert and none exempt,
+and to 6 through the tree's own tests: some file under tests/ takes
+each run. 1 and 5 are the core's alone: a sibling has no table and no
+engine of its own. A tree that is neither the core's nor a sibling's
+is refused in one sentence.
+
 Standard library only; nothing is imported from the package, so the
 gate runs where numpy is not installed.
 
@@ -177,8 +188,8 @@ def _constants(tree, upto):
     return out
 
 
-def _module_file(root, dotted):
-    base = root / 'python' / PACKAGE / Path(*dotted.split('.'))
+def _module_file(root, dotted, pkg=PACKAGE):
+    base = root / 'python' / pkg / Path(*dotted.split('.'))
     if base.with_suffix('.py').is_file():
         return base.with_suffix('.py')
     if (base / '__init__.py').is_file():
@@ -186,9 +197,9 @@ def _module_file(root, dotted):
     return None
 
 
-def _imports(tree, dotted, is_pkg):
-    '''the modules of the package a module imports, dotted from the
-    package root.'''
+def _imports(tree, dotted, is_pkg, pkg=PACKAGE):
+    '''the modules of the package pkg a module of it imports, dotted
+    from the package root.'''
     parts = dotted.split('.')
     here  = parts if is_pkg else parts[:-1]
     out   = set()
@@ -200,13 +211,13 @@ def _imports(tree, dotted, is_pkg):
                 out.add('.'.join(base))
                 for a in node.names:
                     out.add('.'.join(base + [a.name]))
-            elif node.module and node.module.split('.')[0] == PACKAGE:
+            elif node.module and node.module.split('.')[0] == pkg:
                 out.add('.'.join(node.module.split('.')[1:]))
                 for a in node.names:
                     out.add('.'.join(node.module.split('.')[1:] + [a.name]))
         elif isinstance(node, ast.Import):
             for a in node.names:
-                if a.name.split('.')[0] == PACKAGE:
+                if a.name.split('.')[0] == pkg:
                     out.add('.'.join(a.name.split('.')[1:]))
     return {m for m in out if m}
 
@@ -349,34 +360,191 @@ def _c_boot(text):
     return body.replace('\\n', '\n').replace('\\"', '"').replace("\\'", "'").replace('\\\\', '\\')
 
 
-def _held(suite):
-    '''the modules of the package whose run a test file takes: each
-    imported module, dotted from the package root, that the file names
-    as <alias>.run.'''
+def _held(suite, pkg=PACKAGE):
+    '''the modules of the package pkg whose run a test file takes:
+    each imported module, dotted from the package root, that the file
+    names as <alias>.run.'''
     tree  = ast.parse(suite.read_text())
     alias = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and not node.level and node.module:
             head = node.module.split('.')
-            if head[0] == PACKAGE:
+            if head[0] == pkg:
                 for a in node.names:
                     alias[a.asname or a.name] = '.'.join(head[1:] + [a.name])
         elif isinstance(node, ast.Import):
             for a in node.names:
-                if a.asname and a.name.split('.')[0] == PACKAGE:
+                if a.asname and a.name.split('.')[0] == pkg:
                     alias[a.asname] = '.'.join(a.name.split('.')[1:])
     return {alias[n.value.id] for n in ast.walk(tree)
             if isinstance(n, ast.Attribute) and n.attr == 'run'
             and isinstance(n.value, ast.Name) and n.value.id in alias}
 
 
+def _page_rules(root, converted, shimmed):
+    '''rule 3: each converted run against the pages of its tools, by
+    name and by default. (sentences, defaults held, defaults skipped)'''
+    out, ndef, nskip = [], 0, 0
+    for mod, fn, tree, rel in converted:
+        if fn.args.vararg is not None or fn.args.kwarg is not None:
+            out.append(f'{rel}: run() takes *args or **kwargs; its arguments are the page\'s, '
+                       f'by name')
+        got     = {a.arg for a in fn.args.kwonlyargs}
+        outputs = set(_assigned(tree, 'OUTPUTS') or ())
+        consts  = _constants(tree, fn)
+        for tool in sorted(k for k, v in shimmed.items() if v == mod):
+            page = root / 'tools' / tool / 'tool.toml'
+            if not page.is_file():
+                out.append(f'{tool}: no tools/{tool}/tool.toml to hold run() to')
+                continue
+            with open(page, 'rb') as fp:
+                params = {p['name']: p for p in tomllib.load(fp).get('param', ())}
+            for name in sorted(outputs - set(params)):
+                out.append(f'{rel}: OUTPUTS names {name}, no parameter of {tool}\'s page')
+            want = set(params) - outputs
+            if got != want:
+                out.append(f'{rel}: run() takes {sorted(got - want) or "nothing"} the page of '
+                           f'{tool} does not have and lacks {sorted(want - got) or "nothing"} '
+                           f'it has')
+            for arg, node in zip(fn.args.kwonlyargs, fn.args.kw_defaults):
+                p = params.get(arg.arg)
+                if p is None or 'alias' in p:
+                    continue
+                said    = defaults.page_value(p['type'], p.get('default'))
+                have    = None if node is None else defaults.py_value(node, consts)
+                verdict = defaults.agree(p['type'], said, have)
+                ndef   += verdict is not None
+                nskip  += verdict is None
+                if verdict is False:
+                    text = ast.unparse(node)
+                    if isinstance(node, ast.Name):
+                        text += f' ({defaults.shown(have)})'
+                    out.append(f'{rel}: run() defaults {arg.arg} to {text}, and the page of '
+                               f'{tool} says default = "{p["default"]}"; make the two one '
+                               f'value')
+    return out, ndef, nskip
+
+
+def _start_rules(root, trees, pkg=PACKAGE):
+    '''rule 4: nothing a python-backed tool imports from its package
+    starts a process. (sentences, the modules scanned by file)'''
+    out, seen, todo = [], {}, sorted(trees)
+    while todo:
+        mod = todo.pop()
+        if mod in seen:
+            continue
+        if mod in trees:
+            tree, f = trees[mod]
+        else:
+            f = _module_file(root, mod, pkg)
+            if f is None:
+                continue
+            tree = ast.parse(f.read_text())
+        seen[mod] = f
+        for how in _starts_a_process(tree):
+            out.append(f'{f.relative_to(root)} uses {how}: a python-backed tool starts no '
+                       f'program, it imports')
+        for how in _starts_an_interpreter(tree):
+            out.append(f'{f.relative_to(root)} builds {how}, which starts a new interpreter: '
+                       f'a python-backed tool forks its workers')
+        todo += sorted(_imports(tree, mod, f.name == '__init__.py', pkg) - set(seen))
+    return out, seen
+
+
+_PKG_SET = re.compile(r'gbcli_python_package\s*=\s*(GB_NAME\s*)?"(\w*)"\s*;')
+
+
+def tree_kind(root):
+    '''what the tree at root is: 'core' (it holds the engine's table),
+    'sibling' (a launcher of its own, src/cli/main.c, or tools of its
+    own, tools/*/main.c, and no table), or None.'''
+    root = Path(root)
+    if (root / 'python' / PACKAGE / 'flow' / 'graph.py').is_file():
+        return 'core'
+    if (root / 'src' / 'cli' / 'main.c').is_file() or any((root / 'tools').glob('*/main.c')):
+        return 'sibling'
+    return None
+
+
+def sibling_package(root):
+    '''the package a sibling's launcher names in gbcli_python_package
+    (src/cli/main.c), GB_NAME "_active" read as the core's name and
+    the suffix; None when it names none.'''
+    main_c = Path(root) / 'src' / 'cli' / 'main.c'
+    m = _PKG_SET.search(main_c.read_text()) if main_c.is_file() else None
+    if m is None:
+        return None
+    return (PACKAGE if m.group(1) else '') + m.group(2)
+
+
+def sibling_problems(root):
+    '''problems() for a sibling's tree: rules 2, 3, 4 and 6, the last
+    through any test file of the tree.'''
+    root  = Path(root)
+    calls = {}
+    for main_c in sorted((root / 'tools').glob('*/main.c')):
+        for name, tail, _ in _CALL.findall(main_c.read_text()):
+            calls[name] = tail
+    if not calls:
+        return [], 0, 0, 0, 0, 0
+    pkg = sibling_package(root)
+    if pkg is None or pkg == PACKAGE:
+        return [f'tools/{min(calls)}/main.c calls gbcli_python_tool and src/cli/main.c '
+                f'sets no gbcli_python_package of this tree\'s own, so the tool would '
+                f'run a module of the core\'s package (ADR 0046, the amendment of '
+                f'2026-12-19)'], 0, 0, 0, 0, 0
+    out, trees = [], {}
+    for tool, mod in sorted(calls.items()):
+        if mod in trees:
+            continue
+        f = _module_file(root, mod, pkg)
+        if f is None:
+            out.append(f'{tool}: tools/{tool}/main.c starts {pkg}.{mod}, which '
+                       f'python/{pkg} does not hold')
+            continue
+        trees[mod] = (ast.parse(f.read_text()), f)
+    converted = []
+    for mod, (tree, f) in sorted(trees.items()):
+        defs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+        rel  = f.relative_to(root)
+        if 'main' not in defs:
+            out.append(f'{rel} has no main(argv), the command line of its tool')
+        if 'run' in defs:
+            converted.append((mod, defs['run'], tree, rel))
+        else:
+            out.append(f'{rel} has no run(): a python-backed tool is a function first '
+                       f'(ADR 0046, the amendment of 2026-12-01)')
+    more, ndef, nskip = _page_rules(root, converted, calls)
+    out += more
+    more, seen = _start_rules(root, trees, pkg)
+    out += more
+    held = set()
+    for test in sorted((root / 'tests').rglob('*.py')):
+        held |= _held(test, pkg)
+    for mod, fn, tree, rel in converted:
+        if mod not in held:
+            out.append(f'{rel} has run() and no file under tests/ takes '
+                       f'{mod.split(".")[-1]}.run: write the check that holds it to its '
+                       f'command line')
+    return out, len(trees), len(converted), len(seen), ndef, nskip
+
+
 def problems(root, not_yet=None):
     '''(every way the tree at root breaks the rule, one sentence each;
     the modules of the table, those with run, the modules scanned, the
-    defaults of run() held to a page and those skipped).'''
+    defaults of run() held to a page and those skipped). a sibling's
+    tree is read by sibling_problems, and a tree that is neither is
+    one sentence.'''
     root    = Path(root)
     not_yet = set(NOT_YET if not_yet is None else not_yet)
     out     = []
+    kind    = tree_kind(root)
+    if kind == 'sibling':
+        return sibling_problems(root)
+    if kind is None:
+        return [f'{root} is no tree this gate reads: it holds neither {_PY}/flow/graph.py '
+                f'(the core\'s) nor src/cli/main.c or tools/*/main.c (a sibling\'s); give '
+                f'--root a checkout of the core or of a sibling'], 0, 0, 0, 0, 0
 
     ## 1. the engine's table against the launcher calls
     graph = root / 'python' / PACKAGE / 'flow' / 'graph.py'
@@ -438,66 +606,12 @@ def problems(root, not_yet=None):
 
     ## 3. a converted run against the pages of its tools, by name and
     ## by default
-    ndef, nskip = 0, 0
-    for mod, fn, tree, rel in converted:
-        if fn.args.vararg is not None or fn.args.kwarg is not None:
-            out.append(f'{rel}: run() takes *args or **kwargs; its arguments are the page\'s, '
-                       f'by name')
-        got     = {a.arg for a in fn.args.kwonlyargs}
-        outputs = set(_assigned(tree, 'OUTPUTS') or ())
-        consts  = _constants(tree, fn)
-        for tool in sorted(k for k, v in shimmed.items() if v == mod):
-            page = root / 'tools' / tool / 'tool.toml'
-            if not page.is_file():
-                out.append(f'{tool}: no tools/{tool}/tool.toml to hold run() to')
-                continue
-            with open(page, 'rb') as fp:
-                params = {p['name']: p for p in tomllib.load(fp).get('param', ())}
-            for name in sorted(outputs - set(params)):
-                out.append(f'{rel}: OUTPUTS names {name}, no parameter of {tool}\'s page')
-            want = set(params) - outputs
-            if got != want:
-                out.append(f'{rel}: run() takes {sorted(got - want) or "nothing"} the page of '
-                           f'{tool} does not have and lacks {sorted(want - got) or "nothing"} '
-                           f'it has')
-            for arg, node in zip(fn.args.kwonlyargs, fn.args.kw_defaults):
-                p = params.get(arg.arg)
-                if p is None or 'alias' in p:
-                    continue
-                said    = defaults.page_value(p['type'], p.get('default'))
-                have    = None if node is None else defaults.py_value(node, consts)
-                verdict = defaults.agree(p['type'], said, have)
-                ndef   += verdict is not None
-                nskip  += verdict is None
-                if verdict is False:
-                    text = ast.unparse(node)
-                    if isinstance(node, ast.Name):
-                        text += f' ({defaults.shown(have)})'
-                    out.append(f'{rel}: run() defaults {arg.arg} to {text}, and the page of '
-                               f'{tool} says default = "{p["default"]}"; make the two one '
-                               f'value')
+    more, ndef, nskip = _page_rules(root, converted, shimmed)
+    out += more
 
     ## 4. nothing a python-backed tool imports starts a process
-    seen, todo = {}, sorted(trees)
-    while todo:
-        mod = todo.pop()
-        if mod in seen:
-            continue
-        if mod in trees:
-            tree, f = trees[mod]
-        else:
-            f = _module_file(root, mod)
-            if f is None:
-                continue
-            tree = ast.parse(f.read_text())
-        seen[mod] = f
-        for how in _starts_a_process(tree):
-            out.append(f'{f.relative_to(root)} uses {how}: a python-backed tool starts no '
-                       f'program, it imports')
-        for how in _starts_an_interpreter(tree):
-            out.append(f'{f.relative_to(root)} builds {how}, which starts a new interpreter: '
-                       f'a python-backed tool forks its workers')
-        todo += sorted(_imports(tree, mod, f.name == '__init__.py') - set(seen))
+    more, seen = _start_rules(root, trees)
+    out += more
 
     ## 5. the engine's boot lines against the launcher's
     proc = root / 'python' / PACKAGE / 'flow' / 'proc.py'
@@ -563,8 +677,14 @@ def _tree(tmp, **over):
         f'{_PY}/plot/cli.py':       _OLD,
         'tests/tools/test_functions.py': _SUITE,
     }
-    files.update(over)
-    root = Path(tempfile.mkdtemp(prefix='check-seam-', dir=tmp))
+    return _write_tree(tmp, files, over)
+
+
+def _write_tree(tmp, files, over):
+    '''files, with those of `over` replaced (None leaves one out),
+    written into a fresh folder under tmp.'''
+    files = {**files, **over}
+    root  = Path(tempfile.mkdtemp(prefix='check-seam-', dir=tmp))
     for rel, text in files.items():
         if text is None:
             continue
@@ -572,6 +692,27 @@ def _tree(tmp, **over):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text)
     return root
+
+
+_SIB = f'{PACKAGE}_sib'
+
+
+def _sib_tree(tmp, **over):
+    '''a sibling's tree that passes, with the files of `over` replaced:
+    a launcher that names its own package, and one tool that runs a
+    module of it.'''
+    files = {
+        'src/cli/main.c':       'int main(void)\n{\n    gbcli_python_package = GB_NAME '
+                                '"_sib";\n    return 0;\n}\n',
+        'tools/dt/main.c':      _SHIM.format(n='dt', m='dt', f=0),
+        'tools/dt/tool.toml':   _PAGE.format(n='dt'),
+        'tools/st/main.c':      'int gb_tool_st(void) { return 0; }\n',
+        f'python/{_SIB}/__init__.py': '',
+        f'python/{_SIB}/dt.py':       'from . import helper\n' + _RUN,
+        f'python/{_SIB}/helper.py':   'import os\n',
+        'tests/test_dt.py':     f'from {_SIB} import dt\n\ndt.run(1)\n',
+    }
+    return _write_tree(tmp, files, over)
 
 
 def self_test():
@@ -707,6 +848,32 @@ def self_test():
         ('boot lines that differ from the launcher\'s',
          {f'{_PY}/flow/proc.py': _BOOT_PY.replace('x = 1', 'x = 2')}, ny, 1),
     ]
+    ## a sibling's tree (issue #669), each defect once
+    sib = f'python/{_SIB}'
+    sib_cases = [
+        ('a sibling\'s tree that keeps the rule', {}, 0),
+        ('a sibling\'s tree with no python-backed tool',
+         {'tools/dt/main.c': 'int gb_tool_dt(void) { return 0; }\n'}, 0),
+        ('a sibling\'s module that imports subprocess',
+         {f'{sib}/dt.py': 'import subprocess\n' + _RUN}, 1),
+        ('a sibling\'s helper, imported relatively, that calls os.system',
+         {f'{sib}/helper.py': 'import os\n\n\ndef f():\n    os.system("gbspike")\n'}, 1),
+        ('a sibling\'s helper, imported by name, that starts a spawn pool',
+         {f'{sib}/dt.py': f'from {_SIB} import helper\n' + _RUN,
+          f'{sib}/helper.py': _POOL.format('mp.Pool(2)')}, 1),
+        ('a sibling\'s module with no run',
+         {f'{sib}/dt.py': _OLD}, 1),
+        ('a sibling\'s run with a keyword its page does not have',
+         {f'{sib}/dt.py': _RUN.replace('x0=None', 'x0=None, extra=1')}, 1),
+        ('a sibling\'s run no test takes',
+         {'tests/test_dt.py': f'from {_SIB} import dt\n\ndt.main([])\n'}, 1),
+        ('a sibling\'s tool whose module its package does not hold',
+         {'tools/dt/main.c': _SHIM.format(n='dt', m='gone', f=0)}, 1),
+        ('a sibling\'s launcher that names no package of its own',
+         {'src/cli/main.c': 'int main(void) { return 0; }\n'}, 1),
+        ('a tree that is neither the core\'s nor a sibling\'s',
+         {'src/cli/main.c': None, 'tools/dt/main.c': None, 'tools/st/main.c': None}, 1),
+    ]
     bad = 0
     for what, over, not_yet, want in cases:
         root = _tree(tmp, **over)
@@ -715,10 +882,17 @@ def self_test():
             bad += 1
             print(f'self-test failed: {what}: {len(got)} problems, expected {want}: {got}',
                   file=sys.stderr)
+    for what, over, want in sib_cases:
+        got = problems(_sib_tree(tmp, **over))[0]
+        if len(got) != want:
+            bad += 1
+            print(f'self-test failed: {what}: {len(got)} problems, expected {want}: {got}',
+                  file=sys.stderr)
     shutil.rmtree(tmp, ignore_errors=True)
     if bad:
         return 1
-    print(f'ok: self-test: {len(cases)} cases, each defect caught and the clean tree passed.')
+    print(f'ok: self-test: {len(cases) + len(sib_cases)} cases, each defect caught and the '
+          f'clean trees passed.')
     return 0
 
 
@@ -736,6 +910,15 @@ def main():
         print(f'{len(out)} problem(s): scripts/check_seam.py says what the rule is',
               file=sys.stderr)
         return 1
+    if tree_kind(args.root) == 'sibling':
+        if not nmod:
+            print('ok: no tool of this tree is python-backed; nothing to hold.')
+            return 0
+        print(f'ok: {nmod} python-backed modules of {sibling_package(args.root)}, {nrun} '
+              f'with run() held to their pages ({ndef} defaults among them, {nskip} '
+              f'skipped and kept by hand) and by a test of the tree; {nseen} modules '
+              f'start no program.')
+        return 0
     print(f'ok: {nmod} python-backed modules, {nrun} with run() held to their pages '
           f'({ndef} defaults among them, {nskip} skipped and kept by hand) and by the '
           f'function suite, '

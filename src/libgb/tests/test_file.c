@@ -18,6 +18,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "carry.h"
 #include "gb/file.h"
 #include "gbtest.h"
 #include "hdr.h"
@@ -2053,6 +2054,106 @@ static void check_history(const float *src)
     }
 }
 
+/* ---- a key copied from a header is written as it was read ------------- */
+
+/* the text of a file, behind one newline so every line of it is found
+ * as "\n<line>\n"; 0, or -1 when it cannot be read whole. */
+static int read_lines(const char *path, char *buf, size_t cap)
+{
+    FILE  *fp = fopen(path, "rb");
+    size_t n;
+
+    if (fp == NULL) return -1;
+    buf[0] = '\n';
+    n      = fread(buf + 1, 1, cap - 2, fp);
+    fclose(fp);
+    buf[n + 1] = '\0';
+    return n < cap - 2 ? 0 : -1;
+}
+
+static void check_carried_keys(void)
+{
+    /* the same value, bare or quoted as read (issue #708); r is bound
+     * twice and its last binding, bare, is the one carried. */
+    static const char *const kept[] = {
+        "z=42", "w=abc", "q=\"42\"", "s=\"two words\"",
+        "big=123456789012345678901234567890", "h=0.50", "z7=007",
+        "e=a=b", "r=2",
+    };
+    static const char *const made[] = {
+        "z2=42", "q2=\"7\"", "lone=\"3\"", "b=\"4 5\"", "o=\"\\\"x\"",
+        "nul=\"9\"", "z3=\"43\"",
+    };
+    char      hpath[640], opath[640];
+    char      text[4096], want[160];
+    size_t    k, len = 0;
+    float     zero[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    gb_error  e;
+    gb_file  *in, *out;
+
+    gb_error_clear(&e);
+    snprintf(hpath, sizeof hpath, "%s", scratch("carry_in.rsf"));
+    snprintf(opath, sizeof opath, "%s", scratch("carry_out.rsf"));
+    len += (size_t)snprintf(text + len, sizeof text - len, "r=\"1\"\n");
+    for (k = 0; k < sizeof kept / sizeof kept[0]; k++)
+        len += (size_t)snprintf(text + len, sizeof text - len, "%s\n", kept[k]);
+    len += (size_t)snprintf(text + len, sizeof text - len,
+                            "n1=4\nesize=4\ndata_format=\"native_float\"\n"
+                            "in=\"x@\"\n");
+    write_text(hpath, text, len);
+
+    in  = gb_open_header(hpath, &e);
+    out = gb_open_write(opath, &e);
+    CHECK_NOT_NULL(in);
+    CHECK_NOT_NULL(out);
+    if (in == NULL || out == NULL) {
+        gb_close(in, &e);
+        gb_discard(out);
+        gb_close(out, &e);
+        return;
+    }
+    CHECK_INT(gb_axis_set(out, 1, mkaxis(4, 1.0, 0.0, NULL, NULL), &e), 0);
+    for (k = 0; k < sizeof kept / sizeof kept[0]; k++) {
+        char        key[16];
+        const char *val = NULL;
+
+        snprintf(key, sizeof key, "%.*s",
+                 (int)(strchr(kept[k], '=') - kept[k]), kept[k]);
+        CHECK_INT(gb_get_string(in, key, &val), 1);
+        CHECK_INT(gb_put_carried(out, key, val, in, key, &e), 0);
+    }
+    /* a key carried under a new name keeps its source's form; what no
+     * key read bare gives is quoted: a source bound nowhere, or none,
+     * a value that is no longer one bare token, and one that is not
+     * the source's value. a key that is not one is refused. */
+    CHECK_INT(gb_put_carried(out, "z2",   "42",  in, "z",       &e), 0);
+    CHECK_INT(gb_put_carried(out, "z3",   "43",  in, "z",       &e), 0);
+    CHECK_INT(gb_put_carried(out, "q2",   "7",   in, "q",       &e), 0);
+    CHECK_INT(gb_put_carried(out, "lone", "3",   in, "nowhere", &e), 0);
+    CHECK_INT(gb_put_carried(out, "b",    "4 5", in, "z",       &e), 0);
+    CHECK_INT(gb_put_carried(out, "o",    "\"x", in, "z",       &e), 0);
+    CHECK_INT(gb_put_carried(out, "nul",  "9",   NULL, "z",     &e), 0);
+    CHECK_INT(gb_put_carried(out, "x\nn2", "9",  in, "z",       &e), -1);
+    CHECK_INT(e.code, GB_E_USAGE);
+    gb_error_clear(&e);
+    CHECK_INT(gb_write_floats(out, zero, 4, &e), 4);
+    CHECK_INT(gb_close(out, &e), 0);
+    gb_close(in, &e);
+
+    CHECK_INT(read_lines(opath, text, sizeof text), 0);
+    for (k = 0; k < sizeof kept / sizeof kept[0]; k++) {
+        snprintf(want, sizeof want, "\n%s\n", kept[k]);
+        if (strstr(text, want) == NULL) GBT_LOG("no line %s", kept[k]);
+        gbt_checks++;
+    }
+    for (k = 0; k < sizeof made / sizeof made[0]; k++) {
+        snprintf(want, sizeof want, "\n%s\n", made[k]);
+        if (strstr(text, want) == NULL) GBT_LOG("no line %s", made[k]);
+        gbt_checks++;
+    }
+    CHECK(strstr(text, "\nr=\"") == NULL);
+}
+
 /* ---- a d or o that is not a number reads as its default, and says so -- */
 
 static int  told;
@@ -2185,6 +2286,7 @@ int main(int argc, char **argv)
     check_packed_entered_partway();
     check_open_header(src);
     check_history(src);
+    check_carried_keys();
 
     GBT_REPORT("test_file");
 }

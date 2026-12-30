@@ -94,8 +94,10 @@ static double nar(int dbl, double v)
     return dbl ? v : (double)(float)v;
 }
 
-/* the index of the largest panel value at bin k among velocities
- * lo..hi; -1 when the range is empty */
+/* the index of the largest finite panel value at bin k among
+ * velocities lo..hi; -1 when the range holds none. a sample that is
+ * not finite is passed over: a nan first in the range was the
+ * maximum, since no value is greater than a nan, and so was an inf */
 static int argmax_v(const float *panel, const double *dpanel, int nk, int k,
                     int lo, int hi, double *val)
 {
@@ -105,7 +107,7 @@ static int argmax_v(const float *panel, const double *dpanel, int nk, int k,
     for (iv = lo; iv <= hi; iv++) {
         double p = pv(panel, dpanel, (int64_t)iv * nk + k);
 
-        if (best < 0 || p > m) { m = p; best = iv; }
+        if (isfinite(p) && (best < 0 || p > m)) { m = p; best = iv; }
     }
     if (best >= 0) *val = m;
     return best;
@@ -209,12 +211,27 @@ static int cmp_d(const void *a, const void *b)
     return (x > y) - (x < y);
 }
 
-/* numpy's median: the middle value, or the mean of the two middle ones */
+/* numpy's median of the row's finite values: the middle value, or the
+ * mean of the two middle ones; nan when none is finite. cmp_d is no
+ * order with a nan in it, so a nan or inf is not ranked (issue #717). */
 static double rg_median(const double *row, int n, double *tmp)
 {
-    memcpy(tmp, row, (size_t)n * sizeof *tmp);
-    qsort(tmp, (size_t)n, sizeof *tmp, cmp_d);
-    return (n % 2) ? tmp[n / 2] : 0.5 * (tmp[n / 2 - 1] + tmp[n / 2]);
+    int i, m = 0;
+
+    for (i = 0; i < n; i++) if (isfinite(row[i])) tmp[m++] = row[i];
+    if (m == 0) return NAN;
+    qsort(tmp, (size_t)m, sizeof *tmp, cmp_d);
+    return (m % 2) ? tmp[m / 2] : 0.5 * (tmp[m / 2 - 1] + tmp[m / 2]);
+}
+
+/* the nearest finite sample of the row past i in steps of dir, or -1:
+ * the neighbour a comparison takes, so that a sample that is not
+ * finite is passed over as if it were not there (issue #717). in a
+ * row whose samples are all finite it is i + dir */
+static int rg_next(const double *row, int nv, int i, int dir)
+{
+    for (i += dir; i >= 0 && i < nv; i += dir) if (isfinite(row[i])) return i;
+    return -1;
 }
 
 /* half the velocity span over which the row stays at or above half
@@ -222,34 +239,39 @@ static double rg_median(const double *row, int n, double *tmp)
 static double rg_half_width(const double *row, int nv, int i, const double *cax)
 {
     double h  = 0.5 * row[i];
-    int    lo = i, hi = i;
+    int    lo = i, hi = i, t;
 
-    while (lo > 0 && row[lo - 1] >= h) lo--;
-    while (hi < nv - 1 && row[hi + 1] >= h) hi++;
+    while ((t = rg_next(row, nv, lo, -1)) >= 0 && row[t] >= h) lo = t;
+    while ((t = rg_next(row, nv, hi, +1)) >= 0 && row[t] >= h) hi = t;
     return 0.5 * fabs(cax[lo] - cax[hi]);
 }
 
 /* the peak less the higher of its two flanking minima */
 static double rg_prominence(const double *row, int nv, int i)
 {
-    int l = i, h = i;
+    int l = i, h = i, t;
 
-    while (l > 0 && row[l - 1] <= row[l]) l--;
-    while (h < nv - 1 && row[h + 1] <= row[h]) h++;
+    while ((t = rg_next(row, nv, l, -1)) >= 0 && row[t] <= row[l]) l = t;
+    while ((t = rg_next(row, nv, h, +1)) >= 0 && row[t] <= row[h]) h = t;
     return row[i] - (row[l] > row[h] ? row[l] : row[h]);
 }
 
 /* the candidate states of one row, ascending: interior local maxima,
  * edge= samples clear of the axis ends and inside lo..hi, at least
  * cfac= times the row median, of prominence at least prom= times
- * their value and half-width at most hwmax= times their velocity */
+ * their value and half-width at most hwmax= times their velocity. a
+ * sample that is not finite is never one, and its neighbours are
+ * compared with the finite samples past it */
 static int rg_candidates(const double *row, int nv, int lo, int hi, double bg,
                          const double *cax, const rg_par *p, int *cand)
 {
     int i, n = 0;
 
     for (i = 1; i < nv - 1; i++) {
-        if (!(row[i] >= row[i - 1] && row[i] >= row[i + 1] && row[i] > 0.0)) continue;
+        const int l = rg_next(row, nv, i, -1), h = rg_next(row, nv, i, +1);
+
+        if (!isfinite(row[i]) || l < 0 || h < 0) continue;
+        if (!(row[i] >= row[l] && row[i] >= row[h] && row[i] > 0.0)) continue;
         if (i < p->edge || i > nv - 1 - p->edge || i < lo || i > hi) continue;
         if (!(row[i] >= p->cfac * bg)) continue;
         if (!(rg_prominence(row, nv, i) >= p->prom * row[i])) continue;
@@ -348,7 +370,7 @@ static int rg_ridge(const double *B, int nk, int nv, const double *cax, const do
         const double *row = B + (size_t)k * (size_t)nv;
         double        mx  = 0.0, bg = rg_median(row, nv, tmp);
 
-        for (i = 0; i < nv; i++) if (i == 0 || row[i] > mx) mx = row[i];
+        for (i = 0; i < nv; i++) if (isfinite(row[i]) && row[i] > mx) mx = row[i];
         if (mx < 1e-30) mx = 1e-30;
         for (i = 0; i < nv; i++) bn[(size_t)k * (size_t)nv + (size_t)i] = row[i] / mx;
         thr[k] = p->bfac * bg > p->bmin ? p->bfac * bg : p->bmin;
@@ -406,7 +428,8 @@ static int rg_ridge(const double *B, int nk, int nv, const double *cax, const do
     }
     /* the velocities: the path's; a row bridged off the path takes the
      * velocity interpolated in ln c between its neighbouring path rows,
-     * and the panel there */
+     * and the panel at the nearest finite sample there, nan in a row
+     * with none */
     for (k = 0; k < nk; k++) {
         const double *row = B + (size_t)k * (size_t)nv;
         int           iv;
@@ -427,17 +450,17 @@ static int rg_ridge(const double *B, int nk, int nv, const double *cax, const do
             else if (kb < 0) c = cax[path[ka]];
             else c = exp(lc[path[ka]] + (double)(k - ka) / (double)(kb - ka) *
                          (lc[path[kb]] - lc[path[ka]]));
-            iv = 0;
+            iv = -1;
             for (t = 0; t < nv; t++) {
                 double d = fabs(cax[t] - c);
 
-                if (d < best_d) { best_d = d; iv = t; }
+                if (isfinite(row[t]) && d < best_d) { best_d = d; iv = t; }
             }
             gap[k] = 1.0f;
         }
         pick[k] = nar(dbl, c);
-        q[k]    = nar(dbl, row[iv]);
-        hw[k]   = nar(dbl, rg_half_width(row, nv, iv, cax));
+        q[k]    = iv < 0 ? NAN : nar(dbl, row[iv]);
+        hw[k]   = iv < 0 ? NAN : nar(dbl, rg_half_width(row, nv, iv, cax));
     }
     rc = 1;
 out:
@@ -469,7 +492,7 @@ int gb_tool_pickpanel(int argc, char **argv)
     rg_par      rp;
     double      corr, qmin, nfac, nfloor = 0.0, f0, vmin, vmax;
     int         nd, nk, nv, blo, bhi, npan, pn, ax, ridge, which = 1, nnone = 0, q, dbl;
-    int64_t     total;
+    int64_t     total, nbad = 0, first = -1, i64;
     ssize_t     got;
     int         rc = 0;
     static const char *const rkey[] = {
@@ -678,6 +701,10 @@ int gb_tool_pickpanel(int argc, char **argv)
         rc = fail_msg("the input ended early");
         goto done;
     }
+    /* a sample that is not finite is left out by either method, and
+     * counted, the first named in file order */
+    for (i64 = 0; i64 < total; i64++)
+        if (!isfinite(pv(data, ddat, i64)) && nbad++ == 0) first = i64;
     if (ridge) {
         int iv;
 
@@ -842,6 +869,15 @@ int gb_tool_pickpanel(int argc, char **argv)
             goto done;
         }
     }
+    if (nbad == 1)
+        fprintf(stderr, "pickpanel: 1 panel sample is not finite and was left out "
+                "(bin %d, velocity index %d, of panel %d)\n",
+                (int)(first % nk), (int)(first / nk % nv), (int)(first / ((int64_t)nk * nv)));
+    else if (nbad > 1)
+        fprintf(stderr, "pickpanel: %lld panel samples are not finite and were left out "
+                "(the first at bin %d, velocity index %d, of panel %d)\n",
+                (long long)nbad, (int)(first % nk), (int)(first / nk % nv),
+                (int)(first / ((int64_t)nk * nv)));
     if (ridge && nnone > 0)
         fprintf(stderr, "pickpanel: %d of %d panels hold no ridge%s\n", nnone, npan,
                 gbcli_has(&a, "f0") ? " (a seed row at f0= without a candidate is none)" : "");

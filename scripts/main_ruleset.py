@@ -52,13 +52,17 @@ RULESET   = 'main'
 
 ## the checks each repository's ci reports once public: the job names
 ## of its .github/workflows/ci.yml, the c core legs as the hosted
-## matrix names them. a repository is the project's name and a suffix.
+## matrix names them ("c core / <leg>": ci.yml's job, then the leg of
+## c-core.yml it calls). the core's mac leg, "c core / macos" of
+## macos.yml, is not required: github's hosted pool leaves it unplaced
+## for hours at a time (the maintainer's word of 2026-12-29). a
+## repository is the project's name and a suffix.
 ## the gpu agreement job of the passive sibling skips on hosted
 ## runners and is not required.
 CHECKS = {
     '': ['lint', 'policy gates', 'DCO sign-off, and no AI assistant credited',
-         'c core (ubuntu-latest)', 'c core (rocky9)', 'c core (rhel8)',
-         'c core (macos)', 'flow engine'],
+         'c core / ubuntu-latest', 'c core / rocky9', 'c core / rhel8',
+         'flow engine'],
     '-passive':   ['policy gates at the core pin', 'build at the core pin, run the anchors',
                    'DCO sign-off, and no AI assistant credited'],
     '-inversion': ['policy gates at the core pin', 'DCO sign-off, and no AI assistant credited'],

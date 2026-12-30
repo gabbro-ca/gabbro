@@ -1,0 +1,65 @@
+## macos: the c core's build and suites on the arm64 mac, the steps of
+## c-core.yml that ci.yml runs on its three linux legs. until
+## 2026-12-29 this was ci's leg "c core (macos)" and a check main
+## required. github's hosted pool often leaves a macos arm64 job
+## unplaced: cancelled after 15 to 40 minutes in the queue with the
+## note "not acquired by Runner of type hosted" and no step run. from
+## 2026-12-15 to 12-28, 136 of 413 macos attempts of ci went so (more
+## than half on 12-22, 12-23 and 12-28), and 41 of 300 ci runs never
+## had a macos leg that ran; of the legs a machine took, 3 failed. as
+## a leg of ci it held the whole run red for a machine github did not
+## give, and with it each merge and the site's deploy.
+##
+## a workflow of its own, it is red when a test fails on the mac, on
+## the pull request and on main, and holds nothing else back. a run
+## github left unplaced is run again by the macos rerun workflow
+## (scripts/ci_macos_rerun.sh) until a machine takes it, for up to six
+## hours after the run was made. the release calls this file beside
+## ci.yml, so no release goes out without a green mac.
+
+name: macos
+
+permissions:
+  contents: read
+
+## as ci's group, by ref, but named here: when release.yml calls this
+## file, github.workflow is the caller's name, and ci.yml takes
+## "release-<ref>" then.
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+## the same pushes and pull requests as ci.yml (its header has the
+## paths' why), the release's call, and by hand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**'
+      - '!docs/**'
+      - 'docs/tools/**'
+      - 'docs/tutorials/**'
+      - 'docs/guide/**'
+      - 'docs/migrating/**'
+      - '!*.md'
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      hosted:
+        description: the leg on github's runner, as once public
+        type: boolean
+        default: false
+
+## the leg on macos-latest once the repository is public (or by hand
+## with "hosted"), on the self-hosted mac label while private (ci.yml's
+## header has the why). its check is "c core / macos".
+jobs:
+  c-core:
+    name: c core
+    uses: ./.github/workflows/c-core.yml  # zizmor: ignore[self-repository] the documented local path, at the same commit
+    with:
+      legs: >-
+        ${{ (inputs.hosted || !github.event.repository.private)
+        && '{"include": [{"leg": "macos", "labels": "macos-latest", "image": "", "soft": false, "slurm": false}]}'
+        || '{"include": [{"leg": "macos", "labels": ["self-hosted", "macOS"], "image": "", "soft": false, "slurm": false}]}' }}

@@ -92,6 +92,14 @@ first. hwout= writes the half-width at half height at every pick,
 the panel's resolution there and not an error; gapout= is 1 at a
 bridged bin.
 
+A panel sample that is not finite (nan or inf) is left out: it is
+never a bin's maximum, under method=ridge never a state or the seed,
+and it is left out of the bin's median and passed over where a state
+is compared with its neighbours (docs/specs/panel-ridge-v1.md sect.
+3 item 7). stderr counts such samples and names the first in file
+order: "pickpanel: 1 panel sample is not finite and was left out (bin
+2, velocity index 40, of panel 0)".
+
 Neither picker claims optimality, and they have not been compared
 with each other (ADR 0055 note 1): read the curve against the panel
 it came from. The whole input is held in memory. Float or
@@ -203,7 +211,7 @@ doc  = "the highest velocity searched, in axis-2 units"
 name = "qout"
 type = "string"
 file = "out"
-doc  = "where to write the panel value at every pick: the panel's type, the curve's axes"
+doc  = "where to write the panel value at every pick: the panel's type, the curve's axes; under method=ridge a bridged bin off the path takes the nearest finite sample to its velocity, and nan when the bin holds none"
 
 [[param]]
 name = "refout"
@@ -294,7 +302,7 @@ doc  = "method=ridge: 1 writes the first ridge; 2 the second, seeded at the stro
 name = "hwout"
 type = "string"
 file = "out"
-doc  = "method=ridge: where to write the half-width at half height at every pick, in axis-2 units, the panel's resolution and not an error; the curve's layout"
+doc  = "method=ridge: where to write the half-width at half height at every pick, in axis-2 units, the panel's resolution and not an error; the curve's layout; a bridged bin off the path takes it about the nearest finite sample to its velocity, and nan when the bin holds none"
 
 [[param]]
 name = "gapout"

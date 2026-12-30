@@ -95,7 +95,7 @@ int gb_tool_matchfilter(int argc, char **argv)
     double     *d = NULL, *g = NULL, *nre = NULL, *nim = NULL, *den = NULL, *hc = NULL, *w = NULL;
     gb_complex *cw = NULL;
     double      eps, fmin, fmax, tmin, tmax, taper, df, mean, dn, gn, dr, di, gr, gi, s;
-    int         n1, nf, nc, k, jmin, jmax, nlag, nband, ntap, norm, used = 0;
+    int         n1, nf, nc, k, jmin, jmax, nlag, nband, ntap, norm, lagok, used = 0;
     int64_t     total, ntr, i;
     ssize_t     got;
     char        b1[GB_NUM_MAX], b2[GB_NUM_MAX];
@@ -185,18 +185,22 @@ int gb_tool_matchfilter(int argc, char **argv)
         rc = refuse("fmin= and fmax= give the band whose mean power eps= scales, fmin= from 0 and below fmax=");
         goto done;
     }
-    jmin = (int)lround(tmin / ax1.d);
-    jmax = (int)lround(tmax / ax1.d);
-    if (jmax < jmin || jmin < -(n1 - 1) || jmax > n1 - 1) {
+    /* the lags and the taper are held to the traces while they are
+     * doubles: lround of nan, or of one past long, is unspecified
+     * (C11 7.12.9.7), and a value past int has no conversion */
+    lagok = fabs(tmin / ax1.d) < (double)n1 && fabs(tmax / ax1.d) < (double)n1;
+    jmin  = lagok ? (int)lround(tmin / ax1.d) : 0;
+    jmax  = lagok ? (int)lround(tmax / ax1.d) : 0;
+    if (!lagok || jmax < jmin || jmin < -(n1 - 1) || jmax > n1 - 1) {
         fprintf(stderr, PROG ": tmin= and tmax= give the lags written, tmin= at or below tmax=, within the %s s "
                 "each way that traces of %d samples hold\n", num(b1, ax1.d * (double)(n1 - 1)), n1);
         rc = 1;
         goto done;
     }
     nlag = jmax - jmin + 1;
-    ntap = (int)lround(taper / ax1.d);
+    ntap = taper >= 0.0 && taper / ax1.d <= (double)nlag ? (int)lround(taper / ax1.d) : -1;
     if (gbcli_output_named(&a, "specout", &spath, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
-    if (taper < 0.0 || 2 * ntap > nlag) {
+    if (ntap < 0 || 2 * ntap > nlag) {
         rc = refuse("taper= is the length of the cosine at each end of the window, from 0 to half of it");
         goto done;
     }

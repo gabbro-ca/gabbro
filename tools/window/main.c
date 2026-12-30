@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "carry.h"
 #include "fmt.h"
 #include "gb/file.h"
 #include "gbcli.h"
@@ -33,15 +34,18 @@ static int row_key(const char *key)
 
 /* the free keys gb_copy_meta_skip left behind that are not row names
  * go back in their order; then, when named, the rows kept are named
- * key1..keym in output order, from rname for rows= or else from the
- * names of the rows f + m j, found by walking the header's keys
- * (issue #155). returns 0, -1 on a header error in e, or -2 when
- * memory ran out, said on stderr. */
+ * key1..keym in output order, from rname for rows= (the name of input
+ * row ridx + 1) or else from the names of the rows f + m j, found by
+ * walking the header's keys (issue #155). each is written as the
+ * input read it, bare or quoted (issue #708). returns 0, -1 on a
+ * header error in e, or -2 when memory ran out, said on stderr. */
 static int put_keys(const gb_file *in, gb_file *out, gb_win w1,
-                    char **rname, int nrows, int named, gb_error *e)
+                    char **rname, const int *ridx, int nrows, int named,
+                    gb_error *e)
 {
-    const char **name = NULL;
+    const char **nkey = NULL;   /* the input key naming each kept row */
     char         key[32];
+    char         src[32];
     int          k, m, rc = 0;
 
     for (k = 0; k < gb_key_count(in); k++) {
@@ -49,19 +53,22 @@ static int put_keys(const gb_file *in, gb_file *out, gb_win w1,
         const char *val;
 
         if (strncmp(ik, "key", 3) != 0 || row_key(ik) > 0) continue;
-        if (gb_get_string(in, ik, &val) && gb_put_string(out, ik, val, e) != 0)
+        if (gb_get_string(in, ik, &val) &&
+            gb_put_carried(out, ik, val, in, ik, e) != 0)
             return -1;
     }
     if (!named || w1.n <= 0) return 0;
     if (nrows > 0) {
         for (m = 0; m < nrows; m++) {
             snprintf(key, sizeof key, "key%d", m + 1);
-            if (gb_put_string(out, key, rname[m], e) != 0) return -1;
+            snprintf(src, sizeof src, "key%d", ridx[m] + 1);
+            if (gb_put_carried(out, key, rname[m], in, src, e) != 0)
+                return -1;
         }
         return 0;
     }
-    name = calloc((size_t)w1.n, sizeof *name);
-    if (name == NULL) {
+    nkey = calloc((size_t)w1.n, sizeof *nkey);
+    if (nkey == NULL) {
         fprintf(stderr, "window: out of memory\n");
         return -2;
     }
@@ -71,14 +78,16 @@ static int put_keys(const gb_file *in, gb_file *out, gb_win w1,
 
         if (row_key(ik) < 1 || off < 0 || off % w1.j != 0 ||
             off / w1.j >= w1.n) continue;
-        if (!gb_get_string(in, ik, &name[off / w1.j])) name[off / w1.j] = NULL;
+        nkey[off / w1.j] = ik;
     }
     for (m = 0; m < w1.n && rc == 0; m++) {
-        if (name[m] == NULL) continue;
+        const char *val;
+
+        if (nkey[m] == NULL || !gb_get_string(in, nkey[m], &val)) continue;
         snprintf(key, sizeof key, "key%d", m + 1);
-        rc = gb_put_string(out, key, name[m], e);
+        rc = gb_put_carried(out, key, val, in, nkey[m], e);
     }
-    free(name);
+    free(nkey);
     return rc;
 }
 
@@ -266,7 +275,8 @@ int gb_tool_window(int argc, char **argv)
         int pk = 0;
 
         if (gb_copy_meta_moved(in, out, to, nd, "key", &e) != 0 ||
-            (pk = put_keys(in, out, w[1], rname, nrows, !moved, &e)) != 0) {
+            (pk = put_keys(in, out, w[1], rname, ridx, nrows, !moved,
+                           &e)) != 0) {
             rc = pk == -2 ? 1 : gbcli_fail("window", &e);
             goto done;
         }

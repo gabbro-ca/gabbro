@@ -56,7 +56,7 @@ from stat import (S_IMODE, S_ISBLK, S_ISCHR, S_ISDIR, S_ISFIFO, S_ISLNK,
 import numpy as np
 
 from ..header import (HEADER_MAX, KEY_MAX, MAX_DIM, SEPARATOR, RsfError,
-                      decode, parse_header)
+                      decode, is_bare, parse_header)
 
 INT_MAX    = 1 << 31        # the C reader's int; a count past it is refused
 INT64_MAX  = (1 << 63) - 1  # the C reader's int64_t; a shape past it is refused
@@ -238,11 +238,12 @@ def _no_file(path):
 class RsfFile:
     '''an rsf file opened for reading: the header parsed now, the
     binary mapped read-only on first use. public attributes: path,
-    header (every binding, last assignment winning), history (the
-    "# " stamp lines), data_format and dtype, esize, axes (a tuple of
-    Axis in on-disk order, axis 1 first), rsf_shape (n1, n2, ...),
-    shape (numpy order, reversed), size, ndim, binary_path and
-    binary_offset (where the bytes are), and array (the memmap, or
+    header (every binding, last assignment winning, each a str of its
+    text; one the header gave bare is written bare again by create),
+    history (the "# " stamp lines), data_format and dtype, esize, axes
+    (a tuple of Axis in on-disk order, axis 1 first), rsf_shape (n1,
+    n2, ...), shape (numpy order, reversed), size, ndim, binary_path
+    and binary_offset (where the bytes are), and array (the memmap, or
     the parsed values of an ascii_float file); epochs, coords and
     extra_coords read the interchange keys of docs/specs/rsf-v1.md.
     indexing the file indexes the array; a with block closes the map.
@@ -725,6 +726,16 @@ def _quote(s):
     return ''.join(out)
 
 
+def _value(v):
+    '''a free key's value as the header writes it: bare, as it was
+    read, when the reader gave it bare and it is one bare token still
+    (gabbro.header.Bare, issue #708); any other str quoted; a number
+    by _fmt.'''
+    if is_bare(v):
+        return str(v)
+    return _quote(v) if isinstance(v, str) else _fmt(v)
+
+
 def _one_line(what, v):
     '''refuse a string value holding a newline or the separator, as
     gb_hdr_value_ok does: written, it would split the header.'''
@@ -823,9 +834,13 @@ def create(path, axes, dtype='float32', data_format=None, keys=None,
     the call is refused; binary='beside' is the rare escape that puts
     `<path>@` next to the header, and says so.
 
-    axes holds the axes and keys the free keys of the header. the
-    sampling of an axis belongs in axes=, as `rsf.Axis(n, d, o)` with
-    its label and unit; a bare count there is an axis of d=1 and o=0.
+    axes holds the axes and keys the free keys of the header. a str in
+    keys= is written quoted and a number as its shortest decimal (ADR
+    0006), but a value RsfFile.header gave that its header had bare is
+    written bare again, as it was read, so a key carried from one file
+    to the next keeps its form (issue #708). the sampling of an axis
+    belongs in axes=, as `rsf.Axis(n, d, o)` with its label and unit;
+    a bare count there is an axis of d=1 and o=0.
     an axis key given in keys= (`n<i>`, `d<i>` or `o<i>` of an axis of
     the file, and `label<i>` or `unit<i>` where the axis sets its own)
     is not written: the header has the line of axes= alone, and one
@@ -1173,8 +1188,7 @@ class RsfWriter:
                     same = False
                 wrote = _fmt(own)
             if not same:
-                gave = _quote(v) if isinstance(v, str) else _fmt(v)
-                lost.append((f'{k}={gave}', f'{k}={wrote}'))
+                lost.append((f'{k}={_value(v)}', f'{k}={wrote}'))
         return lost
 
     def _write_header(self, target):
@@ -1193,8 +1207,7 @@ class RsfWriter:
             out.append(line.replace('"', "'") if line.startswith('# ')
                        else line)
         for k, v in self.keys.items():
-            out.append(f'{k}={_quote(v)}' if isinstance(v, str)
-                       else f'{k}={_fmt(v)}')
+            out.append(f'{k}={_value(v)}')
         for i, a in enumerate(self.axes, start=1):
             out.append(f'n{i}={a.n}')
             out.append(f'd{i}={_fmt(a.d)}')

@@ -217,3 +217,18 @@ wrote.
 that bears a name of the core's table is run as its own module, not
 its shim and not the table's, writes the bytes the core's tool
 writes, and is rebuilt by an edit to its module.
+
+**A sibling's tree is held too, 2026-12-28 18:56 MST (issue #669):**
+`scripts/check_seam.py --root <sibling>` read the core's
+`flow/graph.py` and ended in a traceback on a sibling's checkout, so
+nothing held a sibling's python-backed tools to rule 4. On a tree
+with no table it now reads the sibling's own: the package its
+launcher names in `gbcli_python_package`, and the tools whose
+`tools/*/main.c` call `gbcli_python_tool`. It holds each module to
+rules 1 and 4 as it holds the core's (`main` and `run()`, `run()` by
+the names and defaults of its page, nothing started), with no list of
+modules still to convert and none exempt, and to the function-suite
+check through the sibling's own tests: some file under `tests/` takes
+each `run`. A tree that is neither the core's nor a sibling's is
+refused in one sentence. A sibling's ci runs it at a core pin that
+carries this.

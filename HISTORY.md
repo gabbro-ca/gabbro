@@ -131,29 +131,100 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4e1d97ab` (2026-12-30) Merge fix-five-followups: pickpanel, winselect, ttfield and zerocross: four places where a sample that is not finite or a number near its type's top gave a wrong number or an overflow, and the guided picker's spec (#752)
 - `819d84f5` (2026-12-30) Merge rust-five-followups: rust: winselect sums a long-term average past the range of double again scaled, and zerocross refuses a pair too far apart for velocities in float, as C does now (#751)
 - `4c701208` (2026-12-30) Merge rust-slice-lengths: rust: a kernel asserts the lengths of the slices it pairs (#741)
 - `250d13d9` (2026-12-30) Merge rust-iter-kernels: rust: the warm kernels walk their buffers as slices and iterators (#740)
 - `fe5b0810` (2026-12-30) Merge rust-nan-pattern: rust: a tool that computes samples writes every NaN as the one pattern (#739)
 - `cf21f554` (2026-12-30) Merge rust-ci-once: rust: a rust pull request asks for one macos runner (#742)
+- `0a637c9c4` (2026-12-29) ttfield: a near-field box of more nodes than the marcher's heap indexes is refused, and the memory line names the box where it is the cause
 - `b44f6df50` (2026-12-29) rust: the winselect and zerocross manuals say what the C manuals now say of a long-term average past the range of double and of a pair too far apart for velocities in float
 - `86e87b8ec` (2026-12-29) rust: zerocross refuses a pair of --recs whose distance r, 2 pi --fmax r or r over d1 passes half the largest float, unless --dmax leaves it out, as C does now
+- `c4acf7c54` (2026-12-29) zerocross: a pair whose distance, 2 pi fmax= r or r over d1 passes half the largest float is refused, so no velocity of it is inf
+- `75ac5fdf9` (2026-12-29) pickpanel: the guided maximum's spec says what a sample that is not finite does, as the code does it
+- `e7513492b` (2026-12-29) zerocross: a station pair farther apart than the largest float is refused unless dmax= leaves it out
+- `6ef2552a6` (2026-12-29) ttfield: a near-field box past 2147483647 nodes on an axis is refused, and its bytes are held to mem= in double
+- `9a0b847a2` (2026-12-29) winselect: a long-term average past the range of double is summed again scaled, so a window of finite rms never ranks 0
 - `596d5ceb6` (2026-12-29) rust: zerocross refuses a pair of --recs farther apart than the largest float, unless --dmax leaves it out, before any output is opened, as C does now
 - `763720e5c` (2026-12-29) rust: winselect under --stat=stalta sums a box of rms past the range of double again scaled by its largest rms, so its ratio is not 0, as C does now
+- `8361ff208` (2026-12-29) pickpanel: a bin bridged off the ridge reads qout= and hwout= at its nearest finite sample, and writes nan to both when it holds none
+- `0bfd2578` (2026-12-29) Merge fix-conversions: Ten C tools hold a user's number to its range before they convert it to a count or an index (#746)
+- `2359d8e1` (2026-12-29) Merge macos-own-workflow: ci: the mac's leg is a workflow of its own, not a check main requires, and its rerun keeps going for six hours (#747)
 - `31fea41f` (2026-12-29) Merge rust-winselect-nonfinite: rust: winselect leaves out a window whose rms is not finite, inf as well as nan, under either --stat, and sums a double window's squares past the range of double again scaled, as C does now (#745)
 - `10b560ba` (2026-12-29) Merge rust-winselect-nan: rust: winselect under --stat=stalta gives a nan window a nan ratio and leaves it out of its neighbours' means, as C does now (#735)
+- `0978f7c2` (2026-12-29) Merge fix-nonfinite-rank: pickpanel and winselect: an inf is left out as a nan is, by every comparison of either picker and under either stat (#744)
+- `5d21c9d8` (2026-12-29) Merge fix-nan-rank: pickpanel and winselect: a nan is left out of a bin's median and of a window's long-term average, so it adds no pick and is never kept (#734)
+- `6f9c82f2` (2026-12-29) Merge fix-store-bare-keys: io: a zarr store is version 2, as the Rust core writes it, so a bare key comes back bare (#733)
+- `d2080d061` (2026-12-29) ci: the mac's leg is a workflow of its own, not a check main requires, and its rerun keeps going for six hours
+- `3c4efbf4` (2026-12-28) Merge fix-early-interrupt: flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on (#738)
+- `f993f6921` (2026-12-28) ttfield: a cube spacing of inf, and a station whose near-field box doubles cannot hold, are refused before any index is cast (#720)
+- `53c8f3ac` (2026-12-28) fbpick: a window longer than the trace, a t0= or an o1 not finite are refused, and a far guide is placed while a double (#720)
+- `1fc753fa` (2026-12-28) zerocross: a d1 outside binary32's normal range is refused, and a far pair's window is held while a float (#720)
+- `8a1ec266` (2026-12-28) eikonal: a zero lag, a window or a cell past int is found while a double (#720)
+- `434eed44` (2026-12-28) ftan: a zero lag, a window and a noise gap past int are held while doubles (#720)
+- `6f9f88ea` (2026-12-28) pickclean: nan for dx=, aperture=, flat=, dev=, jump=, fmin= or fmax= is refused by name (#720)
+- `e0a128a5` (2026-12-28) pickphase: a record whose o1 is not finite is refused before its windows are placed (#720)
+- `3887ee5a` (2026-12-28) matchfilter: tmin=, tmax= and taper= past the traces, or nan, are refused before lround (#720)
+- `fbd419f7` (2026-12-28) histogram: a range too narrow for its bins is refused, and the bin is cut while a double (#720)
+- `f32c1f84` (2026-12-28) spike: a k= position past int, or nan, is refused before it is cast (#720)
+- `7da795e6` (2026-12-28) Merge fix-seam-root: check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are (#737)
+- `ed10d286` (2026-12-28) Merge fix-pythonpath-sep: launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback (#736)
+- `dc9a661a` (2026-12-28) pickpanel: an inf is left out as a nan is, every comparison of a sample passes over one that is not finite, and method=guided counts them too (#717)
+- `b5fc1eb6` (2026-12-28) winselect: a window holding an inf is left out as a nan one is, and a double window's squares past the range of double are summed again scaled (#718)
 - `3183ac3ee` (2026-12-28) rust: winselect leaves out a window whose rms is not finite, inf as well as nan, under either --stat, and sums a double window's squares past the range of double again scaled, as C does now (#718)
+- `58c4b9f8a` (2026-12-28) winselect: under stat=stalta a nan window's ratio is nan and is left out of its neighbours' means, so it is never kept (#718)
+- `2d5883120` (2026-12-28) pickpanel: a nan is left out of its bin's median and maximum, so it adds or removes no pick (#717)
 - `1f795d171` (2026-12-28) rust: winselect under --stat=stalta gives a nan window a nan ratio and leaves it out of its neighbours' means, as C does now (#718)
+- `5242dc284` (2026-12-28) chunkstore-v1: version 2 as the rust branch's copy says it, written by the python writer too, and the .0 decided (#724)
+- `8c70c635f` (2026-12-28) io: a zarr store is version 2 as the rust spec defines it, and a float comes back with its .0 (#724)
+- `08700a643` (2026-12-28) flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on
+- `d9aa0c9e7` (2026-12-28) chunkstore-v1: a store holds a bare number in the writer's spelling as a JSON number, and any other value as a string (#724)
+- `2b793d556` (2026-12-28) io: a zarr store holds a bare number as a JSON number, so a bare key comes back bare (#724)
+- `903f8686e` (2026-12-28) launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback
+- `6ba011c14` (2026-12-28) check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are
 - `50f4a564` (2026-12-28) Merge rust-spray-origin: rust: spray's --o has an id of its own (#705)
 - `46c953a5` (2026-12-28) Merge rust-clap-errors: rust: a refusal of the parser is one line that names the tool (#704)
 - `3e3e2d08` (2026-12-28) Merge rust-agents-faer: rust: AGENTS.md drops the faer line (#711)
+- `03b79668` (2026-12-28) Merge macos-rerun-each-attempt: ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass (#732)
+- `d8e9dfb5` (2026-12-28) Merge fix-spray-stale-keys: spray: a key past the last axis moves up too, so no two take one name (#729)
+- `a0296664` (2026-12-28) Merge fix-zerocross: zerocross and pickheatmap: a zero lag past axis 1 is refused, a ratio window past the trace holds no peak, and no pick is below reflo= (#728)
+- `29008fbf` (2026-12-28) Merge fix-docs: in, filter and the docs: gbin reads a pipe to its end, filter's manual gives pad=y's residue as measured, and the last math spans render on GitHub (#731)
+- `634121c70` (2026-12-28) ci: a macos rerun pass whose rerun someone else made first ends green
+- `ae58acde6` (2026-12-28) ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass
+- `7d3075df` (2026-12-28) Merge copied-keys-as-read: a tool that copies a header writes each free key as it was read, bare or quoted (#708) (#725)
+- `60753c23` (2026-12-28) Merge pickclean-span-range: pickclean: an infinite or huge span= takes the whole curve, and a span= not positive or an axis 1 not finite is refused (#719)
+- `04403767` (2026-12-28) Merge fix-test-gates: tests: test_zarr passes under a TMPDIR holding e-07, and the flow gate's NEEDS_ENV self-test runs without matplotlib (#730)
+- `2f72dcd9` (2026-12-28) Merge fix-eikonal-master-cov: eikonal: a master= below 0 is refused as one past the stations is, and the anisotropy fit needs ceil(8 cov) sectors (#727)
 - `8c341fff` (2026-12-28) Merge rust-main-2026-12-27: Merge main into rust: the weekly merge of 2026-12-27 (#726)
+- `7e6ce838` (2026-12-28) Merge main into pickclean-span-range: main at a248d405 (#716, #721); HISTORY keeps both sides
+- `47ac41db` (2026-12-28) Merge main into copied-keys-as-read: main at a248d405 (#721); HISTORY keeps both sides
+- `1ff6f91a` (2026-12-28) Merge site-ci-wait: site: a commit ci never ran on deploys at once, not after 90 minutes (#721)
+- `e3bdd9c6` (2026-12-27) Merge main into copied-keys-as-read: main at 6fe23cb8 (#710, #716); HISTORY keeps both sides
+- `b40722399` (2026-12-27) rsf-v1: a copied key keeps the same value, as read, bare or quoted, and an axis number a tool renumbers is its own (#708)
+- `a0dd01a24` (2026-12-27) an axis number a tool renumbers is written bare, and one whose axis stays is copied as read (#708)
+- `c8cca2dce` (2026-12-27) tests: the smoke suite runs #655's pair, so ci's sanitizer build catches a read past zerocross's buffers
+- `7e924f348` (2026-12-27) site: a commit ci never ran on deploys at once, not after 90 minutes
 - `c3cb8d0e` (2026-12-27) Merge main into rust-main-2026-12-27: main at 6fe23cb8 (#710, #716); HISTORY keeps both sides
 - `d03c54b6` (2026-12-27) Merge rust into rust-main-2026-12-27: rust at 96099ba4 (#715); HISTORY keeps both sides
 - `f93a1ff1` (2026-12-27) Merge adr-0083-nan-bits: ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN (#716)
+- `f93a1ff1` (2026-12-27) Merge adr-0083-nan-bits: ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN (#716)
+- `53f1af4e3` (2026-12-27) docs: the last math spans GitHub showed wrong render, so every tracked markdown file holding a dollar renders whole on GitHub
+- `8325b0e38` (2026-12-27) codegen: the registry and the page of pickclean as scripts/codegen.py writes them after its Frequency and span
+- `3070f8860` (2026-12-27) pickclean: an infinite or huge span= takes the whole curve, and a span= not positive or an axis 1 not finite is refused
+- `7972b9b0b` (2026-12-27) in: a header on a pipe is followed by reading the rest of the pipe, so its writer is never stopped by SIGPIPE
+- `ffb5da7c2` (2026-12-27) filter: the manual gives pad=y's residue as about a thousandth, and up to about a hundredth for a response large near Nyquist
+- `28acf7bf4` (2026-12-27) scripts: the flow gate's NEEDS_ENV self-test asks for no plotting package, so it runs without matplotlib
+- `b17ae4915` (2026-12-27) tests: test_zarr looks for an exponent form past the temp folder's path, so a TMPDIR whose path holds "e-07" fails no check
+- `9c52cdc46` (2026-12-27) spray: a key past the last axis moves up too, so no two take one name
+- `3a10b43b1` (2026-12-27) pickheatmap: no pick of either kind is below reflo=, and the parabola moves a pick at most half a cell
 - `08003423` (2026-12-27) Merge rust-put-digits: rust: gb put keeps a typed number as typed when a double cannot hold its digits (#715)
+- `e8b0640e7` (2026-12-27) zerocross: a zero lag past axis 1 is refused, and a ratio window past the trace holds no peak
+- `b3b90fa68` (2026-12-27) eikonal: a master= below 0 is refused as one past the stations is, and the anisotropy fit needs ceil(8 cov) sectors
 - `f381fbd2d` (2026-12-27) rust: the README says matchfilter checks --green first, and agc, deco and slant refuse in their own words
 - `1092169dd` (2026-12-27) rust: departures lists agc's, deco's, slant's and matchfilter's refusals in the port's words
+- `1580c044b` (2026-12-27) rsf-v1: a quoted number is text to the reference programs, and a copied key is written as it was read (#708)
+- `7731edb54` (2026-12-27) the python writer writes a key carried from RsfFile.header as it was read (#708)
+- `0eea683fa` (2026-12-27) a C tool writes each free key it copies as the input read it, bare or quoted (#708)
 - `c21ebc485` (2026-12-27) rust: the README says which C faults it names main has since fixed
 - `3e8307c62` (2026-12-27) rust: departures lists main's new checks the port fails on purpose
 - `4f5261b1d` (2026-12-27) ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN

@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "carry.h"
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
@@ -81,14 +82,18 @@ int gb_tool_spray(int argc, char **argv)
         goto done;
     }
     /* the axes from axis= up move up by one, and the keys bound to
-     * them by number with them (issue #367). */
-    for (ax = 1; ax <= nd; ax++) to[ax - 1] = ax < axis ? ax : ax + 1;
+     * them by number with them (issue #367); a key naming an axis past
+     * the last moves up too, so it names no axis of the output either
+     * and never takes the name the last axis's key moves to (#653). */
+    for (ax = 1; ax <= GB_MAX_DIM; ax++)
+        to[ax - 1] = ax < axis ? ax : ax + 1;
     /* along axis 1 the rows of a header table move to axis 2, each
      * repeated n times, so their names key1..keyN are dropped, said
      * once; a free key that only starts with "key" (keyword=) is kept
      * after the others, as transp writes it (issue #483). */
     named = axis == 1 && gb_has_row_names(in);
-    if (gb_copy_meta_moved(in, out, to, nd, named ? "key" : NULL, &e) != 0) {
+    if (gb_copy_meta_moved(in, out, to, GB_MAX_DIM, named ? "key" : NULL,
+                           &e) != 0) {
         rc = gbcli_fail("spray", &e);
         goto done;
     }
@@ -98,7 +103,7 @@ int gb_tool_spray(int argc, char **argv)
 
         if (strncmp(key, "key", 3) != 0 || gb_row_key(key) > 0) continue;
         if (gb_get_string(in, key, &val) &&
-            gb_put_string(out, key, val, &e) != 0) {
+            gb_put_carried(out, key, val, in, key, &e) != 0) {
             rc = gbcli_fail("spray", &e);
             goto done;
         }
