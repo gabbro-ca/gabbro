@@ -107,7 +107,10 @@ impl Select {
     /// window of finite samples finite), has a nan statistic under either
     /// stat, and each mean is over the windows whose rms is finite, so it
     /// reaches no other window (issue #718). The mean is summed in window
-    /// order.
+    /// order; a sum past the range of double, of finite rms near its top
+    /// (a double input), is summed again scaled by the box's largest rms,
+    /// as C does, so its ratio is not 0. A float input's rms is at most
+    /// the largest float, and its sums never reach that range.
     pub fn statistic(&self, rms: &[f64]) -> Vec<f64> {
         if self.stat == Stat::Rms {
             return rms
@@ -124,11 +127,15 @@ impl Select {
                     return f64::NAN;
                 }
                 let (lo, hi) = (w.saturating_sub(before), w.saturating_add(after).min(last));
-                let (sum, n) = rms[lo..=hi]
-                    .iter()
-                    .filter(|r| r.is_finite())
-                    .fold((0.0, 0usize), |(s, n), &r| (s + r, n + 1));
-                let avg = sum / n as f64;
+                let finite = || rms[lo..=hi].iter().copied().filter(|r| r.is_finite());
+                let (sum, n) = finite().fold((0.0, 0usize), |(s, n), r| (s + r, n + 1));
+                let avg = if sum.is_infinite() {
+                    let big = finite().fold(0.0, |m: f64, r| if r > m { r } else { m });
+                    let s = finite().fold(0.0, |s, r| s + r / big);
+                    big * (s / n as f64)
+                } else {
+                    sum / n as f64
+                };
                 if avg > 0.0 { rms[w] / avg } else { 0.0 }
             })
             .collect()
@@ -335,6 +342,36 @@ mod nan_tests {
         .statistic(&all);
         assert!(stat.iter().all(|r| r.is_finite() && *r > 0.0), "{stat:?}");
         assert_eq!(left_out_note(&stat, &[false; 12]), None);
+    }
+
+    #[test]
+    fn a_box_of_rms_near_the_top_of_double_has_a_finite_mean() {
+        // three finite rms near 1.5e308 sum to inf: the box is summed again
+        // scaled by its largest, as C does, where the ratio was 0
+        let rms = [1.5e308, 1.2e308, 1.7e308];
+        let s = Select {
+            stat: Stat::Stalta,
+            lta: NonZeroUsize::new(3).unwrap(),
+            ..Select::default()
+        };
+        let stat = s.statistic(&rms);
+        let scaled = |b: &[f64], r: f64| {
+            let big = b.iter().fold(0.0, |m: f64, &x| if x > m { x } else { m });
+            let s = b.iter().fold(0.0, |s, &x| s + x / big);
+            r / (big * (s / b.len() as f64))
+        };
+        assert_eq!(stat[0], scaled(&rms[..2], rms[0]));
+        assert_eq!(stat[1], scaled(&rms, rms[1]));
+        assert_eq!(stat[2], scaled(&rms[1..], rms[2]));
+        // 1.2 / (4.4 / 3), the bits of 0.8181818181818181
+        assert_eq!(stat[1], 0.8181818181818181);
+        assert_eq!(stat[0], 1.1111111111111112);
+        assert_eq!(stat[2], 1.1724137931034482);
+        // an ordinary box keeps its plain mean, to the bit
+        let low = [1.5, 1.2, 1.7];
+        let stat = s.statistic(&low);
+        assert_eq!(stat[1], low[1] / ((low[0] + low[1] + low[2]) / 3.0));
+        assert_eq!(stat[0], low[0] / ((low[0] + low[1]) / 2.0));
     }
 
     #[test]
