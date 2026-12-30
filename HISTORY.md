@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f36a20273` (2026-12-30) examples: the Kylylahti array, two minutes of openly licensed ambient noise on 994 stations over a mine
 - `417b7aa8f` (2026-12-30) gabbro.io.mat5 reads MATLAB level 5 MAT-files from python: numbers, logicals, text, cell arrays and structs
 - `eacee2de6` (2026-12-30) convert reads HDF5 of the first file layout, MATLAB 7.3 MAT-files among them, with a reader of gabbro's own
 - `0bfd2578` (2026-12-29) Merge fix-conversions: Ten C tools hold a user's number to its range before they convert it to a count or an index (#746)
