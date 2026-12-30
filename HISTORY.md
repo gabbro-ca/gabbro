@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0a637c9c4` (2026-12-29) ttfield: a near-field box of more nodes than the marcher's heap indexes is refused, and the memory line names the box where it is the cause
 - `c4acf7c54` (2026-12-29) zerocross: a pair whose distance, 2 pi fmax= r or r over d1 passes half the largest float is refused, so no velocity of it is inf
 - `75ac5fdf9` (2026-12-29) pickpanel: the guided maximum's spec says what a sample that is not finite does, as the code does it
 - `e7513492b` (2026-12-29) zerocross: a station pair farther apart than the largest float is refused unless dmax= leaves it out
