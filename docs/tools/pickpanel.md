@@ -96,7 +96,7 @@ either way. Run dd first for anything else.
 | `nfac=` | float | 0 | method=guided: a pick below this many times the panel's noise floor, 1/sqrt(m) for the m live traces of dispersion_live=, ends the curve on its side; 0 sets no such floor |
 | `vmin=` | float | the axis | the lowest velocity searched, in axis-2 units |
 | `vmax=` | float | the axis | the highest velocity searched, in axis-2 units |
-| `qout=` | string, file out | `-` | where to write the panel value at every pick: the panel's type, the curve's axes |
+| `qout=` | string, file out | `-` | where to write the panel value at every pick: the panel's type, the curve's axes; under method=ridge a bridged bin off the path takes the nearest finite sample to its velocity, and nan when the bin holds none |
 | `refout=` | string, file out | `-` | where to write the curve as (frequency, velocity) pairs, the ref= of pickdisp, ftan and eikonal: the panel's type, n1 = 2, n2 = the bins on the curve, a bin outside it left out; one panel only |
 | `method=` | enum | guided | guided, the corridor-guided maximum; ridge, the continuity-tracked ridge (docs/specs/panel-ridge-v1.md). A parameter of the other method is refused |
 | `lam=` | float | 6 | method=ridge: the penalty on (d ln c)^2 per bin, against a bin's value over its maximum |
@@ -111,7 +111,7 @@ either way. Run dd first for anything else.
 | `edge=` | int | 3 | method=ridge: velocity samples at either end of the axis that are never states |
 | `hwmax=` | float | 0.9 | method=ridge: a state's half-width at half height is at most this times its velocity |
 | `ridge=` | int | 1 | method=ridge: 1 writes the first ridge; 2 the second, seeded at the strongest state outside the bins of the first (f0= seeds the first only) |
-| `hwout=` | string, file out | `-` | method=ridge: where to write the half-width at half height at every pick, in axis-2 units, the panel's resolution and not an error; the curve's layout |
+| `hwout=` | string, file out | `-` | method=ridge: where to write the half-width at half height at every pick, in axis-2 units, the panel's resolution and not an error; the curve's layout; a bridged bin off the path takes it about the nearest finite sample to its velocity, and nan when the bin holds none |
 | `gapout=` | string, file out | `-` | method=ridge: where to write 1 at a bridged bin and 0 elsewhere; float, the curve's layout |
 
 ## Examples

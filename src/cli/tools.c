@@ -5906,7 +5906,9 @@ static const gb_param params_pickpanel[] = {
       "the highest velocity searched, in axis-2 units", NULL, NULL },
     { "qout",   "string", NULL,
       "where to write the panel value at every pick: the panel's "
-      "type, the curve's axes", NULL, "out" },
+      "type, the curve's axes; under method=ridge a bridged bin off "
+      "the path takes the nearest finite sample to its velocity, "
+      "and nan when the bin holds none", NULL, "out" },
     { "refout", "string", NULL,
       "where to write the curve as (frequency, velocity) pairs, the "
       "ref= of pickdisp, ftan and eikonal: the panel's type, n1 = "
@@ -5955,7 +5957,9 @@ static const gb_param params_pickpanel[] = {
     { "hwout",  "string", NULL,
       "method=ridge: where to write the half-width at half height "
       "at every pick, in axis-2 units, the panel's resolution and "
-      "not an error; the curve's layout", NULL, "out" },
+      "not an error; the curve's layout; a bridged bin off the path "
+      "takes it about the nearest finite sample to its velocity, "
+      "and nan when the bin holds none", NULL, "out" },
     { "gapout", "string", NULL,
       "method=ridge: where to write 1 at a bridged bin and 0 "
       "elsewhere; float, the curve's layout", NULL, "out" },

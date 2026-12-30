@@ -19330,6 +19330,23 @@ def rg_half_width(row, i, cax):
     return 0.5 * abs(cax[lo] - cax[hi])
 
 
+def rg_nearest_finite(row, cax, c):
+    '''the index of the finite sample of row nearest the velocity c, the
+    lowest on a tie; None when the row holds none (spec sect. 3 items 5
+    and 7)'''
+    fin = np.nonzero(np.isfinite(row))[0]
+    if len(fin) == 0:
+        return None
+    return int(fin[np.argmin(np.abs(cax[fin] - c))])
+
+
+def rg_half_width_finite(row, i, cax):
+    '''rg_half_width over the finite samples of row alone, so each step
+    passes over a sample that is not finite (spec sect. 3 item 7)'''
+    fin = np.nonzero(np.isfinite(row))[0]
+    return rg_half_width(row[fin], int(np.searchsorted(fin, i)), cax[fin])
+
+
 def rg_states(row, cax, P, lo, hi):
     '''the states of one bin, ascending (spec sect. 3 item 1)'''
     bg = np.median(row)
@@ -19432,10 +19449,13 @@ def rg_reference(B, cax, P, lo=0, hi=None, excl=None, kseed=None):
             out['gap'][k] = 0.0 if B[k, i] >= thr[k] else 1.0
         else:
             out['c'][k] = np.exp(np.interp(k, kp, np.log(cp)))
-            i = int(np.argmin(np.abs(cax - out['c'][k])))
+            i = rg_nearest_finite(B[k], cax, out['c'][k])
             out['gap'][k] = 1.0
+        if i is None:
+            out['b'][k] = out['hw'][k] = np.nan
+            continue
         out['b'][k] = B[k, i]
-        out['hw'][k] = rg_half_width(B[k], i, cax)
+        out['hw'][k] = rg_half_width_finite(B[k], i, cax)
     out['ok'] = ok
     return out
 
@@ -20063,6 +20083,80 @@ def test_pickpanel_nonfinite(build, work):
     check('pickpanel method=guided counts the samples that are not finite on stderr, in the line '
           'method=ridge prints', p.stderr == 'pickpanel: 14 panel samples are not finite and were '
           'left out (the first at bin 0, velocity index 0, of panel 0)\n', repr(p.stderr))
+
+
+def test_pickpanel_bridged_nonfinite(build, work):
+    '''
+    A bin bridged off the ridge's path reads qout= and hwout= at the
+    nearest finite sample to its interpolated velocity, and writes nan
+    to both when it holds none (docs/specs/panel-ridge-v1.md sect. 3
+    items 5 and 7). It read the nearest sample whatever that held: a nan
+    or an inf there went to qout=, and a lone one gave hwout= 0.
+    '''
+    ## a ridge at velocity index 14 + 2 k in bins 0 to 6, strongest in bin
+    ## 5, the seed; bin 3 a ramp, which has no state, so the path links
+    ## bin 2 to bin 4 and bin 3 is bridged off it (sect. 3 item 4) at
+    ## sqrt(280 * 320) m/s, nearest index 20 (300 m/s), then 19 (290 m/s)
+    nk, nv = 7, 41
+    f = 1.0 + 0.1 * np.arange(nk)
+    c = 100.0 + 10.0 * np.arange(nv)
+    B = np.full((nk, nv), 0.01)
+    for k in range(nk):
+        if k != 3:
+            B[k] += (1.2 if k == 5 else 1.0) * np.exp(-((c - c[14 + 2 * k]) / 20.0) ** 2)
+    B[3] = 0.005 * (1.0 + np.arange(nv))
+    B = B.astype('=f4')
+    want = rg_reference(B.astype('=f8'), c, dict(RG_DEF))
+    p, clean = rg_run(build, work, 'brg_clean', f, c, B, 'method=ridge')
+    check('pickpanel bridged [control] bin 3 is bridged off the path, its velocity between two '
+          'samples, and the clean panel is the reference\'s',
+          want is not None and clean is not None and want['ok'].all() and want['gap'][3] == 1
+          and np.min(np.abs(c - want['c'][3])) > 0.5 and clean['gap'][3] == 1 and
+          np.allclose(clean['c'], want['c'], atol=1e-3) and
+          np.array_equal(clean['q'], want['b'].astype('=f4')) and
+          np.allclose(clean['hw'], want['hw'], atol=1e-3),
+          p.stderr if clean is None else f'{clean} vs {want}')
+    if clean is None or want is None:
+        return
+
+    def nanbits(v):
+        return np.isnan(v) and np.float32(v).view('=u4') == 0x7FC00000
+
+    for tag, put, say in (
+            ('nan', {20: np.nan}, 'pickpanel: 1 panel sample is not finite and was left out '
+             '(bin 3, velocity index 20, of panel 0)\n'),
+            ('inf', {20: np.inf}, 'pickpanel: 1 panel sample is not finite and was left out '
+             '(bin 3, velocity index 20, of panel 0)\n'),
+            ('none', {**{i: np.nan for i in range(nv)}, 0: -np.inf, 20: np.inf},
+             f'pickpanel: {nv} panel samples are not finite and were left out '
+             '(the first at bin 3, velocity index 0, of panel 0)\n')):
+        Bn = B.copy()
+        for i, v in put.items():
+            Bn[3, i] = v
+        p, got = rg_run(build, work, f'brg_{tag}', f, c, Bn, 'method=ridge')
+        if got is None:
+            check(f'pickpanel bridged bin with {tag} at its nearest sample runs', False, p.stderr)
+            continue
+        i = rg_nearest_finite(Bn[3].astype('=f8'), c, want['c'][3])
+        if i is None:
+            q3 = h3 = np.nan
+            ok3 = nanbits(got['q'][3]) and nanbits(got['hw'][3])
+        else:
+            q3 = Bn[3, i]
+            h3 = np.float32(rg_half_width_finite(Bn[3].astype('=f8'), i, c))
+            ok3 = got['q'][3] == q3 and got['hw'][3] == h3
+        rest = np.arange(nk) != 3
+        name = {'nan': 'whose nearest sample is a nan takes qout= and hwout= at the nearest finite '
+                       'sample, numpy\'s',
+                'inf': 'whose nearest sample is an inf takes qout= and hwout= at the nearest finite '
+                       'sample, numpy\'s',
+                'none': 'with no finite sample writes the one nan pattern to qout= and hwout='}[tag]
+        check(f'pickpanel a bridged bin {name}; its velocity and gapout= and every other bin are '
+              'the clean panel\'s, and stderr counts the samples',
+              ok3 and got['c'][3] == clean['c'][3] and got['gap'][3] == 1 and
+              all(np.array_equal(got[k][rest], clean[k][rest]) for k in got) and p.stderr == say,
+              f'q {got["q"][3]} vs {q3}, hw {got["hw"][3]} vs {h3}, c {got["c"][3]} vs '
+              f'{clean["c"][3]}, gap {got["gap"][3]}; {p.stderr!r}')
 
 
 ## ---- zerocross ------------------------------------------------------
@@ -24117,6 +24211,7 @@ def main():
         test_pickpanel_double(build, work)
         test_pickpanel_nan(build, work)
         test_pickpanel_nonfinite(build, work)
+        test_pickpanel_bridged_nonfinite(build, work)
         test_zerocross(build, work)
         test_zerocross_nonfinite(build, work)
         test_zerocross_lag_and_window(build, work)
