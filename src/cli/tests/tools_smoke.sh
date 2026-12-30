@@ -1158,6 +1158,12 @@ check "spike refuses d1=0" "1" \
     "$("$GB"spike n1=5 d1=0 2>&1 >/dev/null | grep -c 'd1=0 must be positive')"
 check "spike refuses a negative d2" "1" \
     "$("$GB"spike n1=5 n2=2 d2=-1 >/dev/null 2>&1; echo $?)"
+# a position past int, or nan, is refused while a double: its cast came
+# before the range test (issue #720)
+refuses "spike refuses k1=nan" "spike: k1=nan outside 0..n1=5" /dev/null spike n1=5 k1=nan
+refuses "spike refuses k1=1e30" "spike: k1=1000000000000000000000000000000 outside 0..n1=5" \
+    /dev/null spike n1=5 k1=1e30
+refuses "spike refuses k2=-inf" "spike: k2=-inf outside 0..n2=3" /dev/null spike n1=5 n2=3 k2=-inf
 check "spike default mean" "1" \
     "$("$GB"spike n1=5 | "$GB"attr want=mean)"
 check "spike places one spike" \
@@ -2861,6 +2867,13 @@ check "histogram says how many nan it dropped" "histogram: 1 nan values dropped"
     "$("$GB"histogram n1=2 min=0 max=1 < "$WORK/hs_nan.rsf" 2>&1 > /dev/null)"
 refuses "histogram refuses min=nan" "histogram: min=nan is not finite" \
     "$WORK/a.rsf" histogram n1=4 min=nan max=1
+# a range of twenty denormals over 101 bins has a width of 0: a value
+# at its bottom made the bin of 0 / 0, a cast of nan (issue #720)
+"$GB"spike n1=4 mag=0 > "$WORK/hs_zero.rsf"
+refuses "histogram refuses a range too narrow for its bins" "histogram: the range 0 to 0.000" \
+    "$WORK/hs_zero.rsf" histogram n1=101 min=0 max=1e-322
+check "histogram refuses it in words that name n1=" "1" \
+    "$("$GB"histogram n1=101 min=0 max=1e-322 < "$WORK/hs_zero.rsf" 2>&1 >/dev/null | grep -c 'is too narrow for n1=101 bins: their width is 0 in a double')"
 
 # ---- quantile ------------------------------------------------------
 # the ramp 0 1 2 3 4: the ends and the median read straight off the

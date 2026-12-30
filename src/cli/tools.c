@@ -2569,6 +2569,10 @@ static const char desc_fbpick[] =
     "running median holds its ends, and a trace of no pick takes its\n"
     "side's medians interpolated by trace.\n"
     "\n"
+    "The times pre=, post=, rpre=, rpost=, cpre=, cpost=, maxlag=,\n"
+    "snrwin= and gap= are each from 0 to the trace's length, n1 d1, and\n"
+    "t0= is finite.\n"
+    "\n"
     "The output is a table of n1 = 3 (time, the correlation, the SNR;\n"
     "fbpick_columns) per trace, zero where no pick is kept, the axes\n"
     "beyond 1 the input's. A weak arrival is picked better on a stack of\n"
@@ -8163,7 +8167,9 @@ static const gb_param params_ttfield[] = {
       "change of velocity lies that close to a station", NULL, NULL },
     { "fine",     "float",  "0",
       "the near-field box's spacing in metres; 0 starts on the cube "
-      "alone", NULL, NULL },
+      "alone; a station whose box doubles cannot hold, its spacing "
+      "rounding to 0 at the station's coordinates or a node past "
+      "the largest double, is refused and named", NULL, NULL },
     { "boxh",     "int",    "50",
       "with fine=, the box's half width in fine spacings", NULL, NULL },
     { "boxup",    "int",    "10",
@@ -8197,7 +8203,7 @@ static const char desc_ttfield[] =
     "The first step of locating earthquakes in a 3D model\n"
     "(docs/specs/earthquake-location-v1.md). The input is a velocity cube\n"
     "in m/s: depth on axis 1, increasing down, x on axis 2 and y on axis 3,\n"
-    "in metres, every spacing positive. A node is air when its velocity is\n"
+    "in metres, every spacing positive and finite. A node is air when its velocity is\n"
     "not finite or at most air= (default 0), and the rest is ground: the\n"
     "topography is the shallowest ground node of each column. stations= is\n"
     "float or double, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =\n"
@@ -9138,8 +9144,9 @@ static const char desc_zerocross[] =
     "type=float and zerocross, to the byte. recs= is float or double, read\n"
     "in its own type: the distances are double either way, and pairout=\n"
     "holds the coordinates as float. Run dd first for anything else.\n"
-    "Changed 2026-12-14 15:23 MST (issue #489): a double recs= was\n"
-    "refused.\n";
+    "The lag interval d1 is a normal binary32 number, 2^-126 to below\n"
+    "2^128 s. Changed 2026-12-14 15:23 MST (issue #489): a double recs=\n"
+    "was refused.\n";
 static const char *const usage_zerocross[] = {
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf [block=ZZ] [kernel=...] [fold=...] [fmin=0.05] [fmax=2] [dmin=0] [dmax=...] [ncross=58] [nbranch=40] [smin=2] [kmin=0] [kmax=0] [curvesout=...] [pairout=...] c.rsf dots.rsf",
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf fmin=0.7 fmax=1.2 dmin=1223 dmax=4892 nbranch=60 kmin=-5 kmax=5 vmin=10 v0min=400 pad=2048 t0half=y t0mute=2 curvesout=curves.rsf pairout=pairs.rsf out=dots.rsf < c.rsf",

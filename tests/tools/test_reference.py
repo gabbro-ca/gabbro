@@ -15143,6 +15143,79 @@ def test_ttfield(build, work):
           peaks[1] - peaks[0] >= 0.5 * 4 * 40 * 41 ** 3, f'float peak {peaks[0]}, double peak {peaks[1]} bytes')
 
 
+def test_ttfield_conversions(build, work):
+    ## issue #720: no index of nan reaches a cast. the stations are double, under vertical=depth, so that stderr is
+    ## the refusal alone
+    out = work / 'eqc_out.rsf'
+
+    def stations(tag, rows):
+        path = work / f'eqc_sta_{tag}.rsf'
+        with rsf.create(path, axes=[rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(len(rows), 1.0, 0.0, None, None)],
+                        data_format='native_double', keys={'vertical': 'depth'}) as wr:
+            wr.array[:] = np.array(rows, dtype='=f8')
+        return path
+
+    def cube(tag, n, d, o):
+        ## 2000 m/s everywhere, the header written as text so that a spacing can be inf
+        path = work / f'eqc_{tag}.rsf'
+        np.full(n[0] * n[1] * n[2], 2000.0, '=f4').tofile(work / f'eqc_{tag}.bin')
+        path.write_text(' '.join(f'n{k + 1}={n[k]} d{k + 1}={d[k]} o{k + 1}={o[k]}' for k in range(3))
+                        + f' esize=4 data_format="native_float" in="{work / f"eqc_{tag}.bin"}"\n')
+        return path
+
+    def go(*args):
+        out.unlink(missing_ok=True)
+        return run(build, 'ttfield', *args, out=out)
+
+    def refused(p, said):
+        return p.returncode == 1 and p.stderr == said and not out.exists()
+
+    ## a spacing of inf passed the test of a positive one: a station at 1e308 on an axis of o=-1e308 and d=inf read
+    ## its column at rint(inf / inf), nan. the axis and its value are named, and nothing is written
+    col = {1: 2, 2: 0, 3: 1}                                # the station column of each axis
+    for k in (1, 2, 3):
+        d, o, xyz = ['10'] * 3, ['0'] * 3, [20.0, 20.0, 5.0]
+        d[k - 1], o[k - 1], xyz[col[k]] = 'inf', '-1e308', 1e308
+        p = go(f'stations={stations(f"inf{k}", [xyz])}', 'r0=1', cube(f'inf{k}', [5] * 3, d, o))
+        check(f'ttfield #720 refuses a cube of d{k}=inf in one line naming the axis, with nothing written',
+              refused(p, f'ttfield: axis {k} has d{k}=inf: the cube\'s spacings are the metres between its nodes, '
+                      'each positive and finite (the manual\'s description says what the cube holds)\n'),
+              f'exit {p.returncode}: {p.stderr}')
+    p = go(f'stations={stations("d10", [[20.0, 20.0, 5.0]])}', 'r0=1', cube('d10', [5] * 3, ['10'] * 3, ['0'] * 3))
+    check('[control] ttfield #720 the cube at d=10 runs', p.returncode == 0 and out.exists(), p.stderr)
+
+    ## the near-field box about a station at x = 1e20 m: its nodes, fine= apart, round to one place, the box's
+    ## spacing is 0, and an index (x - o) / 0 was nan. a cube of d2=1e19 holds the station, the 41-node cube of
+    ## test_ttfield does not, and of two stations the far one alone is named. a box past the largest double, of
+    ## fine=1e307, held nodes of nan, refused in the same way
+    gap = ('its near-field box\'s spacing, fine= metres, rounds to 0 at its coordinates, where a double\'s step is '
+           'wider: give a larger fine=, or the cube and stations= in a local frame (fine= in the manual)\n')
+    big = ('its near-field box reaches past the largest double, about 1.8e308 m: the box is boxh= fine= spacings to '
+           'each side, boxup= above and boxdown= below; give a smaller fine= or box, or the cube and stations= in a '
+           'local frame (fine= in the manual)\n')
+    far = cube('far', [5, 11, 5], ['10', '1e19', '10'], ['0'] * 3)
+    p   = go(f'stations={stations("far", [[1e20, 20.0, 5.0]])}', 'fine=1', 'boxh=4', 'boxup=2', 'boxdown=3', far)
+    check('ttfield #720 a station at 1e20 m in a cube of d2=1e19, fine=1: its box\'s spacing rounds to 0, refused '
+          'and named in one line', refused(p, 'ttfield: station 0 refused: ' + gap), f'exit {p.returncode}: {p.stderr}')
+    c41, _ = eq_cube(work, 'c720', lambda h: 3000.0 + 0.0 * h)
+    two    = stations('two', [[1000.0, 1000.0, 0.0], [1e20, 1000.0, 0.0]])
+    one    = stations('one', [[1000.0, 1000.0, 0.0]])
+    p = go(f'stations={two}', 'fine=10', c41)
+    check('ttfield #720 of two stations, fine=10, the one at 1e20 m is refused and named in one line',
+          refused(p, 'ttfield: station 1 refused: ' + gap), f'exit {p.returncode}: {p.stderr}')
+    for args in (['fine=1e307', 'boxh=2', 'boxup=20', 'boxdown=2'], ['fine=1e307']):
+        p = go(f'stations={one}', *args, c41)
+        check(f'ttfield #720 {" ".join(args)}: the box reaches past the largest double, refused and named in one line',
+              refused(p, 'ttfield: station 0 refused: ' + big), f'exit {p.returncode}: {p.stderr}')
+    p = go(f'stations={one}', 'fine=10', c41)
+    check('[control] ttfield #720 the station at (1000, 1000, 0) on two levels, fine=10, runs',
+          p.returncode == 0 and out.exists(), p.stderr)
+    p = go(f'stations={two}', c41)
+    check('[control] ttfield #720 on one level the station at 1e20 m is refused as before, its start finding no '
+          'ground', refused(p, 'ttfield: station 1 refused: no ground node lies within the start radius\n'),
+          f'exit {p.returncode}: {p.stderr}')
+
+
 def eq_located_setup(build, work):
     """eight stations round a 1 km cube of 3000 m/s, the P fields and
     the S as vpvs; picks read from the fields at nodes, so that a node
@@ -17194,6 +17267,44 @@ def test_ftan(build, work):
           p.stderr)
 
 
+def test_ftan_conversions(build, work):
+    ## F6 (issue #720): no value past int reaches a cast. the traces of F1, a carrier of 1000 m/s under an envelope
+    ## at 700 m/s, three receivers 2 km from the source
+    o1, dt, n1 = -16.0, 0.01, 3201
+    xy  = np.array([[0.0, 0.0], [2000.0, 0.0], [0.0, 2000.0], [-2000.0, 0.0]])
+    vol = np.zeros((4, 4, n1))
+    for r in (1, 2, 3):
+        vol[0, r] = ft_packet(n1, o1, dt, 2000.0, 1000.0, 700.0)
+        vol[r, 0] = vol[0, r][::-1]
+    rp = sl_recs(work, 'ftc', xy)
+    cp = ft_curve(work, 'ftc', [0.5, 2.0], [1100.0, 1100.0])
+    vp = sl_volume(work, 'ftc', vol, o1, dt)
+    ## vmin=1e-300 puts the window's end r / vmin past int samples: it is the trace's end, as vmin=0.001 puts it.
+    ## vmax=900 starts the window 222 samples in, so the SNR's noise, 2 s before it, holds 22 samples
+    base = [f'ref={cp}', 'fmin=1', 'fmax=1', 'nf=1', 'phi0=0', 'vmax=900']
+    p0, g0 = ft_run(build, work, 'fc1a', vp, rp, *base, 'vmin=0.001')
+    p1, g1 = ft_run(build, work, 'fc1b', vp, rp, *base, 'vmin=1e-300')
+    check('ftan F6 vmin=1e-300, a window past int samples, gives the run of vmin=0.001, whose window ends past the '
+          'trace too', g0 is not None and g1 is not None and g0['group'].any() and g0['bytes'] == g1['bytes']
+          and p0.stderr == p1.stderr, p0.stderr + p1.stderr)
+    ## a zero lag 2^32 + 100 samples into axis 1 is refused, as one past it is: lround's long, cast to int, took it
+    ## as sample 100 and ran
+    wp = sl_volume(work, 'ftc_wrap', vol, -(2.0 ** 32 + 100) * dt, dt)
+    p  = run(build, 'ftan', f'recs={rp}', *base, 'vmin=300', wp, out=work / 'ftc_wrap_out.rsf')
+    check('ftan F6 refuses a zero lag 2^32 + 100 samples into axis 1',
+          p.returncode == 1 and p.stderr == 'ftan: the zero lag lies outside axis 1\n', p.stderr)
+    ## the same traces at d1=1e-10 s, every frequency, velocity and time scaled with it: the noise of the SNR, 2 s
+    ## off the window, is past int samples and past the trace, so it holds no sample, every SNR is 0, and no pick
+    ## passes smin=; its start was thi + INT_MAX
+    s  = 1e-10 / dt
+    tp = sl_volume(work, 'ftc_tiny', vol, o1 * s, dt * s)
+    tc = ft_curve(work, 'ftc_tiny', [0.5 / s, 2.0 / s], [1100.0 / s, 1100.0 / s])
+    p, g = ft_run(build, work, 'fc3', tp, rp, f'ref={tc}', f'fmin={1 / s!r}', f'fmax={1 / s!r}', 'nf=1', 'phi0=0',
+                  f'vmin={300 / s!r}', f'vmax={3000 / s!r}')
+    check('ftan F6 a lag axis of d1=1e-10 s runs, its SNR noise past the trace, and keeps no pick',
+          g is not None and not g['group'].any() and not g['phase'].any(), p.stderr)
+
+
 ## ---- eikonal -------------------------------------------------------
 ## docs/specs/ftan-eikonal-v1.md sect. 5 in numpy, from the text, on top
 ## of the ftan helpers above: every station a virtual source, the picks
@@ -17404,6 +17515,55 @@ def test_eikonal_hits_sources(build, work):
     p, got = ek_run(build, work, 'ekh_one1', vp, rp, *base, 'nmin=1', 'master=12')
     check('[control] eikonal one source with nmin=1 maps the cells it reaches',
           got is not None and got['phase'].any(), p.stderr)
+
+
+def test_eikonal_conversions(build, work):
+    ## E7 (issue #720): no value past int reaches a cast. the 25 stations and point source of the hits test
+    xsrc, ysrc, c = 3172.0, 1324.0, 1000.0
+    gx, gy = np.meshgrid(np.arange(5) * 200.0, np.arange(5) * 200.0)
+    xy  = np.column_stack([gx.ravel(), gy.ravel()])
+    n   = len(xy)
+    o1, dt, n1 = -10.0, 0.02, 1001
+    lag = o1 + dt * np.arange(n1)
+    d   = np.hypot(xy[:, 0] - xsrc, xy[:, 1] - ysrc)
+    vol = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(n):
+            if r != m:
+                vol[m, r] = ek_wavelet(lag, (d[m] - d[r]) / c, 4.0, 0.5)
+    rp   = sl_recs(work, 'ekc', xy)
+    vp   = sl_volume(work, 'ekc', vol, o1, dt)
+    cp   = ft_curve(work, 'ekc', [1.0, 8.0], [1000.0, 1000.0])
+    base = ['fmin=4', 'fmax=4', 'nf=1', 'vmin=500', 'vmax=2000', 'phi0=0', 't0mute=0', 'nmin=1', 'nx=2', 'ny=2',
+            'dy=500', 'oy=-50']
+    pnt  = ['srcmode=point', f'xsrc={xsrc}', f'ysrc={ysrc}']
+    ## a zero lag 2^32 + 100 samples into axis 1 is refused, as one past it is: lround's long, cast to int, took it
+    ## as sample 100 and ran
+    wp = sl_volume(work, 'ekc_wrap', vol, -(2.0 ** 32 + 100) * dt, dt)
+    p  = run(build, 'eikonal', f'recs={rp}', f'ref={cp}', *base, *pnt, 'dx=500', 'ox=-50', wp,
+             out=work / 'ekc_wrap_out.rsf')
+    check('eikonal E7 refuses a zero lag 2^32 + 100 samples into axis 1',
+          p.returncode == 1 and p.stderr == 'eikonal: the zero lag lies outside axis 1\n', p.stderr)
+    ## dx=1e-300 puts every station's cell past int: each is outside the grid, as with the grid 1e9 m away
+    p0, g0 = ek_run(build, work, 'ekc_far', vp, rp, f'ref={cp}', *base, *pnt, 'dx=500', 'ox=1e9')
+    p1, g1 = ek_run(build, work, 'ekc_fine', vp, rp, f'ref={cp}', *base, *pnt, 'dx=1e-300', 'ox=-50')
+    check('eikonal E7 dx=1e-300, every cell past int, finds every station outside the grid, as a grid 1e9 m off does',
+          g0 is not None and g1 is not None and p0.stderr == p1.stderr
+          and '25 station(s) lie outside the grid' in p0.stderr
+          and all(np.array_equal(g0[k], g1[k]) for k in g0), p0.stderr + p1.stderr)
+    ## a reference of 1e-300 m/s puts every model lag, and the window about it, past int samples: no station is
+    ## measured, under srcmode=point and under vwin=, and no cell mapped; the point source's window started at
+    ## it0 + INT_MAX
+    slow = work / 'ekc_slow_ref.rsf'
+    write_double(slow, np.array([[1.0, 1e-300], [8.0, 1e-300]]), [rsf.Axis(2, 1.0, 0.0, None, None),
+                                                                  rsf.Axis(2, 1.0, 0.0, None, None)])
+    for tag, extra in (('srcmode=point', pnt), ('vwin=0.2', ['vwin=0.2'])):
+        p, g = ek_run(build, work, f'ekc_slow{len(extra)}', vp, rp, f'ref={slow}', *base, *extra, 'dx=500',
+                      'ox=-50')
+        check(f'eikonal E7 a reference of 1e-300 m/s under {tag}: no station measured, no cell mapped, stderr its one line',
+              g is not None and not g['phase'].any() and not g['group'].any() and not g['hits'].any()
+              and p.stderr.count('\n') == 1 and ': 0 station picks, mean stack 0.0 traces; 0 of 4 cells' in p.stderr,
+              p.stderr)
 
 
 def test_eikonal_master_cov(build, work):
@@ -18695,6 +18855,18 @@ def test_matchfilter(build, work):
         bad.unlink(missing_ok=True)
         pr = run(build, 'matchfilter', f'green={work / "mf_m2_g.rsf"}', *args, work / 'mf_m2_d.rsf', out=bad)
         check(f'matchfilter M4 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
+    ## M5: a lag or a taper past the traces, or nan, is refused while a double: lround past long is unspecified and
+    ## its cast to int has no value (issue #720); tmax=1e30 ran with the lags to -1, and taper=nan with no taper
+    lags = ('matchfilter: tmin= and tmax= give the lags written, tmin= at or below tmax=, within the 0.796 s each '
+            'way that traces of 200 samples hold\n')
+    tap  = 'matchfilter: taper= is the length of the cosine at each end of the window, from 0 to half of it\n'
+    for args, said in [(['tmax=1e30'], lags), (['tmin=-inf'], lags), (['tmin=nan'], lags), (['tmax=nan'], lags),
+                       (['taper=nan'], tap), (['taper=1e30'], tap), (['taper=inf'], tap)]:
+        bad = work / 'mf_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'matchfilter', f'green={work / "mf_m2_g.rsf"}', *args, work / 'mf_m2_d.rsf', out=bad)
+        check(f'matchfilter M5 refuses {args[0]} in one line, with no output left',
+              pr.returncode == 1 and pr.stderr == said and not bad.exists(), f'exit {pr.returncode}: {pr.stderr}')
 
 
 ## ---- pickclean: a picked dispersion curve cleaned (issue #537) ----------
@@ -18916,6 +19088,23 @@ def test_pickclean(build, work):
               pr.returncode == 1 and pr.stderr == f'pickclean: axis 1 is not a finite frequency ({what}): {tail}'
               and not bad.exists(), f'exit {pr.returncode}: {pr.stderr}')
 
+    ## C9: nan for a rule that 0 turns off, or for the band, is refused by name in one line, with no output left:
+    ## every test of a nan is false, so it turned the rule off, or dropped every pick, at exit 0 (issue #720)
+    rules = ('dx=, aperture=, flat=, dev= and jump= take 0 (the rule off) or a positive value; the manual\'s '
+             'description says what each rule drops\n')
+    band  = ('is not a frequency: fmin= and fmax= give the band of picks kept, in the units of axis 1, the whole axis '
+             'when not given; "Frequency and span" in the manual says what axis 1 holds\n')
+    for key in ('dx', 'aperture', 'flat', 'dev', 'jump', 'fmin', 'fmax'):
+        bad = work / 'pc_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'pickclean', f'{key}=nan', work / 'pc_c4.rsf', out=bad)
+        said = f'pickclean: {key}=nan ' + band if key in ('fmin', 'fmax') else f'pickclean: {key}=nan: ' + rules
+        check(f'pickclean C9 refuses {key}=nan by name in one line, with no output left',
+              pr.returncode == 1 and pr.stderr == said and not bad.exists(), f'exit {pr.returncode}: {pr.stderr}')
+    pr = run(build, 'pickclean', 'dx=-1', work / 'pc_c4.rsf', out=work / 'pc_bad.rsf')
+    check('pickclean C9 a negative dx= is refused by name in the same words',
+          pr.returncode == 1 and pr.stderr == 'pickclean: dx=-1: ' + rules, pr.stderr)
+
 
 ## ---- fbpick: first breaks of a gather -----------------------------------
 
@@ -19076,6 +19265,50 @@ def test_fbpick(build, work):
         bad.unlink(missing_ok=True)
         pr = run(build, 'fbpick', *args, work / 'fb_g0.rsf', out=bad)
         check(f'fbpick F4 refuses {what}', pr.returncode == 1 and word in pr.stderr and not bad.exists(), pr.stderr)
+    ## F5: a window longer than the trace, a t0= not finite, and an axis 1 not finite are refused in one line, with
+    ## nothing written: each became a count of samples past int, or a start of nan, before any range test (issue
+    ## #720); gap=1e12 ran with SNRs of a noise window of none, and t0=nan picked from the first sample
+    long_ = ('is longer than the trace, 0.5 s (n1=500 samples of 0.001 s): pre=, post=, rpre=, rpost=, cpre=, cpost=, '
+             'maxlag=, snrwin= and gap= are times in seconds, each from 0 to the trace\'s length (the manual\'s '
+             'description says what each one sets)\n')
+    t0s   = ('is not a time: t0= is the intercept of the guide t0 + |x| / v, a finite number of seconds (the manual\'s '
+             'description says how the guide is placed)\n')
+    for arg, said in [('post=1000000000000', long_), ('gap=1000000000000', long_), ('snrwin=inf', long_),
+                      ('maxlag=0.6', long_), ('t0=nan', t0s), ('t0=inf', t0s)]:
+        bad = work / 'fb_bad.rsf'
+        bad.unlink(missing_ok=True)
+        pr = run(build, 'fbpick', 'v=2500', arg, work / 'fb_g0.rsf', out=bad)
+        check(f'fbpick F5 refuses {arg} in one line, with nothing written',
+              pr.returncode == 1 and pr.stderr == f'fbpick: {arg} {said}' and not bad.exists(),
+              f'exit {pr.returncode}: {pr.stderr}')
+    g[:10].astype('=f4').tofile(work / 'fb_hdr.bin')
+    src = work / 'fb_hdr.rsf'
+    src.write_text(f'n1=500 d1=0.001 o1=nan n2=10 esize=4 data_format="native_float" in="{work / "fb_hdr.bin"}"\n')
+    bad = work / 'fb_bad.rsf'
+    bad.unlink(missing_ok=True)
+    pr = run(build, 'fbpick', 'v=2500', src, out=bad)
+    check('fbpick F5 refuses an axis 1 of o1=nan in one line, with nothing written',
+          pr.returncode == 1 and not bad.exists() and pr.stderr == 'fbpick: a gather needs time on axis 1, eight '
+          'samples or more at a positive interval, in seconds, o1 and the trace\'s length n1 d1 finite\n', pr.stderr)
+    ## F6: a guide of 1e300 s is past long in samples; its window is placed while a double, holds zeros, and with
+    ## snrmin=0 niter=0 keeps the page's pick, o1 + (i0 + 2) d1 with an SNR of 0, the other traces as they were (a
+    ## double gather, so the time is written as it is)
+    gd = 0.02 + np.abs(x) / 2500.0
+    gd[7] = 1e300
+    write_double(work / 'fb_gfar.rsf', gd, [rsf.Axis(96, 1, 0, None, None)])
+    write_double(work / 'fb_gnear.rsf', np.where(np.arange(96) == 7, 0.1, gd), [rsf.Axis(96, 1, 0, None, None)])
+    far, near = work / 'fb_far.rsf', work / 'fb_near.rsf'
+    pf = run(build, 'fbpick', f'guide={work / "fb_gfar.rsf"}', 'niter=0', 'snrmin=0', 'pre=0.03', 'post=0.03',
+             work / 'fb_g1.rsf', out=far)
+    pn = run(build, 'fbpick', f'guide={work / "fb_gnear.rsf"}', 'niter=0', 'snrmin=0', 'pre=0.03', 'post=0.03',
+             work / 'fb_g1.rsf', out=near)
+    a  = read_output(far).reshape(96, 3) if pf.returncode == 0 else None
+    b  = read_output(near).reshape(96, 3) if pn.returncode == 0 else None
+    i0 = np.rint((1e300 - 0.03) / 0.001)
+    check('fbpick F6 a guide of 1e300 s: its pick is o1 + (i0 + 2) d1 in double with an SNR of 0, the rest unchanged',
+          a is not None and b is not None and pf.stderr == pn.stderr and a[7, 0] == (i0 + 2.0) * 0.001
+          and a[7, 2] == 0 and np.array_equal(np.delete(a, 7, 0), np.delete(b, 7, 0)),
+          f'{pf.stderr} {pn.stderr} {None if a is None else a[7]}')
 
 ## ---- pickpanel method=ridge ------------------------------------------
 ## the continuity-tracked ridge of the Kilauea review (docs/specs/
@@ -19981,6 +20214,35 @@ def test_zerocross_lag_and_window(build, work):
     check('zerocross writes no group velocity for that pair',
           g is not None and not g['gvel'].any(),
           None if g is None else g['gvel'][g['gvel'] != 0][:6])
+
+
+def test_zerocross_conversions(build, work):
+    ## a d1 binary32 holds as 0, a denormal or inf is refused in one line: at 1e-50 the lag interval was 0 and
+    ## every window r / (5000 d1) a cast of inf or nan (issue #720). at d1=1e-9 a pair 100 km apart starts its
+    ## ratio window 2e10 samples in, past int: it is held past the trace, as at d1=0.05, and keeps no crossing
+    A   = rsf.Axis
+    rng = np.random.default_rng(3)
+    near, far = sl_recs(work, 'zcc_near', np.array([[0.0, 0.0], [2000.0, 0.0]])), \
+        sl_recs(work, 'zcc_far', np.array([[0.0, 0.0], [100000.0, 0.0]]))
+    vol = rng.standard_normal((2, 2, 401)).astype('=f4')
+
+    def axn(o1, d1):
+        return [A(401, d1, o1, 'Lag', 's'), A(2, 1.0, 0.0, 'Receiver', None), A(2, 1.0, 0.0, 'Master', None)]
+    for d1 in (1e-50, 1e-40, 1e39):
+        vp = work / 'zcc_bad.rsf'
+        write_input(vp, vol, axn(-200 * d1, d1))
+        p = run(build, 'zerocross', f'recs={near}', 'fmin=1e-60', 'fmax=2e-60', vp, out=work / 'zcc_r.rsf')
+        shown = np.format_float_positional(d1, unique=True, trim='-')
+        check(f'zerocross refuses d1={d1:g} in one line',
+              p.returncode == 1 and p.stderr == f'zerocross: d1={shown} is outside the normal range of binary32, '
+              '2^-126 to below 2^128 s: the lags are the program\'s binary32 arithmetic (the manual\'s description '
+              'says what the input holds)\n', p.stderr)
+    vp = work / 'zcc_fine.rsf'
+    write_input(vp, vol, axn(-200e-9, 1e-9))
+    p, g = zc_run(build, work, 'zcc', {'recs': far, 'vol': vp}, 'fmin=2.5e7', 'fmax=1e8')
+    check('zerocross at d1=1e-9 keeps no crossing of a pair whose ratio window starts past int samples, stderr its one line',
+          g is not None and p.stderr.count('\n') == 1 and p.stderr.endswith(', 0 kept, the rest below smin=\n')
+          and not g['dots'].any() and not g['gvel'].any(), p.stderr)
 
 
 def test_zerocross(build, work):
@@ -22798,6 +23060,28 @@ def test_stalta_none_empty(build, work):
           p.stderr)
 
 
+def test_pickphase_o1(build, work):
+    ## A11: a record whose o1 is not finite is refused in one line, with nothing written: o1=nan placed every window
+    ## at lround of nan, which is unspecified, and wrote picks of nan at exit 0 (issue #720)
+    n1, d1 = 2000, 0.01
+    pk_record(np.random.default_rng(7), [5.0, 5.2, 5.4, 5.6], 20.0, n1, d1).astype('=f4').tofile(work / 'pk_o1.bin')
+    trig = work / 'pk_o1_trig.rsf'
+    write_double(trig, np.array([(0, s, 4.95 + 0.2 * s, 6.0) for s in range(4)], '=f8'),
+                 [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(4, 1.0, 0.0, None, None)])
+    src, out = work / 'pk_o1.rsf', work / 'pk_o1_picks.rsf'
+    for o1 in ('nan', 'inf', '-inf', '0'):
+        src.write_text(f'n1={n1} d1={d1} o1={o1} unit1="s" n2=4 esize=4 data_format="native_float" '
+                       f'in="{work / "pk_o1.bin"}"\n')
+        out.unlink(missing_ok=True)
+        p = run(build, 'pickphase', f'trig={trig}', 'before=0.5', 'after=0.3', src, out=out)
+        if o1 == '0':
+            check('[control] pickphase A11 a record of o1=0 picks', p.returncode == 0 and out.exists(), p.stderr)
+            continue
+        check(f'pickphase A11 refuses a record of o1={o1} in one line, with nothing written',
+              p.returncode == 1 and not out.exists() and p.stderr == f'pickphase: o1={o1} must be finite, the time '
+              'of the record\'s first sample, from which trig= places each window\n', f'exit {p.returncode}: {p.stderr}')
+
+
 def test_pickphase_none_empty(build, work):
     '''A10 (docs/specs/phase-picking-v1.md, D4 as amended 2026-12-19):
     under none=empty pickphase on stalta's table of no rows, and on one
@@ -23815,9 +24099,11 @@ def main():
         test_srcloc_stdin_relative(build, work)
         test_geometry(build, work)
         test_ftan(build, work)
+        test_ftan_conversions(build, work)
         test_eikonal(build, work)
         test_eikonal_hits_sources(build, work)
         test_eikonal_master_cov(build, work)
+        test_eikonal_conversions(build, work)
         test_pickheatmap(build, work)
         test_pickheatmap_ref_zero_bins(build, work)
         test_pickheatmap_reflo_floor(build, work)
@@ -23834,6 +24120,7 @@ def main():
         test_zerocross(build, work)
         test_zerocross_nonfinite(build, work)
         test_zerocross_lag_and_window(build, work)
+        test_zerocross_conversions(build, work)
         test_noisesrc(build, work)
         test_membrane(build, work)
         test_noisecorr(build, work)
@@ -23852,6 +24139,7 @@ def main():
         test_offgather(build, work)
         test_offgather_hand(build, work)
         test_ttfield(build, work)
+        test_ttfield_conversions(build, work)
         test_hypoloc(build, work)
         test_ddreloc(build, work)
         test_ddreloc_clusters(build, work)
@@ -23863,6 +24151,7 @@ def main():
         test_pickphase(build, work)
         test_pickphase_hypoloc(build, work)
         test_pickphase_none_empty(build, work)
+        test_pickphase_o1(build, work)
         test_firstmotion(build, work)
         test_firstmotion_record(build, work)
         test_firstmotion_rules(build, work)

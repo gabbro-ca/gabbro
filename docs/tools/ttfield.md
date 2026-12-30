@@ -13,7 +13,7 @@ gbttfield stations=sta.rsf fine=10 step=4 < vp.rsf > ttp.rsf
 The first step of locating earthquakes in a 3D model
 (docs/specs/earthquake-location-v1.md). The input is a velocity cube
 in m/s: depth on axis 1, increasing down, x on axis 2 and y on axis 3,
-in metres, every spacing positive. A node is air when its velocity is
+in metres, every spacing positive and finite. A node is air when its velocity is
 not finite or at most air= (default 0), and the rest is ground: the
 topography is the shallowest ground node of each column. stations= is
 float or double, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =
@@ -86,7 +86,7 @@ Float or double data.
 | `stations=` | string, file in | `-` | the station coordinates: float or double, n1 = 3 (x, y, depth in metres, positive down), n2 = stations; must be given; vertical=depth in its header says the third column is depth (put vertical=depth sets it), a table that says vertical=elevation is refused, and one that says neither is taken for depth, with one line on stderr |
 | `air=` | float | 0 | a node whose velocity is at most this, or not finite, is air, m/s |
 | `r0=` | float | 10 | the radius of the straight-ray start in node spacings, raised to the station's height above its ground plus a spacing; one level only; give less where relief or a sharp change of velocity lies that close to a station |
-| `fine=` | float | 0 | the near-field box's spacing in metres; 0 starts on the cube alone |
+| `fine=` | float | 0 | the near-field box's spacing in metres; 0 starts on the cube alone; a station whose box doubles cannot hold, its spacing rounding to 0 at the station's coordinates or a node past the largest double, is refused and named |
 | `boxh=` | int | 50 | with fine=, the box's half width in fine spacings |
 | `boxup=` | int | 10 | with fine=, the box's extent above the station in fine spacings; ground above the box brings the coarse march's start in, so let it reach the air |
 | `boxdown=` | int | 60 | with fine=, the box's extent below the station in fine spacings |

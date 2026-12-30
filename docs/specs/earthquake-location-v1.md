@@ -1,6 +1,16 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-15 22:30 MST
+Updated 2026-12-28 21:53 MST
+
+**Changed 2026-12-28 21:53 MST (issue #720): `ttfield` refuses a cube spacing
+that is not finite, and a station whose near-field box doubles
+cannot hold.** A spacing of inf passed the test of a positive one,
+and a box whose spacing rounds to 0 at the station's coordinates,
+or one of whose nodes lies past the largest double, could read the
+cube or the box at an index of nan, a conversion without a value
+(C11 6.3.1.4). Each is refused in one line, the axis and its value
+named, or the station named and the reason given (sect. 2, sect. 3
+item 4). Every other run is the same to the byte.
 
 **Changed 2026-12-15 22:30 MST (issue #505): `hypoloc` takes a `hypo=` of one
 column as every event's start.** A flow knows how many events
@@ -804,7 +814,7 @@ kept local: a UTM northing of $2.1 \times 10^6$ m holds only to 0.25 m
 18:55 MST, issue #195).
 
 **`ttfield`**: the input is the velocity in m/s, n1 = depth, n2 = x,
-n3 = y, every spacing positive. `stations=` must be given: float
+n3 = y, every spacing positive and finite. `stations=` must be given: float
 or double, n1 = 3 (x, y, depth), n2 = stations. `air=` (0), `order=` (2),
 `r0=` (10), `fine=` (0, off), `boxh=` (50), `boxup=` (10),
 `boxdown=` (60), `r0f=` (3), `frac=` (0.8), `step=` (1), `mem=`.
@@ -1026,7 +1036,9 @@ them, and is written where `hypo=` gives it.
    bottom, or the earliest $\tilde t_a$ if that is earlier, so that
    no node inside the level has ground above it without a time (#80).
    The field is the coarse march plus $t_c$, and $\phi + t_c$ where
-   $\phi < 0$.
+   $\phi < 0$. A station whose box's spacing rounds to 0 at its
+   coordinates, or one of whose nodes lies past the largest double, is
+   refused and named before the box is read (#720).
 5. **The march.** Fast marching (Sethian 1996) with `order=2`'s
    second-order upwind stencil (Sethian 1999), the axes visited
    depth, y, x. The start freezes every node next to a sign change of

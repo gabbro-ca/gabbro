@@ -40,10 +40,22 @@ typedef struct {
     int    nmed, gmed, niter;
 } params;
 
+/* the windows held to the trace's length, by their keys */
+#define NWIN 9
+static const char *const wkey[NWIN] = { "pre", "post", "rpre", "rpost", "cpre", "cpost", "maxlag", "snrwin", "gap" };
+
 static int refuse(const char *msg)
 {
     fprintf(stderr, PROG ": %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
 }
 
 static int cmp_double(const void *a, const void *b)
@@ -165,6 +177,7 @@ static int pick_gather(const double *tr, int n1, double dt, double o1, int nt, c
     int     n = 0, i, j, it, k, nw, nl, nsnr, ngap, half, a0, a1, on, l, lag, rc = -1;
     long    i0;
     size_t  nwin;
+    double  s, lim;
 
     nsnr = (int)(long)rint(p->snrwin / dt);
     ngap = (int)(p->gap / dt);
@@ -172,6 +185,9 @@ static int pick_gather(const double *tr, int n1, double dt, double o1, int nt, c
     nw   = (int)(long)rint((p->pre + p->post) / dt);
     k    = (int)(long)rint((p->rpre + p->rpost) / dt);
     nwin = (size_t)(nw > k ? nw : k);
+    /* a window that starts lim samples or more beyond either end of the
+     * trace reads no sample of it, nor do its SNR's windows */
+    lim  = (double)nwin + nsnr + ngap + nl + 1;
     use  = malloc((size_t)nt * sizeof *use);
     side = malloc((size_t)nt * sizeof *side);
     idx  = malloc((size_t)nt * sizeof *idx);
@@ -203,7 +219,17 @@ static int pick_gather(const double *tr, int n1, double dt, double o1, int nt, c
     for (j = 0; j < n; j++) {
         const double *t = tr + (size_t)use[j] * (size_t)n1;
 
-        i0 = (long)rint((tc[j] - p->pre - o1) / dt);
+        /* a guide lim samples or more off the trace, or not finite, is
+         * placed while a double, as a start past long has no conversion
+         * (C11 6.3.1.4): its windows hold zeros, whose AIC splits at 2,
+         * and its SNR is 0, as the samples would give */
+        s = rint((tc[j] - p->pre - o1) / dt);
+        if (!(s > -lim && s < (double)n1 + lim)) {
+            t1[j] = pk[j] = o1 + (s + 2.0) * dt;
+            sv[j] = cv[j] = 0.0;
+            continue;
+        }
+        i0 = (long)s;
         window_of(t, n1, i0, nw, w);
         on = aic_onset(w, nw, c1, c2);
         if (on < 0) { t1[j] = sv[j] = NAN; continue; }
@@ -234,7 +260,8 @@ static int pick_gather(const double *tr, int n1, double dt, double o1, int nt, c
             double rms = 0.0;
             double *row = w + (size_t)j * nwin;
 
-            i0 = (long)rint((gd[j] - p->rpre - o1) / dt);
+            s  = rint((gd[j] - p->rpre - o1) / dt);
+            i0 = s > -lim && s < (double)n1 + lim ? (long)s : -(long)nw;
             window_of(tr + (size_t)use[j] * (size_t)n1, n1, i0, nw, row);
             for (k = 0; k < nw; k++) rms += row[k] * row[k];
             rms = sqrt(rms / nw) + 1e-30;
@@ -276,8 +303,8 @@ static int pick_gather(const double *tr, int n1, double dt, double o1, int nt, c
                 dot /= pn * sqrt(qn) + 1e-30;
                 if (dot > best) { best = dot; lag = l; }
             }
-            i0    = (long)rint((gd[j] - p->rpre - o1) / dt);
-            pk[j] = o1 + (double)(i0 + on + lag) * dt;
+            s     = rint((gd[j] - p->rpre - o1) / dt);
+            pk[j] = o1 + (s + (double)(on + lag)) * dt;
             cv[j] = best;
         }
         for (j = 0; j < n; j++) {
@@ -285,7 +312,8 @@ static int pick_gather(const double *tr, int n1, double dt, double o1, int nt, c
             long ip;
 
             if (!isfinite(pk[j])) { sv[j] = 0.0; t1[j] = NAN; continue; }
-            ip    = (long)rint((pk[j] - o1) / dt);
+            s     = rint((pk[j] - o1) / dt);
+            ip    = s > -lim && s < (double)n1 + lim ? (long)s : -(long)nsnr;
             sv[j] = rms_at(t, n1, ip, nsnr) / (rms_at(t, n1, ip - ngap - nsnr, nsnr) + 1e-30);
             t1[j] = (cv[j] >= p->ccmin && sv[j] >= p->snrmin) ? pk[j] : NAN;
         }
@@ -315,11 +343,15 @@ int gb_tool_fbpick(int argc, char **argv)
     params      p;
     const char *xpath = NULL, *gpath = NULL;
     double     *tr = NULL, *x = NULL, *gfile = NULL, *pick = NULL, *cc = NULL, *snr = NULL, *row = NULL;
-    double      xmin, xmax;
+    double      xmin, xmax, span;
     int         n1, n2, j;
     int64_t     total, nrest, r;
     ssize_t     got;
+    char        b1[GB_NUM_MAX], b2[GB_NUM_MAX], b3[GB_NUM_MAX];
     int         rc = 0;
+
+    const double *wval[NWIN] = { &p.pre, &p.post, &p.rpre, &p.rpost, &p.cpre, &p.cpost, &p.maxlag, &p.snrwin,
+                                 &p.gap };
 
     gb_error_clear(&e);
     if (gbcli_parse(&a, gb_tool_find(PROG), argc, argv, &e) != 0) {
@@ -378,6 +410,12 @@ int gb_tool_fbpick(int argc, char **argv)
         gbcli_free(&a);
         return refuse("nmed= and gmed= are counts of traces, 1 or more, niter= 0 or more, and xmin= at or below xmax=");
     }
+    if (!isfinite(p.t0)) {
+        fprintf(stderr, PROG ": t0=%s is not a time: t0= is the intercept of the guide t0 + |x| / v, a finite "
+                "number of seconds (the manual's description says how the guide is placed)\n", num(b1, p.t0));
+        gbcli_free(&a);
+        return 1;
+    }
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
@@ -390,10 +428,24 @@ int gb_tool_fbpick(int argc, char **argv)
     ax2 = gb_axis_get(in, 2);
     n1  = ax1.n;
     n2  = gb_ndim(in) >= 2 ? ax2.n : 1;
-    if (n1 < 8 || !(ax1.d > 0.0)) {
-        rc = refuse("a gather needs time on axis 1, eight samples or more at a positive interval, in seconds");
+    span = ax1.d * (double)n1;
+    if (n1 < 8 || !(ax1.d > 0.0) || !isfinite(ax1.o) || !isfinite(span)) {
+        rc = refuse("a gather needs time on axis 1, eight samples or more at a positive interval, in seconds, o1 "
+                    "and the trace's length n1 d1 finite");
         goto done;
     }
+    /* each window is held to the trace while it is seconds: the part of
+     * one longer reads only zeros, and one past int samples has no
+     * conversion (C11 6.3.1.4) */
+    for (j = 0; j < NWIN; j++)
+        if (!(*wval[j] <= span)) {
+            fprintf(stderr, PROG ": %s=%s is longer than the trace, %s s (n1=%d samples of %s s): pre=, post=, "
+                    "rpre=, rpost=, cpre=, cpost=, maxlag=, snrwin= and gap= are times in seconds, each from 0 to "
+                    "the trace's length (the manual's description says what each one sets)\n", wkey[j],
+                    num(b1, *wval[j]), num(b2, span), n1, num(b3, ax1.d));
+            rc = 1;
+            goto done;
+        }
     if ((int)(long)rint((p.pre + p.post) / ax1.d) < 5 || (int)(long)rint((p.rpre + p.rpost) / ax1.d) < 5) {
         rc = refuse("pre= plus post=, and rpre= plus rpost=, must span five samples or more");
         goto done;
