@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `75ac5fdf9` (2026-12-29) pickpanel: the guided maximum's spec says what a sample that is not finite does, as the code does it
 - `e7513492b` (2026-12-29) zerocross: a station pair farther apart than the largest float is refused unless dmax= leaves it out
 - `6ef2552a6` (2026-12-29) ttfield: a near-field box past 2147483647 nodes on an axis is refused, and its bytes are held to mem= in double
 - `9a0b847a2` (2026-12-29) winselect: a long-term average past the range of double is summed again scaled, so a window of finite rms never ranks 0
