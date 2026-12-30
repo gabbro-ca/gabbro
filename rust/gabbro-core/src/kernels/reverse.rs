@@ -81,6 +81,8 @@ impl Reverse {
     /// names (any run of traces when only axis 1 flips).
     pub fn apply<T: Copy>(&self, v: &[T], unit: usize) -> Vec<T> {
         let w = self.counts[0] * unit;
+        let slab = self.counts.iter().product::<usize>() * unit;
+        assert!(v.len().is_multiple_of(slab), "a partial slab");
         let mut out = Vec::with_capacity(v.len());
         for t in 0..v.len().checked_div(w).unwrap_or(0) {
             let tr = &v[self.source(t) * w..][..w];

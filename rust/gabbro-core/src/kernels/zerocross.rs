@@ -1024,6 +1024,8 @@ fn narrowband(x: &mut [f32], fc: f32, bw: f32, dt: f32) {
 /// points.
 fn hilbert(x: &[f32], env: &mut [f32], buf: &mut [Complex<f32>]) {
     let (n, nf) = (x.len(), buf.len());
+    assert_eq!(env.len(), n, "an envelope of another length than its trace");
+    assert!(nf >= n, "a buffer shorter than the trace");
     for (b, &v) in buf.iter_mut().zip(x) {
         *b = Complex::new(v, 0.0);
     }

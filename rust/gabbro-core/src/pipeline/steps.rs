@@ -1709,6 +1709,7 @@ struct ResampRun(Grid);
 impl ResampRun {
     fn traces<T: Real>(&self, v: &[T]) -> Vec<T> {
         let g = &self.0;
+        assert!(v.len().is_multiple_of(g.nin), "a partial trace");
         let mut out = vec![T::zero(); v.len() / g.nin * g.n];
         for (tr, o) in v.chunks_exact(g.nin).zip(out.chunks_exact_mut(g.n)) {
             g.trace(tr, o);
@@ -3215,9 +3216,10 @@ impl SlantRun {
         use rayon::prelude::*;
         let nout = if self.inv { self.x.len() } else { self.p.len() };
         let (gin, gout) = (self.n1 * self.nin, self.n1 * nout);
+        assert!(v.len().is_multiple_of(gin), "a partial gather");
         let mut out = vec![T::zero(); v.len() / gin * gout];
-        v.par_chunks(gin)
-            .zip(out.par_chunks_mut(gout))
+        v.par_chunks_exact(gin)
+            .zip(out.par_chunks_exact_mut(gout))
             .for_each(|(g, o)| {
                 if self.inv {
                     slant::adjoint(g, &self.p, &self.x, self.n1, self.d1, o);
@@ -4015,6 +4017,7 @@ impl CorrelateRun {
     fn traces<T: Real, U: Real>(&self, v: &[T], first: usize) -> Vec<U> {
         use rayon::prelude::*;
         let (na, nb, nl) = (self.na, self.nb, self.lags.len());
+        assert!(v.len().is_multiple_of(na), "a partial trace");
         let mut out = vec![U::zero(); v.len() / na * nl];
         out.par_chunks_exact_mut(nl)
             .zip(v.par_chunks_exact(na))
@@ -4208,6 +4211,7 @@ impl TimeshiftRun {
     /// in parallel.
     fn traces<T: Real>(&self, v: &[T], first: usize) -> Vec<T> {
         use rayon::prelude::*;
+        assert!(v.len().is_multiple_of(self.n), "a partial trace");
         let mut out = vec![T::zero(); v.len()];
         out.par_chunks_exact_mut(self.n)
             .zip(v.par_chunks_exact(self.n))

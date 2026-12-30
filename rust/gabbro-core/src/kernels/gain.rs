@@ -66,7 +66,13 @@ impl Gain {
     /// narrowed once. Under a gpow other than 1 a zero (and a NaN, which
     /// is neither above nor below zero) becomes zero, as in the C tool.
     pub fn apply<T: Real>(&self, fac: &[f64], v: &mut [T]) {
-        for trace in v.chunks_exact_mut(fac.len().max(1)) {
+        if v.is_empty() {
+            return;
+        }
+        let n1 = fac.len();
+        assert!(n1 > 0, "no factors for a trace");
+        assert!(v.len().is_multiple_of(n1), "a partial trace");
+        for trace in v.chunks_exact_mut(n1) {
             for (x, f) in trace.iter_mut().zip(fac) {
                 let mut g = x.as_() * f;
                 if self.gpow != 1.0 {

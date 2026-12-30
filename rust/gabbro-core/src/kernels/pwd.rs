@@ -25,10 +25,19 @@ impl Pwd {
     /// trace of each panel has no right neighbour and is zero. The sums are
     /// double for either type, and a float output takes each value
     /// narrowed once.
+    ///
+    /// # Panics
+    ///
+    /// If `x` holds a partial panel, or `out` is not of its length.
     pub fn apply<T: Real, U: Real>(&self, x: &[T], out: &mut [U]) {
         let (n1, n2) = (self.n1, self.n2);
-        debug_assert_eq!(x.len() % (n1 * n2), 0, "whole panels");
-        out.par_chunks_mut(n1).enumerate().for_each(|(t, o)| {
+        assert!(x.len().is_multiple_of(n1 * n2), "a partial panel");
+        assert_eq!(
+            out.len(),
+            x.len(),
+            "an output of another length than the input"
+        );
+        out.par_chunks_exact_mut(n1).enumerate().for_each(|(t, o)| {
             if t % n2 == n2 - 1 {
                 o.fill(U::zero());
                 return;

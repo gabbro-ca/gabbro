@@ -116,7 +116,21 @@ impl Grid {
     /// One trace of `nin` samples interpolated onto the grid, into `out`
     /// (`n` samples), in double and rounded once; a one-sample trace is
     /// its own value at its one point.
+    ///
+    /// # Panics
+    ///
+    /// If `v` is not of the grid's input length, or `out` of its output length.
     pub fn trace<T: Real>(&self, v: &[T], out: &mut [T]) {
+        assert_eq!(
+            v.len(),
+            self.nin,
+            "a trace of another length than the grid's input"
+        );
+        assert_eq!(
+            out.len(),
+            self.n,
+            "an output of another length than the grid"
+        );
         if self.nin == 1 {
             out.fill(v[0]);
             return;

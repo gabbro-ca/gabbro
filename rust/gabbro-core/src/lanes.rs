@@ -37,14 +37,18 @@ use crate::Real;
 
 include!(concat!(env!("OUT_DIR"), "/lanes.rs"));
 
-/// The dot product of `a` and `b` over their common length, each sample
-/// widened to double, in the fixed order of the module's doc. Call it
-/// from a function under `#[multiversion(targets = "simd")]`: elsewhere a
-/// baseline x86-64 build calls the libm's `fma` for every product.
+/// The dot product of `a` and `b`, each sample widened to double, in the
+/// fixed order of the module's doc. Call it from a function under
+/// `#[multiversion(targets = "simd")]`: elsewhere a baseline x86-64 build
+/// calls the libm's `fma` for every product.
+///
+/// # Panics
+///
+/// If `a` and `b` differ in length: a caller cuts both to the samples
+/// that meet, so a mismatch is a bug in its bounds.
 #[inline(always)]
 pub(crate) fn dot<A: Real, B: Real>(a: &[A], b: &[B]) -> f64 {
-    let n = a.len().min(b.len());
-    let (a, b) = (&a[..n], &b[..n]);
+    assert_eq!(a.len(), b.len(), "a dot product of slices of two lengths");
     let mut acc = [0.0f64; LANES];
     let (ac, at) = a.as_chunks::<LANES>();
     let (bc, bt) = b.as_chunks::<LANES>();
@@ -255,11 +259,13 @@ mod tests {
             s = a[k].mul_add(b[k], s);
         }
         assert_eq!(dot(&a, &b).to_bits(), s.to_bits());
-        // and the shorter of two slices sets the length
-        assert_eq!(
-            dot(&a, &b[..n - 1]).to_bits(),
-            dot(&a[..n - 1], &b[..n - 1]).to_bits()
-        );
+    }
+
+    #[test]
+    #[should_panic(expected = "two lengths")]
+    fn slices_of_two_lengths_are_a_bug() {
+        let a = noise(9, 8);
+        dot(&a, &a[1..]);
     }
 
     #[test]

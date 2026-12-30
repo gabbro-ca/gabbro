@@ -26,7 +26,7 @@ Walk slices instead of indexing a whole buffer with offsets. The bounds checks d
 - Pass a helper the trace it works on (`&x[at..][..n1]`), not the buffer with an offset and a length. Cut a row once before the loop rather than adding `at + i` per sample.
 - Neighbors: `windows(2)`, or carry the previous value through the loop instead of reading `a[i - 1]`. Disjoint borrows: `split_at_mut`, `split_first_mut`, `split_last_mut`.
 - Element loops that copy or fill are `copy_from_slice`, `fill` and `copy_within`.
-- `zip` stops at the shorter side, where an index would have panicked. Slice both sides to the exact range first, or use `zip_eq`, where a length mismatch should still be loud.
+- `zip` stops at the shorter side, where an index would have panicked. Slice both sides to the exact range first, or assert the lengths up front (see "Types and checks").
 - Keep `enumerate` where the index is a number in its own right: a coordinate (`o + i as f64 * d`), a message, a time.
 - Time the hot kernels before and after. A carried value written through a slice and read back cost about 8% in `plane::move_trace`, where computing into locals first was faster than the old loop.
 
@@ -34,6 +34,7 @@ Walk slices instead of indexing a whole buffer with offsets. The bounds checks d
 
 - A value that has been checked carries the check in its type: `Positive` for a finite interval above zero (from `Axis::interval` or `cli::positive`), `NonZeroUsize` for a count. A kernel takes the type, not a raw `f64` it must check again.
 - An option is checked by its clap value parser, so Python and `gb chain`, which build their steps through the same commands, get the same check.
+- Where two slices should be the same length (an input and its output, two traces a sum pairs up), assert it with `assert_eq!(a.len(), b.len())` rather than cutting to the shorter with `min` or letting `zip` stop early. A silent cut turns an off-by-one in a caller's bounds into a slightly wrong answer, and the assert is one compare per call. A buffer of whole traces, panels or slabs is checked the same way (`assert!(v.len().is_multiple_of(n1))`) rather than dropping a partial one with `/ n1` or `chunks`. A mismatch between our own slices is a bug, so it panics rather than returns an error.
 - Take `&[T]` or `&mut [T]`, not `&Vec<T>`, unless the function resizes.
 - RSF-only rules (header keys, its limits and names) live in `gabbro-core/src/io/rsf.rs` and nowhere else.
 

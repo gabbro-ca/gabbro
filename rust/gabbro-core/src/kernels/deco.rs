@@ -64,7 +64,8 @@ fn levinson(r: &[f64], g: &[f64], p: &mut [f64], a: &mut [f64], tmp: &mut [f64])
 #[multiversion(targets = "simd")]
 fn autocorr<T: Real>(x: &[T], r: &mut [f64]) {
     for (j, r) in r.iter_mut().enumerate() {
-        *r += dot(x, x.get(j..).unwrap_or_default());
+        let tail = x.get(j..).unwrap_or_default();
+        *r += dot(&x[..tail.len()], tail);
     }
 }
 

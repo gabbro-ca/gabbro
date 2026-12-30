@@ -75,16 +75,26 @@ impl Pwsmooth {
     /// of `x` is not finite: the moves read such a sample as 0, and it and
     /// every output whose walk reads it are nan. The sums are double for
     /// either type, and a float output takes each value narrowed once.
+    ///
+    /// # Panics
+    ///
+    /// If `x` holds a partial panel, or `out` is not of its length.
     pub fn apply<T: Real, U: Real>(&self, x: &[T], out: &mut [U], bad: bool) {
         let np = self.n1 * self.n2;
+        assert!(x.len().is_multiple_of(np), "a partial panel");
+        assert_eq!(
+            out.len(),
+            x.len(),
+            "an output of another length than the input"
+        );
         // a constant --p moves every trace by one slope a side, -p walking
         // right and p left: its rows are planned once for the run
         let plans = match self.slope {
             Slope::Const(p) => Some([Plan::new(-p, self.n1), Plan::new(p, self.n1)]),
             Slope::Field(_) => None,
         };
-        out.par_chunks_mut(np)
-            .zip(x.par_chunks(np))
+        out.par_chunks_exact_mut(np)
+            .zip(x.par_chunks_exact(np))
             .enumerate()
             .for_each_init(Work::default, |w, (r, (o, x))| {
                 self.panel(x, r * np, o, bad, plans.as_ref(), w)
@@ -119,7 +129,7 @@ impl Pwsmooth {
         wk.resize(4 * n1, 0.0);
         let r = rect as f64;
         let w0 = r / (r * r);
-        for (a, &v) in acc.iter_mut().zip(&x[..np]) {
+        for (a, &v) in acc.iter_mut().zip(x) {
             *a = w0 * v.as_();
         }
         wsum.fill(w0);
@@ -135,7 +145,7 @@ impl Pwsmooth {
             for (mv, q, x) in izip!(
                 mv.chunks_exact_mut(n1),
                 q.chunks_exact_mut(n1),
-                x[..np].chunks_exact(n1)
+                x.chunks_exact(n1)
             ) {
                 for (i, (mv, q, &v)) in izip!(mv, q, x).enumerate() {
                     let v: f64 = v.as_();
@@ -169,7 +179,7 @@ impl Pwsmooth {
                         (&b[..n1], &mut a[at..at + n1])
                     } else {
                         let (a, b) = mv.split_at_mut(at);
-                        (&a[from * n1..], &mut b[..n1])
+                        (&a[from * n1..][..n1], &mut b[..n1])
                     };
                     match plans {
                         Some(p) => p[side].apply(xs, ys, wk),

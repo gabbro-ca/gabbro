@@ -162,14 +162,19 @@ fn lagrange(f: f64, xm: f64, x0: f64, xp: f64) -> f64 {
 /// the shift, the tridiagonal system sum over k of b_k(f_i) y(i+k) = sum
 /// over k of b_k(f_i) x(i-n_i-k), n_i the whole sample nearest sig(i) and
 /// f_i the rest, its first and last rows the three-point Lagrange read,
-/// solved by the Thomas algorithm. `wk` is work of 4 n1.
+/// solved by the Thomas algorithm. `wk` is work of at least 4 n1.
+///
+/// # Panics
+///
+/// If `sig` or `y` is not of the trace's length.
 pub fn move_trace(x: &[f64], sig: &[f64], y: &mut [f64], wk: &mut [f64]) {
     let n1 = x.len();
+    assert_eq!(sig.len(), n1, "slopes of another length than the trace");
+    assert_eq!(y.len(), n1, "a move of another length than the trace");
     let (lo, rest) = wk[..4 * n1].split_at_mut(n1);
     let (di, rest) = rest.split_at_mut(n1);
     let (up, rh) = rest.split_at_mut(n1);
-    for (i, (lo, di, up, rh, &s)) in
-        izip!(&mut *lo, &mut *di, &mut *up, &mut *rh, &sig[..n1]).enumerate()
+    for (i, (lo, di, up, rh, &s)) in izip!(&mut *lo, &mut *di, &mut *up, &mut *rh, sig).enumerate()
     {
         let nf = (s + 0.5).floor();
         let f = s - nf;
@@ -192,9 +197,7 @@ pub fn move_trace(x: &[f64], sig: &[f64], y: &mut [f64], wk: &mut [f64]) {
         (pu, pr) = (*up / p, (*rh - lo * pr) / p);
         (*up, *rh) = (pu, pr);
     }
-    let (last, head) = y[..n1]
-        .split_last_mut()
-        .expect("a trace of at least 1 sample");
+    let (last, head) = y.split_last_mut().expect("a trace of at least 1 sample");
     *last = pr;
     let mut py = pr;
     for (y, &rh, &up) in izip!(head, &rh[..n1 - 1], &up[..n1 - 1]).rev() {
@@ -245,11 +248,18 @@ impl Plan {
         }
     }
 
-    /// The trace `x` moved into `y`; `rh` is work of n1.
+    /// The trace `x` moved into `y`; `rh` is work of at least n1.
+    ///
+    /// # Panics
+    ///
+    /// If `x` or `y` is not of the length the plan was made for.
     pub fn apply(&self, x: &[f64], y: &mut [f64], rh: &mut [f64]) {
-        let n1 = x.len();
+        let n1 = self.lo.len();
+        assert_eq!(x.len(), n1, "a trace of another length than its plan");
+        assert_eq!(y.len(), n1, "a move of another length than its plan");
         let [b0, b1, b2] = self.b;
-        for (i, r) in rh[..n1].iter_mut().enumerate() {
+        let rh = &mut rh[..n1];
+        for (i, r) in rh.iter_mut().enumerate() {
             let c = i as i64 - self.nf as i64;
             let (xm, x0, xp) = (tap(x, c - 1), tap(x, c), tap(x, c + 1));
             *r = if i == 0 || i == n1 - 1 {
@@ -260,13 +270,11 @@ impl Plan {
         }
         rh[0] /= self.piv[0];
         let mut pr = rh[0];
-        for (r, &lo, &piv) in izip!(&mut rh[1..n1], &self.lo[1..n1], &self.piv[1..n1]) {
+        for (r, &lo, &piv) in izip!(&mut rh[1..], &self.lo[1..], &self.piv[1..]) {
             pr = (*r - lo * pr) / piv;
             *r = pr;
         }
-        let (last, head) = y[..n1]
-            .split_last_mut()
-            .expect("a trace of at least 1 sample");
+        let (last, head) = y.split_last_mut().expect("a trace of at least 1 sample");
         *last = pr;
         for (y, &rh, &up) in izip!(head, &rh[..n1 - 1], &self.up[..n1 - 1]).rev() {
             pr = rh - up * pr;
@@ -335,5 +343,12 @@ mod tests {
             Plan::new(s, n1).apply(&x, &mut z, &mut rh);
             assert_eq!(y, z, "s={s}");
         }
+    }
+
+    #[test]
+    #[should_panic(expected = "its plan")]
+    fn a_trace_shorter_than_its_plan_is_a_bug() {
+        let (x, mut y, mut rh) = (vec![1.0; 15], vec![0.0; 15], vec![0.0; 16]);
+        Plan::new(0.3, 16).apply(&x, &mut y, &mut rh);
     }
 }
