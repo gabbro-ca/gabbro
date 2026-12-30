@@ -1,19 +1,46 @@
 # MATLAB level 5 MAT-files, read only, from python: spec, v1
 
-Updated 2026-12-30 01:40 MST
+Updated 2026-12-30 09:31 MST
 
-**Status: proposed 2026-12-30, not yet accepted, and not yet read
-against the format's document.**
+**Status: proposed 2026-12-30, not yet accepted.**
 The level 5 MAT-file format is the one MathWorks publishes in "MAT-File
-Format" (the MATLAB documentation set, document `matfile_format.pdf`).
-This page was written without that document in hand: on 2026-12-30
-its address answered with a sign-in page, and a copy had not been
-obtained. The layouts below are the published format as the writer
-knew it, and each is held to files (sect. 4 and the list here), not
-to the document's text. Before this page is accepted it is to be read
-against the document, section by section, and this paragraph replaced
-by the sections read. No reader's source was consulted
-(`CLEANROOM.md`).
+Format" (the MATLAB documentation set, document `matfile_format.pdf`;
+the revision of September 2026 for R2026b, 34 pages). This page was
+first written without that document in hand, from the format as the
+writer knew it and from files. On 2026-12-30 it was read against the
+whole document, and no layout here differs from the document's. By
+the document's sections:
+
+| the document | this page |
+|---|---|
+| MAT-File Header Format (p. 1-4) | sect. 2, the header |
+| Data Element Format (p. 1-5 to 1-7): the tag, the table of data types, the padding, the small data element | sect. 2, a data element |
+| Data Compression (p. 1-7, 1-8) | sect. 2, type 15 |
+| Numeric Array and Character Array Data Element Formats (p. 1-9 to 1-14): the array flags, the table of classes, dimensions, name, real and imaginary parts, numbers stored in smaller types | sect. 3 |
+| Cell Array (p. 1-17 to 1-19) and Structure (p. 1-20 to 1-22) | sect. 3 |
+| Sparse Array (p. 1-14 to 1-17) and MATLAB Object (p. 1-22 to 1-24) | laid out there, not read here (sect. 1) |
+| Level 4 MAT-File Format (p. 1-25 to 1-28) | not read here (sect. 1) |
+
+Five things on this page are not in the document. They are held to
+files, or are choices of this reader:
+
+- classes 16 and 17 (sect. 3): the document's table of classes ends
+  at 15. The two names are the writer's general knowledge and were
+  seen in no file that MATLAB or scipy wrote; every class but 1, 2, 4 and 6 to 15 is left unread
+  alike, so only the wording of a note rests on them;
+- text stored as 8-bit or 32-bit whole numbers (sect. 3): the
+  document names 16-bit numbers for text that is not in a Unicode
+  coding, and the three Unicode types. The other two are read too, a
+  character a number;
+- an array element of no bytes (sect. 3), which the document does not
+  describe: it is read as an empty array, not refused;
+- that the element at the subsystem offset is passed (sect. 2): the
+  document says only that the offset leads to subsystem data;
+- that a version 7.3 MAT-file is HDF5 (sect. 1): the document covers
+  levels 4 and 5 only. It was seen in a file, as
+  `docs/specs/hdf5-v1.md` says.
+
+No reader's source was consulted (`CLEANROOM.md`).
 
 Two things were read as data, by running a program as a black box:
 
@@ -68,7 +95,9 @@ letters give the byte order of every number in the file: `IM` on
 disk is little-endian, `MI` big-endian. The text is not trusted: a
 file is level 5 by its last four bytes of header, and a file whose
 text begins `MATLAB 7.3 MAT-file` is refused as HDF5 before they are
-looked at.
+looked at. The document gives MATLAB's own test, which is not the one
+used here: a zero among the first four bytes of the file means
+level 4.
 
 **A data element** follows the header, one a variable, to the end of
 the file. It begins with a tag of 8 bytes: the type (4 bytes) and
@@ -116,7 +145,8 @@ element itself, in this order:
 1. **flags**: two 32-bit words (type 6, 8 bytes). The low byte of the
    first is the class; of its second byte, bit 3 (0x08) says an
    imaginary part follows and bit 1 (0x02) that the numbers are
-   logical. The second word is read only by sparse matrices.
+   logical. Bit 2 (0x04) says the variable is global in MATLAB, and
+   is not kept. The second word is read only by sparse matrices.
 2. **dimensions**: 32-bit whole numbers (type 5), two at least.
 3. **name**: 8-bit characters (type 1); empty for a member of a cell
    or a struct.
@@ -125,7 +155,7 @@ element itself, in this order:
 | class | name | after the name |
 |---|---|---|
 | 1 | cell | one array element (type 14) for each member, in column order |
-| 2 | struct | the length of a field name (type 5, one number), the field names (type 1, each padded with zeros to that length), then one array element for each field of each element, in column order |
+| 2 | struct | the length of a field name (type 5, one number; MATLAB writes 32, which is 31 characters and a zero, and any length is read), the field names (type 1, each padded with zeros to that length), then one array element for each field of each element, in column order |
 | 3 | object | not read |
 | 4 | char | the characters: 16-bit units (type 4 or 17), 8-bit (types 1, 2), UTF-8 (16) or UTF-32 (18) |
 | 5 | sparse | not read |
@@ -135,7 +165,7 @@ element itself, in this order:
 **Numbers** are in column order (the first index runs fastest) and
 are given MATLAB's shape. The real and imaginary parts are data
 elements of any numeric type: MATLAB stores a matrix of doubles that
-are all small whole numbers as 8- or 16-bit numbers, so the values
+are all whole numbers as 8-, 16- or 32-bit numbers, so the values
 are widened to the array's class. Their count must be the product of
 the dimensions.
 
@@ -143,8 +173,7 @@ the dimensions.
 order. In UTF-8 the characters are taken apart first, and text of
 more than one row whose count of characters is not rows by columns
 is refused, since it has no rows to cut. An array element of no
-bytes at all, which MATLAB writes for an empty member, is an empty
-array of doubles.
+bytes at all is an empty array of doubles.
 
 Counts that do not agree (values with dimensions, real with
 imaginary, characters with rows by columns), a member that is not an
@@ -168,7 +197,7 @@ imports scipy.
 ## References
 
 - MathWorks, MAT-File Format: the MATLAB documentation set,
-  `matfile_format.pdf` (not in hand when this page was written; see
-  the status above).
+  `matfile_format.pdf`, the revision of September 2026 for R2026b
+  (read 2026-12-30; see the status above).
 - Deutsch, P., and Gailly, J.-L., 1996, ZLIB Compressed Data Format
   Specification version 3.3: RFC 1950.

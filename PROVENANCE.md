@@ -2050,10 +2050,12 @@ have their line here too.
 ### python/gabbro/io/mat5.py, tests/io/test_mat5.py, tests/io/mat5, docs/specs/mat5-v1.md
 - source:    the level 5 MAT-file format that MathWorks publishes in
              "MAT-File Format" (`matfile_format.pdf` of the MATLAB
-             documentation set), as the session's writer knew it: the
-             document itself was not read, because on 2026-12-30 its
-             address answered with a sign-in page and no copy was in
-             hand. scipy 1.17.1 (`scipy.io.savemat` and `loadmat`,
+             documentation set; the revision of September 2026 for
+             R2026b). the module and the spec were first written from
+             the format as the session's writer knew it, the
+             document's address answering with a sign-in page; the
+             maintainer then downloaded the document, and on
+             2026-12-30 the spec was read against all of it. scipy 1.17.1 (`scipy.io.savemat` and `loadmat`,
              BSD-3-Clause), run as a black box on the Mac to write
              files of every class read and to read files back, never
              imported by committed code. the two supporting files of
@@ -2071,9 +2073,10 @@ have their line here too.
              the fixture of tests/io/mat5 is scipy's output from
              values of the suite's own (`make_fixtures.py`). no
              MATLAB, scipy, Octave or other reader's source was
-             consulted. the spec page says it is still to be read
-             against MathWorks' document, and is not accepted before
-             that.
+             consulted. the reading against MathWorks' document found
+             no layout that differs; the spec page lists, by the
+             document's sections, what agrees, and the five things it
+             holds that the document does not give.
 - copied?:   no; the headers read
              `Provenance: implements the MATLAB level 5 MAT-file format, see docs/specs/mat5-v1.md`
              (the module and the suite).
