@@ -102,8 +102,10 @@ impl Select {
     /// order: the rms itself, or under [`Stat::Stalta`] the rms over the
     /// mean rms of the windows from w - (lta - 1)/2 to w + lta/2, clipped
     /// at the ends (centred for an odd lta, one more after than before for
-    /// an even one), and 0 where that mean is 0. The mean is summed in
-    /// window order.
+    /// an even one), and 0 where that mean is 0. A window whose rms is nan
+    /// (a nan sample) has a nan ratio, and each mean is over the windows
+    /// whose rms is not nan, so the nan reaches no other window (issue
+    /// #718). The mean is summed in window order.
     pub fn statistic(&self, rms: &[f64]) -> Vec<f64> {
         if self.stat == Stat::Rms {
             return rms.to_vec();
@@ -113,8 +115,15 @@ impl Select {
         let last = rms.len().saturating_sub(1);
         (0..rms.len())
             .map(|w| {
+                if rms[w].is_nan() {
+                    return f64::NAN;
+                }
                 let (lo, hi) = (w.saturating_sub(before), w.saturating_add(after).min(last));
-                let avg = rms[lo..=hi].iter().fold(0.0, |s, &r| s + r) / (hi - lo + 1) as f64;
+                let (sum, n) = rms[lo..=hi]
+                    .iter()
+                    .filter(|r| !r.is_nan())
+                    .fold((0.0, 0usize), |(s, n), &r| (s + r, n + 1));
+                let avg = sum / n as f64;
                 if avg > 0.0 { rms[w] / avg } else { 0.0 }
             })
             .collect()
@@ -171,9 +180,80 @@ impl Select {
     }
 }
 
+/// The line said, under either stat, when windows not dropped have a nan
+/// statistic, which are left out: how many, and the first (issue #718).
+/// None when there are none.
+pub fn left_out_note(stat: &[f64], drop: &[bool]) -> Option<String> {
+    let mut nan = (0..stat.len()).filter(|&w| !drop[w] && stat[w].is_nan());
+    let first = nan.next()?;
+    Some(match 1 + nan.count() {
+        1 => {
+            format!("1 window holds a sample that is not finite and was left out (window {first})")
+        }
+        n => format!(
+            "{n} windows hold a sample that is not finite and were left out (the first is window {first})"
+        ),
+    })
+}
+
 #[cfg(test)]
 mod nan_tests {
     use super::*;
+
+    #[test]
+    fn a_nan_window_reaches_no_other_window_under_stalta() {
+        // issue #718: twelve windows of rms 1 + (5 k mod 12)/2, a nan in window 5
+        let mut rms: Vec<f64> = (0..12)
+            .map(|k: i32| 1.0 + 0.5 * f64::from((5 * k) % 12))
+            .collect();
+        rms[5] = f64::NAN;
+        let s = Select {
+            keep: 50.0,
+            stat: Stat::Stalta,
+            lta: NonZeroUsize::new(5).unwrap(),
+            ..Select::default()
+        };
+        let stat = s.statistic(&rms);
+        assert!(stat[5].is_nan(), "{stat:?}");
+        // the boxes of windows 3 and 7 are windows 1 to 5 and 5 to 9
+        assert_eq!(
+            stat[3],
+            rms[3] / ((rms[1] + rms[2] + rms[3] + rms[4]) / 4.0)
+        );
+        assert_eq!(
+            stat[7],
+            rms[7] / ((rms[6] + rms[7] + rms[8] + rms[9]) / 4.0)
+        );
+        let none = [false; 12];
+        let level = s.level(&stat, &none).unwrap();
+        assert_eq!(
+            s.kept(&stat, &none, level).unwrap(),
+            vec![0, 1, 3, 6, 8, 10]
+        );
+        let one = "1 window holds a sample that is not finite and was left out (window 5)";
+        assert_eq!(left_out_note(&stat, &none).as_deref(), Some(one));
+        let rmsstat = Select::default().statistic(&rms);
+        assert_eq!(left_out_note(&rmsstat, &none).as_deref(), Some(one));
+
+        rms[6] = f64::NAN;
+        let stat = s.statistic(&rms);
+        assert!(stat[5].is_nan() && stat[6].is_nan(), "{stat:?}");
+        assert_eq!(stat[7], rms[7] / ((rms[7] + rms[8] + rms[9]) / 3.0));
+        let mut drop = [false; 12];
+        assert_eq!(
+            left_out_note(&stat, &drop).as_deref(),
+            Some(
+                "2 windows hold a sample that is not finite and were left out (the first is window 5)"
+            )
+        );
+        drop[5] = true;
+        assert_eq!(
+            left_out_note(&stat, &drop).as_deref(),
+            Some("1 window holds a sample that is not finite and was left out (window 6)")
+        );
+        drop[6] = true;
+        assert_eq!(left_out_note(&stat, &drop), None);
+    }
 
     #[test]
     fn a_nan_window_has_no_rank() {
