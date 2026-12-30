@@ -392,7 +392,16 @@ int gb_tool_winselect(int argc, char **argv)
 
             for (k = lo; k <= hi; k++)
                 if (isfinite(rms[k])) { avg += rms[k]; m++; }
-            avg   /= (double)m;
+            /* a sum past the range of double is summed again scaled; a float's rms is at most FLT_MAX */
+            if (isinf(avg)) {
+                double big = 0.0, s = 0.0;
+
+                for (k = lo; k <= hi; k++) if (isfinite(rms[k]) && rms[k] > big) big = rms[k];
+                for (k = lo; k <= hi; k++) if (isfinite(rms[k])) s += rms[k] / big;
+                avg = big * (s / (double)m);
+            } else {
+                avg /= (double)m;
+            }
             stt[w] = avg > 0.0 ? rms[w] / avg : 0.0;
         } else {
             stt[w] = rms[w];

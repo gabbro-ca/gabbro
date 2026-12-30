@@ -211,7 +211,7 @@ doc  = "the highest velocity searched, in axis-2 units"
 name = "qout"
 type = "string"
 file = "out"
-doc  = "where to write the panel value at every pick: the panel's type, the curve's axes"
+doc  = "where to write the panel value at every pick: the panel's type, the curve's axes; under method=ridge a bridged bin off the path takes the nearest finite sample to its velocity, and nan when the bin holds none"
 
 [[param]]
 name = "refout"
@@ -302,7 +302,7 @@ doc  = "method=ridge: 1 writes the first ridge; 2 the second, seeded at the stro
 name = "hwout"
 type = "string"
 file = "out"
-doc  = "method=ridge: where to write the half-width at half height at every pick, in axis-2 units, the panel's resolution and not an error; the curve's layout"
+doc  = "method=ridge: where to write the half-width at half height at every pick, in axis-2 units, the panel's resolution and not an error; the curve's layout; a bridged bin off the path takes it about the nearest finite sample to its velocity, and nan when the bin holds none"
 
 [[param]]
 name = "gapout"

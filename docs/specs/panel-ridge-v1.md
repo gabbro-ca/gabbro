@@ -1,6 +1,6 @@
 # The continuity-tracked ridge of a panel: spec, v1
 
-Updated 2026-12-28 21:27 MST
+Updated 2026-12-29 23:08 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -81,8 +81,9 @@ samples (item 7), and $\ell_i = \ln c_i$.
 5. **The curve.** A bin on the path takes its state's velocity; a
    bridged bin off it takes the velocity interpolated in $\ln c$
    between its neighbouring path bins, and $B$, `hwout=` and
-   `qout=` there at the nearest velocity sample. `gapout=` is 1 at
-   every bridged bin, on the path or not.
+   `qout=` there at the nearest finite velocity sample, the lower
+   on a tie (item 7). `gapout=` is 1 at every bridged bin, on the
+   path or not.
 6. **The second ridge** (`ridge=2`) is the same search with the bins
    of the first left without states, so it is seeded at the strongest
    state outside them; `f0=` seeds the first only.
@@ -101,6 +102,16 @@ samples (item 7), and $\ell_i = \ln c_i$.
 
        pickpanel: 1 panel sample is not finite and was left out (bin 2, velocity index 40, of panel 0)
        pickpanel: 4 panel samples are not finite and were left out (the first at bin 3, velocity index 0, of panel 0)
+
+   *Added 2026-12-29 23:08 MST, on the maintainer's instruction of 2026-12-29
+   ("fix the five noticed issues").* A bridged bin off the path
+   reads $B$, `qout=` and `hwout=` at the nearest finite velocity
+   sample to its interpolated velocity (item 5). It read the
+   nearest sample whatever that held, so a nan or an inf there was
+   written to `qout=`, and a lone one gave `hwout=` 0. A
+   bridged bin with no finite sample writes nan to `qout=` and
+   `hwout=`; its velocity is the interpolated one and `gapout=` is
+   1, as at any bridged bin.
 
 ## 4. Out of scope, on purpose
 
