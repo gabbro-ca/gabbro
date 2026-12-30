@@ -66,8 +66,8 @@ use crate::tools::ToolArgs;
                   program's binary32 arithmetic (spec D1, D11) and are written as complex float; the outputs are \
                   then those of dd type=float and zerocross, to the byte. --recs is float or double, read in its \
                   own type: the distances are double either way, and --pairout holds the coordinates as float. Run \
-                  dd first for anything else. As a step of gb chain it gives the dots alone, from the whole volume \
-                  at once."
+                  dd first for anything else. The lag interval d1 is a normal binary32 number, 2^-126 to below \
+                  2^128 s. As a step of gb chain it gives the dots alone, from the whole volume at once."
 )]
 pub struct Args {
     /// station coordinates: float or double, n1 = 2 (x, y in metres), n2 = receivers; must be given; a pair whose

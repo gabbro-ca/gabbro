@@ -5336,8 +5336,9 @@ pub struct Correlations {
 
 /// The checks `gb zerocross` makes of its volume `name` (a file, or
 /// stdin) once it is open, in C's order: real samples, the three axes,
-/// every station a master, a lag axis of 2 to 2^26 samples d1 apart,
-/// fmax below its Nyquist frequency; then the block (by name or index in
+/// every station a master, d1 in binary32's normal range (#720), a lag
+/// axis of 2 to 2^26 samples d1 apart, fmax below its Nyquist frequency;
+/// then the block (by name or index in
 /// xcorr_blocks=, issues #270 and #368) and its kernel and fold (ADR
 /// 0072).
 pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Result<Correlations> {
@@ -5352,6 +5353,15 @@ pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Res
     let d1 = a1.interval(1)?;
     if !a1.o.is_finite() {
         bail!("axis 1 must be lag, with a finite o1");
+    }
+    // the lags are binary32: a d1 it holds as 0 or inf made every window nan
+    let d = d1.get();
+    if !(d >= f64::from(f32::MIN_POSITIVE) && d <= f64::from(f32::MAX)) {
+        bail!(
+            "d1={} is outside the normal range of binary32, 2^-126 to below 2^128 s: the lags are the program's \
+             binary32 arithmetic (the manual's description says what the input holds)",
+            token::double(d)
+        );
     }
     if a1.n < 2 || a1.n > 1 << 26 {
         bail!("the lag axis is too short or too long");
@@ -6118,5 +6128,36 @@ mod tests {
             (vec![3], vec![0], vec![500.0])
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn zerocross_refuses_a_d1_outside_the_normal_range_of_binary32() {
+        // C's checks: 1e-50 is 0 in binary32, 1e-40 a denormal, 1e39 inf
+        let z = Zerocross {
+            fmin: 1e-60,
+            fmax: 2e-60,
+            ..Zerocross::default()
+        };
+        let vol = |d1: f64| {
+            let mut m = Meta::of_shape(&[401, 2, 2]);
+            (m.axes[0].d, m.axes[0].o) = (d1, -200.0 * d1);
+            zerocross_input(&m, Dtype::F32, "v.rsf", &z)
+        };
+        let line = |said: &str| {
+            format!(
+                "d1={said} is outside the normal range of binary32, 2^-126 to below 2^128 s: the lags are the \
+                 program's binary32 arithmetic (the manual's description says what the input holds)"
+            )
+        };
+        let err = |d1: f64| vol(d1).unwrap_err().to_string();
+        assert_eq!(err(1e-50), line(&format!("0.{}1", "0".repeat(49))));
+        assert_eq!(err(1e-40), line(&format!("0.{}1", "0".repeat(39))));
+        assert_eq!(err(1e39), line(&format!("1{}", "0".repeat(39))));
+        // the ends of the range are taken, the doubles just past them refused
+        let (lo, hi) = (f64::from(f32::MIN_POSITIVE), f64::from(f32::MAX));
+        assert!(vol(lo).is_ok() && vol(hi).is_ok());
+        for d1 in [lo.next_down(), hi.next_up()] {
+            assert_eq!(err(d1), line(&token::double(d1)));
+        }
     }
 }
