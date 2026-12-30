@@ -708,7 +708,7 @@ def damage(tmp):
     refused('empty.h5', b'', 'the file is not an HDF5 file')
     refused('level5.mat', b'MATLAB 5.0 MAT-file, Platform: x' + b'\0' * 600,
             'the file is a level 5 MAT-file (MATLAB versions 5 to 7), which '
-            'is not HDF5: save it from MATLAB with -v7.3')
+            'is not HDF5: gabbro.io.mat5 reads it from python')
     for ver in (2, 3):
         refused(f'sb{ver}.h5', Writer().close(sb_version=ver),
                 f'its superblock is version {ver}, the layout HDF5 1.8 and '

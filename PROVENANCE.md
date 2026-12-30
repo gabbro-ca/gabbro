@@ -2044,3 +2044,36 @@ have their line here too.
              (the module and the suite) and name the spec beside the
              SEG-Y, miniSEED and SEG-D ones (the converter and the
              tool).
+
+## MATLAB level 5 MAT-files, read only, from python (2026-12-30)
+
+### python/gabbro/io/mat5.py, tests/io/test_mat5.py, tests/io/mat5, docs/specs/mat5-v1.md
+- source:    the level 5 MAT-file format that MathWorks publishes in
+             "MAT-File Format" (`matfile_format.pdf` of the MATLAB
+             documentation set), as the session's writer knew it: the
+             document itself was not read, because on 2026-12-30 its
+             address answered with a sign-in page and no copy was in
+             hand. scipy 1.17.1 (`scipy.io.savemat` and `loadmat`,
+             BSD-3-Clause), run as a black box on the Mac to write
+             files of every class read and to read files back, never
+             imported by committed code. the two supporting files of
+             the Kylylahti ambient recordings (Fairdata,
+             doi:10.23729/48acb337-3be0-4e76-94f9-5e60779c26fe,
+             CC BY 4.0), written by MATLAB, read as data, neither
+             committed.
+- consulted: 2026-12-30
+- by:        aaronjgirard, through an agentic session
+- what:      the header, the data element tag and its small form, the
+             type and class numbers, the deflated element, and the
+             subelements of an array, a cell array, a struct and a
+             text array; checked by reading scipy's files and the two
+             MATLAB-written files to the same values as scipy reads.
+             the fixture of tests/io/mat5 is scipy's output from
+             values of the suite's own (`make_fixtures.py`). no
+             MATLAB, scipy, Octave or other reader's source was
+             consulted. the spec page says it is still to be read
+             against MathWorks' document, and is not accepted before
+             that.
+- copied?:   no; the headers read
+             `Provenance: implements the MATLAB level 5 MAT-file format, see docs/specs/mat5-v1.md`
+             (the module and the suite).

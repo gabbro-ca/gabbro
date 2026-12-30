@@ -1,0 +1,10 @@
+{
+  "generator": "tests/io/mat5/make_fixtures.py",
+  "generated": "2026-12-30 01:16 MST",
+  "scipy": "1.17.1",
+  "numpy": "2.4.6",
+  "contents": "tests/io/mat5/fixture_def.py",
+  "sha256": {
+    "saved.mat": "8dcd2629ec3b3130f1de0b0821b33c253944deea37724e6fb15e47171692a14f"
+  }
+}

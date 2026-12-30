@@ -68,6 +68,7 @@ exclude_docs: |
   specs/mseed-v1.md
   specs/segd-v1.md
   specs/hdf5-v1.md
+  specs/mat5-v1.md
   theme/overrides/
 
 hooks:

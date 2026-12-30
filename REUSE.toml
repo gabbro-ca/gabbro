@@ -79,6 +79,8 @@ path = [
     "tests/io/hdf5/*.h5",
     "tests/io/hdf5/*.mat",
     "tests/io/hdf5/MANIFEST.json",
+    "tests/io/mat5/*.mat",
+    "tests/io/mat5/MANIFEST.json",
     "tests/bridge/data/tiny_run/**",
     "tests/bridge/data/templates/*",
     "tests/bridge/data/sf2d_templates/*",
