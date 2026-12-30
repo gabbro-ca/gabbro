@@ -102,26 +102,31 @@ impl Select {
     /// order: the rms itself, or under [`Stat::Stalta`] the rms over the
     /// mean rms of the windows from w - (lta - 1)/2 to w + lta/2, clipped
     /// at the ends (centred for an odd lta, one more after than before for
-    /// an even one), and 0 where that mean is 0. A window whose rms is nan
-    /// (a nan sample) has a nan ratio, and each mean is over the windows
-    /// whose rms is not nan, so the nan reaches no other window (issue
-    /// #718). The mean is summed in window order.
+    /// an even one), and 0 where that mean is 0. A window whose rms is not
+    /// finite, nan or inf (a sample that is not finite, as [`rms`] keeps a
+    /// window of finite samples finite), has a nan statistic under either
+    /// stat, and each mean is over the windows whose rms is finite, so it
+    /// reaches no other window (issue #718). The mean is summed in window
+    /// order.
     pub fn statistic(&self, rms: &[f64]) -> Vec<f64> {
         if self.stat == Stat::Rms {
-            return rms.to_vec();
+            return rms
+                .iter()
+                .map(|&r| if r.is_finite() { r } else { f64::NAN })
+                .collect();
         }
         let lta = self.lta.get();
         let (before, after) = ((lta - 1) / 2, lta / 2);
         let last = rms.len().saturating_sub(1);
         (0..rms.len())
             .map(|w| {
-                if rms[w].is_nan() {
+                if !rms[w].is_finite() {
                     return f64::NAN;
                 }
                 let (lo, hi) = (w.saturating_sub(before), w.saturating_add(after).min(last));
                 let (sum, n) = rms[lo..=hi]
                     .iter()
-                    .filter(|r| !r.is_nan())
+                    .filter(|r| r.is_finite())
                     .fold((0.0, 0usize), |(s, n), &r| (s + r, n + 1));
                 let avg = sum / n as f64;
                 if avg > 0.0 { rms[w] / avg } else { 0.0 }
@@ -181,8 +186,8 @@ impl Select {
 }
 
 /// The line said, under either stat, when windows not dropped have a nan
-/// statistic, which are left out: how many, and the first (issue #718).
-/// None when there are none.
+/// statistic (a sample that is not finite, nan or inf), which are left
+/// out: how many, and the first (issue #718). None when there are none.
 pub fn left_out_note(stat: &[f64], drop: &[bool]) -> Option<String> {
     let mut nan = (0..stat.len()).filter(|&w| !drop[w] && stat[w].is_nan());
     let first = nan.next()?;
@@ -256,6 +261,83 @@ mod nan_tests {
     }
 
     #[test]
+    fn an_inf_window_is_left_out_as_a_nan_one() {
+        // an inf in window 5 of issue #718's twelve windows: its rms is inf,
+        // which made every box holding it a mean of inf and its neighbours'
+        // ratio 0, and under --stat=rms a statistic --keep=100 kept
+        let mut rms: Vec<f64> = (0..12)
+            .map(|k: i32| 1.0 + 0.5 * f64::from((5 * k) % 12))
+            .collect();
+        rms[5] = f64::INFINITY;
+        let s = Select {
+            keep: 50.0,
+            stat: Stat::Stalta,
+            lta: NonZeroUsize::new(5).unwrap(),
+            ..Select::default()
+        };
+        let stat = s.statistic(&rms);
+        assert!(stat[5].is_nan(), "{stat:?}");
+        assert_eq!(
+            stat[3],
+            rms[3] / ((rms[1] + rms[2] + rms[3] + rms[4]) / 4.0)
+        );
+        assert_eq!(
+            stat[7],
+            rms[7] / ((rms[6] + rms[7] + rms[8] + rms[9]) / 4.0)
+        );
+        let none = [false; 12];
+        let level = s.level(&stat, &none).unwrap();
+        assert_eq!(
+            s.kept(&stat, &none, level).unwrap(),
+            vec![0, 1, 3, 6, 8, 10]
+        );
+        let one = "1 window holds a sample that is not finite and was left out (window 5)";
+        assert_eq!(left_out_note(&stat, &none).as_deref(), Some(one));
+
+        let all = Select {
+            keep: 100.0,
+            ..Select::default()
+        };
+        let stat = all.statistic(&rms);
+        assert!(stat[5].is_nan(), "{stat:?}");
+        let level = all.level(&stat, &none).unwrap();
+        assert_eq!(
+            all.kept(&stat, &none, level).unwrap(),
+            (0..12).filter(|&w| w != 5).collect::<Vec<_>>()
+        );
+        assert_eq!(left_out_note(&stat, &none).as_deref(), Some(one));
+
+        // a -inf sample squares to an inf rms too
+        rms[6] = super::rms(&[1.0, f64::NEG_INFINITY]);
+        let stat = s.statistic(&rms);
+        assert!(stat[5].is_nan() && stat[6].is_nan(), "{stat:?}");
+        assert_eq!(stat[7], rms[7] / ((rms[7] + rms[8] + rms[9]) / 3.0));
+    }
+
+    #[test]
+    fn squares_past_the_range_of_double_give_a_finite_rms() {
+        // samples near 1e200: the squares overflow, the rms is 2e200
+        // sqrt(1.335 / 4), and no window of them is left out
+        let win = [1e200, -3e199, 2e200, -5e199];
+        let got = rms(&win);
+        let want = 2e200 * (1.335f64 / 4.0).sqrt();
+        assert!(((got - want) / want).abs() < 1e-14, "{got} vs {want}");
+        assert!(rms(&[1.0, f64::NEG_INFINITY]).is_infinite());
+        assert!(rms(&[f64::INFINITY, f64::NAN]).is_nan());
+        assert_eq!(rms(&[3.0f64, 4.0]), 12.5f64.sqrt());
+        let mut all = vec![1.0; 12];
+        all[5] = got;
+        let stat = Select {
+            stat: Stat::Stalta,
+            lta: NonZeroUsize::new(5).unwrap(),
+            ..Select::default()
+        }
+        .statistic(&all);
+        assert!(stat.iter().all(|r| r.is_finite() && *r > 0.0), "{stat:?}");
+        assert_eq!(left_out_note(&stat, &[false; 12]), None);
+    }
+
+    #[test]
     fn a_nan_window_has_no_rank() {
         let s = Select {
             thresh: None,
@@ -271,13 +353,32 @@ mod nan_tests {
     }
 }
 
-/// The rms of one window, its squares summed in order in double.
+/// The rms of one window, its squares summed in order in double. Squares
+/// past the range of double with every sample finite (samples past about
+/// 1e154) are summed again scaled by the largest magnitude, as C does, so
+/// only a sample that is not finite gives an rms that is not; any other
+/// window gives what it always did.
 pub fn rms<T: Real>(win: &[T]) -> f64 {
     let ss = win.iter().fold(0.0, |s, &x| {
         let x: f64 = x.as_();
         s + x * x
     });
-    (ss / win.len() as f64).sqrt()
+    if !ss.is_infinite() {
+        return (ss / win.len() as f64).sqrt();
+    }
+    let big = win.iter().fold(0.0, |m: f64, &x| {
+        let x: f64 = x.as_();
+        if x.abs() > m { x.abs() } else { m }
+    });
+    if big.is_infinite() {
+        return ss;
+    }
+    let ss = win.iter().fold(0.0, |s, &x| {
+        let x: f64 = x.as_();
+        let y = x / big;
+        s + y * y
+    });
+    big * (ss / win.len() as f64).sqrt()
 }
 
 /// The rms of each window of `per` samples in `v`, the windows in
