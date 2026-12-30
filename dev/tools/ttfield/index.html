@@ -1965,25 +1965,25 @@ Float or double data.</p>
 <td><code>fine=</code></td>
 <td>float</td>
 <td>0</td>
-<td>the near-field box's spacing in metres; 0 starts on the cube alone; a station whose box doubles cannot hold, its spacing rounding to 0 at the station's coordinates or a node past the largest double, is refused and named</td>
+<td>the near-field box's spacing in metres; 0 starts on the cube alone; a station whose box doubles cannot hold, its spacing rounding to 0 at the station's coordinates or a node past the largest double, is refused and named; the box's (2 boxh + 1)^2 (boxup + boxdown + 1) nodes are at most 2147483647, the heap the cube's are held to, and must fit mem=</td>
 </tr>
 <tr>
 <td><code>boxh=</code></td>
 <td>int</td>
 <td>50</td>
-<td>with fine=, the box's half width in fine spacings</td>
+<td>with fine=, the box's half width in fine spacings; 2 boxh + 1 nodes across, at most 2147483647</td>
 </tr>
 <tr>
 <td><code>boxup=</code></td>
 <td>int</td>
 <td>10</td>
-<td>with fine=, the box's extent above the station in fine spacings; ground above the box brings the coarse march's start in, so let it reach the air</td>
+<td>with fine=, the box's extent above the station in fine spacings; ground above the box brings the coarse march's start in, so let it reach the air; boxup + boxdown + 1 nodes down, at most 2147483647</td>
 </tr>
 <tr>
 <td><code>boxdown=</code></td>
 <td>int</td>
 <td>60</td>
-<td>with fine=, the box's extent below the station in fine spacings</td>
+<td>with fine=, the box's extent below the station in fine spacings; boxup + boxdown + 1 nodes down, at most 2147483647</td>
 </tr>
 <tr>
 <td><code>r0f=</code></td>
@@ -2057,7 +2057,7 @@ gbttfield<span class="w"> </span>&gt;<span class="w"> </span>tt.rsf
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>ec0319a56551</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>00fb6ccfa5bc</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

@@ -1981,7 +1981,7 @@ either way. Run dd first for anything else.</p>
 <td><code>qout=</code></td>
 <td>string, file out</td>
 <td><code>-</code></td>
-<td>where to write the panel value at every pick: the panel's type, the curve's axes</td>
+<td>where to write the panel value at every pick: the panel's type, the curve's axes; under method=ridge a bridged bin off the path takes the nearest finite sample to its velocity, and nan when the bin holds none</td>
 </tr>
 <tr>
 <td><code>refout=</code></td>
@@ -2071,7 +2071,7 @@ either way. Run dd first for anything else.</p>
 <td><code>hwout=</code></td>
 <td>string, file out</td>
 <td><code>-</code></td>
-<td>method=ridge: where to write the half-width at half height at every pick, in axis-2 units, the panel's resolution and not an error; the curve's layout</td>
+<td>method=ridge: where to write the half-width at half height at every pick, in axis-2 units, the panel's resolution and not an error; the curve's layout; a bridged bin off the path takes it about the nearest finite sample to its velocity, and nan when the bin holds none</td>
 </tr>
 <tr>
 <td><code>gapout=</code></td>
@@ -2152,7 +2152,7 @@ gbpickpanel<span class="w"> </span><span class="nv">method</span><span class="o"
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>ec0319a56551</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>00fb6ccfa5bc</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
