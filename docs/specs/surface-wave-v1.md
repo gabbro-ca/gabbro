@@ -1,6 +1,6 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-12-19 08:25 MST
+Updated 2026-12-29 23:25 MST
 
 **Changed 2026-12-13 23:41 MST (issue #471, decided on the maintainer's rules
 2026-12-13): `pickpanel` takes double.** Its panel may be float or
@@ -297,6 +297,20 @@ D9). This is the
 guided-maximum picker of every MASW practice, MASWaves included,
 made automatic by the corridor; it is not a Viterbi path and claims
 no optimality (sect. 9, D3).
+
+*Added 2026-12-29 23:25 MST, on the maintainer's instruction of 2026-12-29 ("fix the
+five noticed issues").* A panel sample that is not finite (nan, inf
+or -inf) is passed over. It is never a bin's maximum or the panel's:
+each maximum, within `vmin=` to `vmax=` or within a corridor, is that
+of the finite samples there. A corridor with no finite sample ends
+the curve on that side, as a maximum below the floor does. A seed bin
+with none gives the panel no curve, zero at every bin of the output
+and of `qout=`, which is never a value that is not finite. Under
+either method stderr counts such samples and names the first in file
+order, in one line, as `docs/specs/panel-ridge-v1.md` sect. 3 item 7
+has it:
+
+    pickpanel: 1 panel sample is not finite and was left out (bin 2, velocity index 40, of panel 0)
 
 ## 4. `beamsteer`, the plane-wave dip spectrum
 

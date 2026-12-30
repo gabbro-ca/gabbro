@@ -20270,6 +20270,90 @@ def test_pickpanel_bridged_nonfinite(build, work):
               f'{clean["c"][3]}, gap {got["gap"][3]}; {p.stderr!r}')
 
 
+def test_pickpanel_guided_nonfinite(build, work):
+    '''
+    method=guided passes over a sample that is not finite
+    (docs/specs/surface-wave-v1.md sect. 3): a corridor with no finite
+    sample ends the curve on that side, as a maximum below the floor
+    does; a seed bin with none gives the panel no curve; and qout= is
+    never a value that is not finite. That such a sample is never a
+    bin's maximum or the panel's, and the one stderr line, are held by
+    test_pickpanel_nonfinite.
+    '''
+    nk, nv = 30, 201
+    f = 0.5 + 0.05 * np.arange(nk)
+    c = 200.0 + 10.0 * np.arange(nv)
+    B = (np.exp(-((c[None, :] - 1000.0) / 120.0) ** 2) +
+         0.02 * np.random.default_rng(7).random((nk, nv))).astype('=f4')
+    axes = [rsf.Axis(nk, float(f[1] - f[0]), float(f[0]), None, None),
+            rsf.Axis(nv, float(c[1] - c[0]), float(c[0]), None, None)]
+
+    def go(tag, panel, *args):
+        pin, cur, qo = (work / f'ppgn_{tag}_{k}.rsf' for k in ('panel', 'c', 'q'))
+        write_input(pin, panel.T, axes)
+        p = run(build, 'pickpanel', *args, f'qout={qo}', pin, out=cur)
+        return p, (read_output(cur).ravel(), read_output(qo).ravel()) if p.returncode == 0 else None
+
+    p, clean = go('clean', B, 'qmin=0.3')
+    check('pickpanel guided nonfinite [control] the clean panel is picked at every bin',
+          clean is not None and np.all(clean[0] > 0), p.stderr)
+    if clean is None:
+        return
+
+    ## the corridor of bin kb, about the pick of the bin before it on the
+    ## walk up from the seed, all nan; then all below the floor of qmin=
+    kg = int(np.argmax(B.max(axis=1)))
+    kb = kg + 4 if kg + 4 < nk else kg - 4
+    up = 1 if kb > kg else -1
+    pv = float(clean[0][kb - up])
+    lo = int(np.ceil((pv * (1.0 - 0.2) - c[0]) / (c[1] - c[0]) - 1e-9))
+    hi = int(np.floor((pv * (1.0 + 0.2) - c[0]) / (c[1] - c[0]) + 1e-9))
+    Bn, Bl = B.copy(), B.copy()
+    Bn[kb, lo:hi + 1] = np.nan
+    Bl[kb, lo:hi + 1] = 0.0
+    p, gn = go('corr_nan', Bn, 'qmin=0.3')
+    pl, gl = go('corr_low', Bl, 'qmin=0.3')
+    side = np.arange(nk) * up >= kb * up
+    check('pickpanel method=guided: a corridor with no finite sample ends the curve on that side as a '
+          'corridor whose maximum is below qmin= does, the curve and qout= the same',
+          gn is not None and gl is not None and np.all(gn[0][side] == 0) and
+          np.all(gn[0][~side] == clean[0][~side]) and
+          all(np.array_equal(gn[k], gl[k]) for k in (0, 1)) and pl.stderr == '' and
+          p.stderr == f'pickpanel: {hi - lo + 1} panel samples are not finite and were left out '
+          f'(the first at bin {kb}, velocity index {lo}, of panel 0)\n',
+          f'seed {kg}, bin {kb}, corridor {lo}..{hi}: {p.stderr!r} {pl.stderr!r}' if gn is None or gl is None
+          else f'seed {kg}, bin {kb}: {gn[0]} vs {gl[0]}')
+
+    ## the seed bin of f0=1, bin 10, with no finite sample within vmin= to
+    ## vmax=, finite samples outside them
+    band = ['vmin=500', 'vmax=1500', 'f0=1']
+    Bs = B.copy()
+    Bs[10, 30:131] = np.nan
+    p0, g0 = go('seed_clean', B, *band)
+    p, gs = go('seed_nan', Bs, *band)
+    check('pickpanel method=guided: a seed bin with no finite sample within vmin= to vmax= gives the panel '
+          'no curve, zero in the output and qout=, and stderr counts the samples',
+          g0 is not None and np.all(g0[0] > 0) and gs is not None and
+          not gs[0].any() and not gs[1].any() and
+          p.stderr == 'pickpanel: 101 panel samples are not finite and were left out '
+          '(the first at bin 10, velocity index 30, of panel 0)\n',
+          f'{p0.stderr!r} {p.stderr!r}' if g0 is None or gs is None else f'{gs[0]} {p.stderr!r}')
+
+    ## a nan, an inf or a -inf in one sample of every five: qout= is the
+    ## panel at each pick, a finite value
+    Br  = B.copy()
+    rng = np.random.default_rng(29)
+    hit = rng.random((nk, nv)) < 0.2
+    Br[hit] = rng.choice(np.array([np.nan, np.inf, -np.inf], '=f4'), int(hit.sum()))
+    p, gr = go('scatter', Br, 'qmin=0.1')
+    on = gr[0] > 0 if gr is not None else None
+    check('pickpanel method=guided never writes a value that is not finite to qout=, with one sample in five '
+          'not finite: each pick\'s qout= is the panel there',
+          gr is not None and np.any(on) and np.all(np.isfinite(gr[1])) and np.all(np.isfinite(gr[0])) and
+          np.array_equal(gr[1][on], Br[np.nonzero(on)[0], np.rint((gr[0][on] - c[0]) / 10.0).astype(int)]),
+          p.stderr if gr is None else str(gr[1]))
+
+
 ## ---- zerocross ------------------------------------------------------
 ## the zero-crossing candidates of the Kilauea chain (docs/specs/
 ## crossing-heatmap-v1.md sect. 9). A correlation volume built in numpy
@@ -24362,6 +24446,7 @@ def main():
         test_pickpanel_nan(build, work)
         test_pickpanel_nonfinite(build, work)
         test_pickpanel_bridged_nonfinite(build, work)
+        test_pickpanel_guided_nonfinite(build, work)
         test_zerocross(build, work)
         test_zerocross_nonfinite(build, work)
         test_zerocross_lag_and_window(build, work)
