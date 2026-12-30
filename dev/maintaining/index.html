@@ -2046,7 +2046,7 @@
 
 
 <h1 id="maintaining">Maintaining<a class="headerlink" href="#maintaining" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-21 22:46 MST</p>
+<p>Updated 2026-12-29 16:48 MST</p>
 <p>The maintainer's routine, written down so it can be followed before it
 is habit. <code>GOVERNANCE.md</code> says who maintains and how decisions are
 made; this page says what the maintainer does, and when. Two
@@ -2200,14 +2200,14 @@ name twice, so a bad release is followed by a new patch number.</p>
 <td>the failing step names the file and the script; run that script locally</td>
 </tr>
 <tr>
-<td><strong>c core</strong> (four legs)</td>
+<td><strong>c core</strong> (three linux legs in ci, <strong>c core / macos</strong> in the workflow <strong>macos</strong>)</td>
 <td>the C build or its tests failed on that platform</td>
-<td><code>make test WERROR=1</code> locally; a failure on one leg only is that platform's compiler or C library</td>
+<td><code>make test WERROR=1</code> locally; a failure on one leg only is that platform's compiler or C library. The macOS leg is not a check <code>main</code> requires, but a red one is a failure like any other</td>
 </tr>
 <tr>
-<td><strong>c core (macos)</strong> cancelled after 15 minutes with no step run</td>
+<td><strong>c core / macos</strong> cancelled after 15 to 40 minutes with no step run</td>
 <td>github's hosted pool had no macOS machine for it (the check's note says "not acquired by Runner of type hosted"), not a failed test</td>
-<td>the workflow <strong>macos rerun</strong> (<code>scripts/ci_macos_rerun.sh</code>) runs it again by itself, up to three reruns; after that, <strong>Re-run failed jobs</strong> on the run's page, or <code>gh run rerun &lt;run id&gt; --failed</code></td>
+<td>the workflow <strong>macos rerun</strong> (<code>scripts/ci_macos_rerun.sh</code>) runs it again by itself, as often as it takes, until six hours after the run was made; after that, <strong>Re-run failed jobs</strong> on the run's page, or <code>gh run rerun &lt;run id&gt; --failed</code></td>
 </tr>
 <tr>
 <td><strong>c core</strong>, a leg stopped after 90 minutes</td>
@@ -2264,9 +2264,9 @@ name twice, so a bad release is followed by a new patch number.</p>
   not the code. A night whose only legs not green are macOS legs
   that GitHub's hosted pool never placed files nothing while the
   <strong>macos rerun</strong> workflow still has a rerun to make: the issue comes
-  from the last of its three reruns, if the leg found no machine then
-  either. While that issue is not closed, each later night
-  that is not green adds a comment to it. A night left waiting for a
+  from the last of its reruns, six hours after the night's run was
+  made, if the leg found no machine by then. While that issue is not
+  closed, each later night that is not green adds a comment to it. A night left waiting for a
   runner reports about a day late, when the next night's run cancels
   it. This one is a record, not a reminder, and has no switch.</li>
 </ul>
@@ -2353,8 +2353,10 @@ the organization's <strong>Settings, Actions, Runners</strong>.</p>
    repository that requires a pull request with one approval by a
    code owner (amended 2026-12-07; it was none)
    and the checks <strong>lint</strong>, <strong>policy gates</strong>, <strong>DCO sign-off</strong>,
-   <strong>c core</strong> and <strong>flow engine</strong> (each sibling: its policy gates,
-   its build where it has one, and DCO), and blocks force pushes and
+   <strong>c core</strong> (its three linux legs; the macOS leg is not required
+   since 2026-12-29) and <strong>flow engine</strong> (each sibling: its policy
+   gates, its build where it has one, and DCO), and blocks force
+   pushes and
    the deletion of <code>main</code>. The organization's owners bypass it, so a
    maintainer's local merge, signed off and with the commits
    <code>HISTORY.md</code> names, still goes onto <code>main</code> (ruled 2026-12-02).
@@ -2388,7 +2390,7 @@ the organization's <strong>Settings, Actions, Runners</strong>.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>9b5c24543fc2</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>bf94b8ca6aff</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
