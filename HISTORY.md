@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `250d13d9` (2026-12-30) Merge rust-iter-kernels: rust: the warm kernels walk their buffers as slices and iterators (#740)
 - `fe5b0810` (2026-12-30) Merge rust-nan-pattern: rust: a tool that computes samples writes every NaN as the one pattern (#739)
 - `cf21f554` (2026-12-30) Merge rust-ci-once: rust: a rust pull request asks for one macos runner (#742)
 - `31fea41f` (2026-12-29) Merge rust-winselect-nonfinite: rust: winselect leaves out a window whose rms is not finite, inf as well as nan, under either --stat, and sums a double window's squares past the range of double again scaled, as C does now (#745)
