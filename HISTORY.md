@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `fe5b0810` (2026-12-30) Merge rust-nan-pattern: rust: a tool that computes samples writes every NaN as the one pattern (#739)
 - `cf21f554` (2026-12-30) Merge rust-ci-once: rust: a rust pull request asks for one macos runner (#742)
 - `31fea41f` (2026-12-29) Merge rust-winselect-nonfinite: rust: winselect leaves out a window whose rms is not finite, inf as well as nan, under either --stat, and sums a double window's squares past the range of double again scaled, as C does now (#745)
 - `10b560ba` (2026-12-29) Merge rust-winselect-nan: rust: winselect under --stat=stalta gives a nan window a nan ratio and leaves it out of its neighbours' means, as C does now (#735)
