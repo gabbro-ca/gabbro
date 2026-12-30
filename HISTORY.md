@@ -134,9 +134,13 @@ Newest entries appear at the top of each section.
 - `3c4efbf4` (2026-12-28) Merge fix-early-interrupt: flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on (#738)
 - `7da795e6` (2026-12-28) Merge fix-seam-root: check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are (#737)
 - `ed10d286` (2026-12-28) Merge fix-pythonpath-sep: launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback (#736)
+- `5242dc284` (2026-12-28) chunkstore-v1: version 2 as the rust branch's copy says it, written by the python writer too, and the .0 decided (#724)
+- `8c70c635f` (2026-12-28) io: a zarr store is version 2 as the rust spec defines it, and a float comes back with its .0 (#724)
+- `08700a643` (2026-12-28) flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on
+- `d9aa0c9e7` (2026-12-28) chunkstore-v1: a store holds a bare number in the writer's spelling as a JSON number, and any other value as a string (#724)
+- `2b793d556` (2026-12-28) io: a zarr store holds a bare number as a JSON number, so a bare key comes back bare (#724)
 - `903f8686e` (2026-12-28) launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback
 - `6ba011c14` (2026-12-28) check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are
-- `08700a643` (2026-12-28) flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on
 - `03b79668` (2026-12-28) Merge macos-rerun-each-attempt: ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass (#732)
 - `d8e9dfb5` (2026-12-28) Merge fix-spray-stale-keys: spray: a key past the last axis moves up too, so no two take one name (#729)
 - `a0296664` (2026-12-28) Merge fix-zerocross: zerocross and pickheatmap: a zero lag past axis 1 is refused, a ratio window past the trace holds no peak, and no pick is below reflo= (#728)

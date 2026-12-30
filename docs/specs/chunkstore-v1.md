@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-12-24 11:54 MST
+Updated 2026-12-28 19:33 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -27,15 +27,43 @@ holds:
   where the SEG-Y formats the RSF conversion refuses go.
 - **The metadata** is one attribute named after the project, a
   mapping with:
-  - `store`: the integer 1, this document's version.
+  - `store`: the integer 2, this document's version (see the
+    note on version 1 below).
   - `axes`: a list, axis 1 first (RSF order), one entry per axis:
-    `{"d": "0.004", "o": "0", "label": "Time", "unit": "s"}`.
+    `{"d": 0.004, "o": 0, "label": "Time", "unit": "s"}`.
     `n` is not repeated; the shape carries it (reversed). The
-    numbers `d` and `o` are **decimal strings** in the positional,
-    shortest-round-trip form of ADR 0006, never exponent notation,
-    exact to read back; `label` and `unit` are strings or absent.
-  - `keys`: a mapping of the free header keys, values as the
-    strings the RSF header grammar binds (`{"segy_lino": "41"}`).
+    numbers `d` and `o` are **JSON numbers**, written so they read
+    back as the same double (shortest round trip; exponent form is
+    fine in JSON). NaN and the infinities, which JSON has no number
+    for, are the strings `"NaN"`, `"Infinity"` and `"-Infinity"`, as
+    zarr writes a fill value. `label` and `unit` are strings or
+    absent.
+  - `keys`: a mapping of the free header keys, each value a JSON
+    number or a string: a number a tool set is a number
+    (`{"fft1_n": 500}`), and text is a string (`{"segy_lino": "41"}`).
+    A key read from an RSF header is a JSON number when the header
+    carries it bare and in the writer's own spelling of the number:
+    an integer as its digits (`z=42`), a float positionally with a
+    decimal point (`dt=0.004`, `gain=2.0`). Any other value is a
+    string of its characters: a quoted one (`line="41"`), and a bare
+    one that is a number in another spelling or no number at all
+    (`0.50`, `1e5`, `007`, `-0`, `inf`, `y`). The Rust port (branch
+    `rust`) and the pure-python writer (`gabbro.io.zarr_store`, on
+    `main`) make a store the same way. An integer is a JSON number
+    through the whole int64 range (one past it is kept as its text,
+    a string of its digits), and this project's readers (the Rust
+    core and Python) read it back exactly. A reader that holds JSON
+    numbers as doubles rounds one past $2^{53}$, so a count that
+    large is exact only to readers that keep integers. A non-finite
+    float a tool set is written as for `d` and `o`, and reads back
+    as that string. Added 2026-12-26 22:56 MST on branch `rust`,
+    amended 2026-12-26 23:39 MST: until then every key read from an
+    RSF header was a string in every store. The two sentences on how
+    far an integer is exact were added 2026-12-27 21:09 MST, and the
+    clause on one past int64 21:40 MST. Changed 2026-12-28 19:21 MST
+    on `main` (issue #724): the pure-python writer made version 1
+    stores until then, so a bare `z=42` came back from a store as
+    `z="42"`.
   - `history`: a list of the provenance lines, each a `# tool
     version params < inputs` stamp, oldest first.
   - `finished`: `false` while a writer runs, `true` once it has
@@ -52,15 +80,41 @@ A Zarr array without the project attribute is readable (its shape
 is a fact); every axis then defaults to `d=1`, `o=0`, no label, as
 an RSF header with bare `n` keys would.
 
+Version 1 (2026-09-07 to 2026-12-05 in the Rust port, and to
+2026-12-28 in the pure-python writer on `main`) wrote `d` and `o` as
+positional decimal strings (ADR 0006) and every key as a string. A
+reader still takes a version 1 store: an axis number may be a
+decimal string (`"inf"` and `"nan"` among them), and those keys
+read as text.
+
 ## Round trip
 
 RSF to ChunkStore to RSF preserves everything the RSF file states:
-values bit for bit (same element type), axes exactly (the decimal
-strings are shortest-round-trip), free keys byte for byte, and the
+values bit for bit (same element type), axes exactly (the numbers
+are shortest-round-trip), the free keys as the next paragraph
+says, and the
 `# ` history lines, to which each conversion appends its own stamp.
 The RSF binary's byte layout (packed versus `GB_DATAPATH` mirror)
 is placement, not content, and is not preserved; `pack=` and the
 datapath rules govern the destination as for every writer.
+
+A free key that is a string in the store comes back with every
+character, in quotes, from every writer: the store does not record
+whether the header carried the value bare, so `ver=1.10` comes back
+`ver="1.10"`, and a version 1 store holds every key as a string, so
+each comes back quoted. A free key that is a JSON number comes back
+as the token the header had, from the Rust port and from
+`gabbro.io.convert` alike: an integer as its digits, and a float
+positionally with a decimal point, with `.0` when it holds a whole
+number, so `gain=2.0` comes back `gain=2.0` and stays a float on
+every later trip. Decided 2026-12-28 19:21 MST (issue #724), where
+the text of 2026-12-26 23:39 MST on branch `rust` said it had not
+been decided yet whether the writers on `main` take the `.0`
+spelling for a free key's float: `gabbro.io.convert` takes it for a
+float it reads from a store. A float a C tool or
+`gabbro.io.rsf.create` sets in an RSF header is still written as its
+digits alone when it holds a whole number (`2`, ADR 0006), and a
+store holds that token as an integer.
 
 A chunk that was never written reads as the array's fill value, as
 Zarr has it. zarr-python leaves out a chunk whose samples are all
@@ -153,7 +207,8 @@ apply a default to data.
   naming how many are not there.
 - A Zarr group, or an array the library cannot open, is refused by
   name; so is a project attribute whose `keys` hold anything but
-  strings, whose `history` is not a list of lines, or whose `axes`
+  numbers and strings (or an integer past a signed 64-bit one),
+  whose `history` is not a list of lines, or whose `axes`
   entries do not parse. A foreign store is a refusal, never a
   traceback.
 
