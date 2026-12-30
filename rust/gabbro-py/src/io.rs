@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 
 use gabbro_core::io::rsf::Encoding;
-use gabbro_core::io::{Reader, Sink, Source, Writer};
+use gabbro_core::io::{Nans, Reader, Sink, Source, Writer};
 use gabbro_core::{Dtype, Layout, Meta};
 use numpy::{PyArrayDescr, PyArrayDescrMethods, PyUntypedArray};
 use pyo3::exceptions::{PyTypeError, PyValueError};
@@ -154,6 +154,8 @@ pub(crate) fn write_rsf(
         return py
             .detach(|| -> gabbro_core::Result<()> {
                 let mut out = Writer::create(Some(path), meta, s.dtype, layout, &inputs)?;
+                // the caller's samples, written as they are, NaNs and all
+                out.nans(Nans::Kept);
                 stream(&mut s, meta, &mut out)?;
                 out.finish()
             })
@@ -166,6 +168,7 @@ pub(crate) fn write_rsf(
     let dt = dt.cast::<PyArrayDescr>()?;
     let dtype = dtype_from(dt)?;
     let mut out = Writer::create(Some(path), meta, dtype, layout, &mapped).map_err(err)?;
+    out.nans(Nans::Kept);
     out.start(meta, dtype).map_err(err)?;
     if dt.is_native_byteorder() == Some(false) {
         data = data.call_method1("astype", (numpy_dtype(dtype),))?;

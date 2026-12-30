@@ -88,6 +88,19 @@ impl Block {
         }
     }
 
+    /// Every NaN written as the one pattern ([`super::one_nan`]); a raw
+    /// block, of integers, holds none.
+    pub fn one_nan(&mut self) {
+        let dtype = match self {
+            Block::F32(_) => Dtype::F32,
+            Block::F64(_) => Dtype::F64,
+            Block::C32(_) => Dtype::C32,
+            Block::C64(_) => Dtype::C64,
+            Block::Raw { .. } => return,
+        };
+        super::one_nan(dtype, self.bytes_mut());
+    }
+
     /// A block of this one's type and length, all zeros.
     pub fn zeroed_like(&self) -> Block {
         match self {

@@ -7,7 +7,7 @@
 use std::num::NonZeroUsize;
 
 use clap::ArgMatches;
-use gabbro_core::io::{Reader, Sink, Source};
+use gabbro_core::io::{Nans, Reader, Sink, Source};
 use gabbro_core::kernels::segment::Segment;
 use gabbro_core::pipeline::{Step, steps};
 use gabbro_core::{Result, bail};
@@ -87,6 +87,8 @@ impl ToolArgs for Args {
         if let Some(note) = out.note() {
             eprintln!("segment: {note}");
         }
+        // samples moved, not computed: each NaN keeps its bits
+        out.nans(Nans::Kept);
         out.start(&out_meta, dtype)?;
         let es = dtype.size();
         let (len, hop) = (cut.len.get() * es, cut.hop.get() * es);

@@ -29,7 +29,8 @@ pub mod steps;
 use std::path::PathBuf;
 
 use crate::io::dtype::Dtype;
-pub use crate::io::{Block, Sink, Source};
+use crate::io::one_nan;
+pub use crate::io::{Block, Nans, Sink, Source};
 use crate::meta::{Meta, Value};
 use crate::{Error, Result, bail, mem};
 
@@ -47,6 +48,17 @@ pub trait StepSpec: Send + Sync {
     fn start_within(&self, m: &Meta, dtype: Dtype, budget: u64) -> Result<Started> {
         let _ = budget;
         self.start(m, dtype)
+    }
+
+    /// Whether the step only moves samples of `input` (copies, permutes,
+    /// selects, repeats them, or places them among zeros), so a NaN comes
+    /// out with the bits it came in with. A pipeline of such steps keeps
+    /// them; any other step makes its output write every NaN as the one
+    /// pattern (ADR 0083, amended for issue #707), the safe answer for a
+    /// step that does not say.
+    fn moves(&self, input: Dtype) -> bool {
+        let _ = input;
+        false
     }
 }
 
@@ -198,15 +210,21 @@ impl Source for Bytes<'_> {
     }
 }
 
-/// A sink that keeps everything in memory.
+/// A sink that keeps everything in memory, its NaNs written as a
+/// [`Writer`](crate::io::Writer) writes them.
 #[derive(Debug, Default)]
 pub struct Collect {
     pub meta: Meta,
     pub dtype: Option<Dtype>,
     pub bytes: Vec<u8>,
+    pub nans: Nans,
 }
 
 impl Sink for Collect {
+    fn nans(&mut self, nans: Nans) {
+        self.nans = nans;
+    }
+
     fn start(&mut self, m: &Meta, dtype: Dtype) -> Result<()> {
         self.meta = m.clone();
         self.dtype = Some(dtype);
@@ -214,7 +232,11 @@ impl Sink for Collect {
     }
 
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
+        let at = self.bytes.len();
         self.bytes.extend_from_slice(bytes);
+        if let (Some(dtype), Nans::One) = (self.dtype, self.nans) {
+            one_nan(dtype, &mut self.bytes[at..]);
+        }
         Ok(())
     }
 }
@@ -294,6 +316,7 @@ pub struct Plan {
     out: Stage,
     meta: Meta,
     budget: usize,
+    nans: Nans,
 }
 
 impl Pipeline {
@@ -352,7 +375,11 @@ impl Pipeline {
         let budget = self.budget.unwrap_or_else(mem::default_budget);
         let (mut m, mut f) = (meta.clone(), dtype);
         let mut steps = Vec::with_capacity(self.entries.len());
+        let mut nans = Nans::Kept;
         for e in &self.entries {
+            if !e.spec.moves(f) {
+                nans = Nans::One;
+            }
             let started = e
                 .spec
                 .start_within(&m, f, budget)
@@ -381,6 +408,7 @@ impl Pipeline {
             },
             meta: m,
             budget: 0,
+            nans,
         };
 
         // a step that needs the whole cube holds its input and its output
@@ -496,7 +524,9 @@ impl Plan {
             out,
             meta: out_meta,
             budget,
+            nans,
         } = self;
+        sink.nans(nans);
         let dtype = out.dtype;
         // traces per block: sized by the widest trace anywhere (fft1 --n1
         // can make each far wider than it came in), so a block stays near
@@ -826,6 +856,31 @@ mod tests {
         plan.run(&mut Bytes::new(&data), &mut sink).unwrap();
         assert_eq!(sink.bytes, data);
         assert_eq!(starts.load(std::sync::atomic::Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_nan_keeps_its_bits_only_through_steps_that_say_they_move_samples() {
+        let bits = [0xFFC0_0001u32, 0x7F80_0001, 0x3F80_0000, 0x7FC0_0000];
+        let data: Vec<u8> = bits.iter().flat_map(|b| b.to_ne_bytes()).collect();
+        let meta = Meta::of_shape(&[4]);
+        let run = |p: &Pipeline| {
+            let mut sink = Collect::default();
+            p.run(&meta, Dtype::F32, &mut Bytes::new(&data), &mut sink)
+                .unwrap();
+            sink.bytes
+        };
+        let mut p = Pipeline::new();
+        p.push("cp", crate::pipeline::steps::cp(), "# cp");
+        assert_eq!(run(&p), data);
+        // a step that does not say it only moves samples (this one passes
+        // them through, but does not say so) makes the one NaN
+        let starts = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        p.push("counted", Box::new(Counted(starts)), "# counted");
+        let one: Vec<u8> = [0x7FC0_0000u32, 0x7FC0_0000, 0x3F80_0000, 0x7FC0_0000]
+            .iter()
+            .flat_map(|b| b.to_ne_bytes())
+            .collect();
+        assert_eq!(run(&p), one);
     }
 
     /// A whole step that passes its input on as it is.

@@ -16,8 +16,9 @@
 //!
 //! The same bytes, that is, for finite samples. IEEE 754 leaves the sign
 //! and the payload of a NaN that an operation makes or hands on to the
-//! cpu and the libm, so a trace that holds a NaN or an infinity can come
-//! out with other NaN bytes on another machine. And a sum of one term
+//! cpu and the libm, so a sum that meets a NaN or an infinity can hold
+//! other NaN bits on another machine, which the output stage writes as
+//! the one NaN ([`crate::io::one_nan`]). And a sum of one term
 //! keeps its product's sign where the product underflows: -0 for a
 //! negative one, where `0.0 + product` gave +0.
 //!
