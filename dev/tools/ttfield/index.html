@@ -1849,7 +1849,7 @@ gbttfield<span class="w"> </span><span class="nv">stations</span><span class="o"
 <p>The first step of locating earthquakes in a 3D model
 (docs/specs/earthquake-location-v1.md). The input is a velocity cube
 in m/s: depth on axis 1, increasing down, x on axis 2 and y on axis 3,
-in metres, every spacing positive. A node is air when its velocity is
+in metres, every spacing positive and finite. A node is air when its velocity is
 not finite or at most air= (default 0), and the rest is ground: the
 topography is the shallowest ground node of each column. stations= is
 float or double, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =
@@ -1965,7 +1965,7 @@ Float or double data.</p>
 <td><code>fine=</code></td>
 <td>float</td>
 <td>0</td>
-<td>the near-field box's spacing in metres; 0 starts on the cube alone</td>
+<td>the near-field box's spacing in metres; 0 starts on the cube alone; a station whose box doubles cannot hold, its spacing rounding to 0 at the station's coordinates or a node past the largest double, is refused and named</td>
 </tr>
 <tr>
 <td><code>boxh=</code></td>
@@ -2057,7 +2057,7 @@ gbttfield<span class="w"> </span>&gt;<span class="w"> </span>tt.rsf
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>bf94b8ca6aff</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>ec0319a56551</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
