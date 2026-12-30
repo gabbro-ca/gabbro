@@ -15285,6 +15285,48 @@ def test_ttfield_conversions(build, work):
           f'exit {p.returncode}: {p.stderr}')
 
 
+def test_ttfield_box_range(build, work):
+    ## the near-field box's lengths, 2 boxh + 1 across and boxup + boxdown + 1 down, were computed in int, an
+    ## overflow past about 1e9, and its bytes in int64. each axis is held to 2147483647 nodes before the cube is
+    ## read, and the bytes to mem= in double
+    out = work / 'eqb_out.rsf'
+    sta = work / 'eqb_sta.rsf'
+    with rsf.create(sta, axes=[rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None)],
+                    data_format='native_double', keys={'vertical': 'depth'}) as wr:
+        wr.array[:] = np.array([[1000.0, 1000.0, 0.0]], dtype='=f8')
+    cube, _ = eq_cube(work, 'eqb', lambda h: 3000.0 + 0.0 * h)
+
+    def go(*args):
+        out.unlink(missing_ok=True)
+        return run(build, 'ttfield', f'stations={sta}', 'fine=10', *args, cube, out=out)
+
+    for args in (['boxh=1100000000'], ['boxup=2000000000', 'boxdown=2000000000']):
+        b = {'boxh': 50, 'boxup': 10, 'boxdown': 60, **{a.split('=')[0]: int(a.split('=')[1]) for a in args}}
+        say = (f'ttfield: boxh={b["boxh"]}, boxup={b["boxup"]} and boxdown={b["boxdown"]} make a near-field box '
+               f'of {2 * b["boxh"] + 1} nodes across and {b["boxup"] + b["boxdown"] + 1} down: the box is boxh= '
+               'fine= spacings to each side, boxup= above and boxdown= below, each axis must hold at most '
+               '2147483647 nodes, and the whole box must fit mem= (fine= in the manual)\n')
+        p = go(*args)
+        check(f'ttfield {" ".join(args)}: a near-field box past 2147483647 nodes on an axis is refused in one '
+              'line, nothing written', p.returncode == 1 and p.stderr == say and not out.exists(),
+              f'exit {p.returncode}: {p.stderr!r}')
+
+    ## 2000000001 nodes across fit an int, and 71 by 2000000001 by 2000000001 nodes of 50 bytes, 1.42e22, pass
+    ## int64: the memory line refuses it, with the box's bytes counted
+    p = go('boxh=1000000000', 'mem=1')
+    m = re.fullmatch(r'ttfield: the cube needs about ([0-9.]+) GB, more than the 1\.1 GB budget; raise mem= or '
+                     r'use a coarser cube\n', p.stderr)
+    check('ttfield boxh=1000000000 mem=1: a box within 2147483647 nodes on each axis and past mem= is refused by '
+          'the memory line, its bytes counted in double, nothing written',
+          p.returncode == 1 and m is not None and not out.exists() and
+          abs(float(m.group(1)) - 71 * 2000000001.0 ** 2 * 50 / 1e9) < 1e-6 * float(m.group(1)),
+          f'exit {p.returncode}: {p.stderr!r}')
+    p = go('boxh=50', 'boxup=10', 'boxdown=60', 'mem=1')
+    check('[control] ttfield fine=10 with the default box runs within mem=1',
+          p.returncode == 0 and out.exists(),
+          f'exit {p.returncode}: {p.stderr!r}')
+
+
 def eq_located_setup(build, work):
     """eight stations round a 1 km cube of 3000 m/s, the P fields and
     the S as vpvs; picks read from the fields at nodes, so that a node
@@ -24305,6 +24347,7 @@ def main():
         test_offgather_hand(build, work)
         test_ttfield(build, work)
         test_ttfield_conversions(build, work)
+        test_ttfield_box_range(build, work)
         test_hypoloc(build, work)
         test_ddreloc(build, work)
         test_ddreloc_clusters(build, work)

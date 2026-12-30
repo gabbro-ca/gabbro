@@ -8175,14 +8175,16 @@ static const gb_param params_ttfield[] = {
       "rounding to 0 at the station's coordinates or a node past "
       "the largest double, is refused and named", NULL, NULL },
     { "boxh",     "int",    "50",
-      "with fine=, the box's half width in fine spacings", NULL, NULL },
+      "with fine=, the box's half width in fine spacings; 2 boxh + "
+      "1 nodes across, at most 2147483647", NULL, NULL },
     { "boxup",    "int",    "10",
       "with fine=, the box's extent above the station in fine "
       "spacings; ground above the box brings the coarse march's "
-      "start in, so let it reach the air", NULL, NULL },
+      "start in, so let it reach the air; boxup + boxdown + 1 nodes "
+      "down, at most 2147483647", NULL, NULL },
     { "boxdown",  "int",    "60",
       "with fine=, the box's extent below the station in fine "
-      "spacings", NULL, NULL },
+      "spacings; boxup + boxdown + 1 nodes down, at most 2147483647", NULL, NULL },
     { "r0f",      "float",  "3",
       "with fine=, the box's straight-ray start in fine spacings, "
       "raised as r0= is", NULL, NULL },

@@ -323,8 +323,8 @@ int gb_tool_ttfield(int argc, char **argv)
     tf_par         p;
     gb_axis        ax[3];
     const char    *spath;
-    double         air, t0;
-    int64_t        n, q, nfill_all = 0, nout, budget, shared, per;
+    double         air, t0, box = 0.0;
+    int64_t        n, q, nfill_all = 0, nout, budget, shared, per, nb1 = 0, nb2 = 0;
     long           nfall_all = 0;
     int            nsta, step, m1, m2, m3, s, k, nthr = 1, nthr_max = 1, rc = 0, ndone = 0, tty, dbl = 0;
 
@@ -375,6 +375,19 @@ int gb_tool_ttfield(int argc, char **argv)
     if (p.fine > 0 && (p.boxh < 2 || p.boxup < 1 || p.boxdown < 2 || !(p.r0f > 0) || !(p.frac > 0 && p.frac <= 1))) {
         rc = fail_msg("with fine=, need boxh at least 2, boxup at least 1, boxdown at least 2, r0f positive and 0 < frac <= 1");
         goto done;
+    }
+    /* the box's axis lengths in int64: in int, 2 boxh + 1 and boxup + boxdown + 1 overflowed past about 1e9 */
+    if (p.fine > 0) {
+        nb1 = (int64_t)p.boxup + p.boxdown + 1;
+        nb2 = 2 * (int64_t)p.boxh + 1;
+        if (nb1 > INT_MAX || nb2 > INT_MAX) {
+            fprintf(stderr, "ttfield: boxh=%d, boxup=%d and boxdown=%d make a near-field box of %lld nodes across and "
+                    "%lld down: the box is boxh= fine= spacings to each side, boxup= above and boxdown= below, each "
+                    "axis must hold at most 2147483647 nodes, and the whole box must fit mem= (fine= in the manual)\n",
+                    p.boxh, p.boxup, p.boxdown, (long long)nb2, (long long)nb1);
+            rc = 1;
+            goto done;
+        }
     }
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
@@ -486,17 +499,21 @@ int gb_tool_ttfield(int argc, char **argv)
     if (budget < 0) { rc = 1; goto done; }
     shared = n * (int64_t)(4 + 8 + 8 + 1) + nout * nsta * (dbl ? 8 : 4);
     per    = n * (int64_t)(8 + 8 + 1 + 4 + 4);
-    if (p.fine > 0) per += (int64_t)(p.boxup + p.boxdown + 1) * (2 * p.boxh + 1) * (2 * p.boxh + 1) * (int64_t)(8 * 5 + 1 + 1 + 8);
+    /* the near-field box's bytes, and the budget they are held to, in double: three lengths of up to
+     * INT_MAX nodes multiply past int64 */
+    if (p.fine > 0) box = (double)nb1 * (double)nb2 * (double)nb2 * (double)(8 * 5 + 1 + 1 + 8);
 #ifdef _OPENMP
     nthr_max = omp_get_max_threads();
 #endif
     if (nthr_max > nsta) nthr_max = nsta;
-    if (budget < shared + per) {
+    if ((double)budget < (double)(shared + per) + box) {
         fprintf(stderr, "ttfield: the cube needs about %.1f GB, more than the %.1f GB budget; raise mem= or use a coarser cube\n",
-                (double)(shared + per) / 1e9, (double)budget / 1e9);
+                ((double)(shared + per) + box) / 1e9, (double)budget / 1e9);
         rc = 1;
         goto done;
     }
+    /* within the budget the box's bytes are an int64; held below its largest */
+    per = box < (double)(INT64_MAX - per) ? per + (int64_t)box : INT64_MAX;
     /* the quotient is held to the threads there are before it is an
      * int: cast first, a budget past 2^31 threads wrapped (issue #218) */
     nthr = nthr_max;
