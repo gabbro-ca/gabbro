@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `596d5ceb6` (2026-12-29) rust: zerocross refuses a pair of --recs farther apart than the largest float, unless --dmax leaves it out, before any output is opened, as C does now
 - `763720e5c` (2026-12-29) rust: winselect under --stat=stalta sums a box of rms past the range of double again scaled by its largest rms, so its ratio is not 0, as C does now
 - `31fea41f` (2026-12-29) Merge rust-winselect-nonfinite: rust: winselect leaves out a window whose rms is not finite, inf as well as nan, under either --stat, and sums a double window's squares past the range of double again scaled, as C does now (#745)
 - `10b560ba` (2026-12-29) Merge rust-winselect-nan: rust: winselect under --stat=stalta gives a nan window a nan ratio and leaves it out of its neighbours' means, as C does now (#735)
