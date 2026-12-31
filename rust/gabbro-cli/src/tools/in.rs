@@ -31,7 +31,10 @@ use crate::tools::disfil::{report_begin, report_files};
                   anything else quoted, each at its last binding), and the element and byte counts. --json gives \
                   one object a file, with the free keys under \"keys\" and the history lines under \"history\". \
                   Only the header is read; the binary is measured, never loaded, and one that is missing or not \
-                  the size the header declares is said after the report, with exit status 1. A zarr store or an \
+                  the size the header declares is said after the report, with exit status 1. On a unix system a \
+                  header on a pipe is followed by reading the rest of the pipe, dropped, before the exit, so the \
+                  program writing it finishes instead of being stopped by SIGPIPE or a broken pipe, and a pipeline \
+                  under pipefail keeps its status of 0. A zarr store or an \
                   arrow file is described from its metadata, its type by its numpy name, its form zarr or arrow, \
                   and its bytes the samples' uncompressed size. The report is text on the standard output, or in \
                   the file --out (-o) names."
@@ -103,6 +106,37 @@ fn stdin_file() -> Option<File> {
 fn stdin_file() -> Option<File> {
     None
 }
+
+/// The rest of a pipe on the standard input, read and dropped before the
+/// exit: the report needs only the header, and a program still writing
+/// the binary was stopped by SIGPIPE or a broken pipe when this exited,
+/// which a shell's pipefail made the pipeline's status (issue #583). A
+/// file or a terminal on the standard input is left alone, as C's
+/// drain_pipe leaves it.
+#[cfg(unix)]
+fn drain_pipe() {
+    use std::os::unix::fs::FileTypeExt;
+    let Some(mut f) = stdin_file() else { return };
+    let piped = f.metadata().is_ok_and(|m| {
+        let ft = m.file_type();
+        ft.is_fifo() || ft.is_socket()
+    });
+    if !piped {
+        return;
+    }
+    let mut buf = vec![0u8; 65536];
+    loop {
+        match f.read(&mut buf) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(_) => break,
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn drain_pipe() {}
 
 /// The header of `path` (the standard input for None), read alone.
 fn open_text(path: Option<&Path>) -> Result<HeaderText> {
@@ -423,6 +457,9 @@ impl ToolArgs for Args {
             if let Some(problem) = d.problem {
                 eprintln!("in: {problem}");
                 failed = true;
+            }
+            if input.is_none() {
+                drain_pipe();
             }
         }
         if failed {
