@@ -1,6 +1,6 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-12-14 00:14 MST
+Updated 2026-12-29 23:42 MST
 
 **Changed 2026-12-14 00:14 MST (issue #471, decided on the maintainer's rules
 2026-12-13): `zerocross` takes a double volume, read as float.** A
@@ -79,8 +79,9 @@ zero crossing of the real part of the cross-spectrum and matches
 each to every zero of the kernel, so that each crossing gives one
 candidate velocity per branch, $c = 2\pi f r / z_{b+1}$; it writes
 these candidates, the 'dots', and the 'diagonal-offset' curves that
-pair the $i$-th crossing with the $(i + k)$-th zero, after Ekstrom,
-Abers and Webb (2009). `Mheatmap_dispersion.c` turns the dots of
+pair the $(i + k)$-th crossing with the $i$-th zero, after Ekstrom,
+Abers and Webb (2009); this is sect. 9.2 item 5's convention, which
+this sentence had the other way round (corrected 2026-12-27 22:44 MST, issue #682). `Mheatmap_dispersion.c` turns the dots of
 each pair into a map of frequency by velocity and picks one curve
 from it, guided by a reference curve. The maintainer's statement of
 2026-11-15 ("Mbessel_disp.c and Mheatmap_dispersion.c are mine")
@@ -199,10 +200,16 @@ velocities $c_j = c_{min} + j\thinspace\Delta c$, $j < n_c$.
    $\omega$ `refwt=`. The window is `hwdn=` below and
    `hwup=` above it, never below `reflo=`; only values above a tenth
    of the map's maximum count. `pick=max` takes the window's largest
-   value and refines it by the parabola through its neighbours;
+   value and refines it by the parabola through its neighbours,
+   which moves it at most half a cell, as `ftan`'s does;
    `pick=draw` draws a cell with probability in proportion to its
    value and a velocity uniformly inside it, by the program's stream
-   (item 7). A pick more than `slopetol=` above $c_{last}$ is
+   (item 7). The window's lowest cell is the first at or above
+   `reflo=`, a refined pick below `reflo=` is held at it, and a draw
+   in a cell that reaches below `reflo=` is uniform over the part at
+   or above it, so no pick of either kind is below `reflo=`; the
+   window admitted the cell below, and neither the parabola nor the
+   draw was held to it (2026-12-27 22:47 MST, issue #676). A pick more than `slopetol=` above $c_{last}$ is
    skipped; one inside $[v_{min}, v_{max}]$ is kept and becomes
    $c_{last}$.
 6. **The quality** (`qout=`). On the map without the prior,
@@ -290,6 +297,11 @@ the comb's slowest 716 m/s.
   picks of `pickdisp` and of this tool, one built for `pickdisp`, and
   one of two rows, while one, three and four rows pick as before. A
   refusal leaves nothing.
+- **H15** (issue #676, added 2026-12-27 22:47 MST): ten dots at 450 m/s with
+  `cheight=4`, and at 600 m/s with `cheight=1.2`, under `reflo=650`:
+  no pick of `pick=max` or `pick=draw` is below 650, where with
+  `reflo=100` they are. H1's numpy pick clips its parabola and holds
+  the floor as the tool does.
 
 By hand, the maintainer's REV1 port `c1_common.py`, which reproduced
 the delivered `pw_tobs_A` entry by entry (`report/FINDINGS.md` sect.
@@ -482,7 +494,8 @@ This section pins `zerocross`, the port of `Mbessel_disp.c`.
 
 The input is a correlation volume as `xcorr domain=time` writes it:
 lag on axis 1 (the zero lag at $-o_1/d_1$ when $o_1 < 0$, else the
-first sample), receivers on axis 2, masters on axis 3 with $n_3 = n_2$,
+first sample; a zero lag past the axis is refused, as `ftan` refuses
+it, where it was taken as the last sample: 2026-12-27 22:44 MST, issue #683), receivers on axis 2, masters on axis 3 with $n_3 = n_2$,
 blocks on axis 4, `block=` by name or index as `ftan` takes
 it. `recs=` is the stations in metres. Every pair with `dmin=`
 $\le r \le$ `dmax=` is taken in the program's order (D12). The output is
@@ -490,6 +503,33 @@ the dots of sect. 2, with `kernel=` in the header for `pickheatmap
 spacing=zeros`; `curvesout=`, `maskout=`, `pairout=` and `gvelout=`
 are the program's other outputs in gabbro's layouts (D17). Every
 output opens before the work.
+
+*Added 2026-12-29 23:18 MST, on the maintainer's instruction of 2026-12-29 ("fix the
+five noticed issues").* The crossings are computed in binary32, so
+a pair's separation $r$, a double from a double `recs=`, is held as a
+float there; one past the largest float, or a hypot past the largest
+double, which `dmax=` at its default does not leave out, was inf there,
+and every velocity of its crossings inf. Such a pair within `dmin=` to
+`dmax=` is refused, before any output opens, in one line, the stations
+named in the order of the pair ($i_2 < i_3$):
+
+    zerocross: stations 0 and 2 of recs= are farther apart than the largest float, about 3.4e38 m, in which the crossings are computed: recs= holds x and y in metres, and dmax= leaves out longer pairs (recs= in the manual)
+
+A pair that `dmax=` leaves out is not refused.
+
+*Added 2026-12-29 23:42 MST, on the maintainer's instruction of 2026-12-29 ("fix the
+five noticed issues").* A pair just under the largest float still
+wrote inf velocities: a dot's velocity is $\omega r / z_g$ and the
+group velocity $r / (k\,\Delta t)$, both in binary32, and $\omega r$
+or $r/\Delta t$ passed the largest float first (a pair $10^{38}$ m
+apart under `smin=0` gave every dot inf). The bound is now on the
+double $r$ in the first pass over the pairs: $r$, $2\pi\,$`fmax=`$\,r$
+and $r/d_1$ must each be at most half the largest float, a margin so
+that the float rounding of $\omega$, $r$ and $\Delta t$ cannot pass it.
+`fmax=` below Nyquist and $d_1$ in binary32's normal range are refused
+before that pass. The line above becomes:
+
+    zerocross: stations 0 and 2 of recs= are too far apart for velocities in float: their distance r must keep r, 2 pi fmax= r and r over d1 below half the largest float, about 1.7e38, or a velocity of the pair is inf; recs= holds x and y in metres, and dmax= leaves out longer pairs (recs= in the manual)
 
 ### 9.2 One pair, pinned
 
@@ -514,7 +554,9 @@ output opens before the work.
    analytic signal on the next power of 2, the envelope's peak between
    $r/5000$ and $\min(r/200, 0.95\thinspace t_{max})$ s over the rms of the
    filtered samples before $r/5000$ s less five samples, at least two
-   (D13). A crossing below `smin=` is dropped; `smin=0` computes no
+   (D13). A window that starts past the end of the trace holds no
+   peak, so the ratio is 0 and the rms is of the samples there are;
+   the program read past its buffers there (2026-12-27 22:44 MST, issue #655). A crossing below `smin=` is dropped; `smin=0` computes no
    ratio. The peak's time $t_p$ gives `gvelout=` its $U = r/t_p$.
 4. **The dots.** A crossing kept at $f$ gives $c = 2\pi f r / z_g$ on
    every branch $g$, $z_g$ the kernel's $g$-th positive zero
@@ -562,7 +604,10 @@ $K$ the kernel ($J_1$ on an odd trace), 0.05 s on $\pm 20$ s.
   percent.
 - **Z9**: the fold warning, and the refusals: no `recs=`; block RT;
   `kernel=dj1` for a block named ZZ; `fmax=` past Nyquist; `ncross=`
-  above 256; `fmin=` above `fmax=`.
+  above 256; `fmin=` above `fmax=`; a zero lag past axis 1 (added
+  2026-12-27 22:44 MST, issue #683). Beside it, a pair 100 km apart on a 10 s
+  causal trace, whose ratio window starts past the trace, keeps no
+  crossing and writes no group velocity (issue #655).
 - **Z10** (issue #368, added 2026-12-04): `block=1` where the list
   names RT is refused, and `block=1` where it names RR is refused
   under `kernel=j0`; RR by name, by index, and by index with

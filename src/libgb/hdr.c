@@ -193,6 +193,16 @@ int gb_hdr_value_plain(const char *v)
     return 1;
 }
 
+int gb_hdr_value_bare(const char *v)
+{
+    const char *p;
+
+    if (v == NULL || v[0] == '\0' || v[0] == '"' || v[0] == '\'') return 0;
+    for (p = v; *p != '\0'; p++)
+        if (strchr(" \t\n\v\f\r", *p) != NULL) return 0;
+    return 1;
+}
+
 int gb_hdr_parse(gb_dict *d, const char *text, size_t len, gb_error *err)
 {
     size_t beg = 0;

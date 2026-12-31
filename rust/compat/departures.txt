@@ -204,6 +204,12 @@ detrend trendout= the output is refused in the sentence of a side output, and no
 detrend trendout= a hard link to the input is refused, nothing is written and the input keeps its bytes
 detrend ./o1.rsf trendout=o1.rsf, a file not there yet is refused, nothing is written and the input keeps its bytes
 detrend trendout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+# zerocross names --recs, --fmax and --dmax in its refusal of a pair
+# too far apart for velocities in float, as #751 has it (#752)
+zerocross refuses a double recs= of two stations 1e39 m apart in one line, nothing written
+zerocross refuses a double recs= of two stations whose hypot passes the largest double in one line, nothing written
+zerocross refuses a double recs= of two stations 1e38 m apart at the default fmax=2, whose 2 pi fmax r passes half the largest float in one line, nothing written
+zerocross refuses a double recs= of two stations 1e9 m apart at d1=1e-30, whose r over d1 alone passes half the largest float in one line, nothing written
 # the two refusals by case run only where a directory folds case (macOS);
 # where it tells case apart the suite's control runs instead, with
 # knot=2 on d1=100 data, a knot closer than a sample, which the port refuses
@@ -334,6 +340,15 @@ timeshift T6 a call with no shifts= is refused
 matchfilter M4 refuses a negative eps=
 matchfilter M4 refuses tmin= above tmax=
 matchfilter M4 refuses an empty band
+# M5: a lag or a taper past the traces, or nan, is refused in the same
+# two lines, named the same way (#746)
+matchfilter M5 refuses tmax=1e30 in one line, with no output left
+matchfilter M5 refuses tmin=-inf in one line, with no output left
+matchfilter M5 refuses tmin=nan in one line, with no output left
+matchfilter M5 refuses tmax=nan in one line, with no output left
+matchfilter M5 refuses taper=nan in one line, with no output left
+matchfilter M5 refuses taper=1e30 in one line, with no output left
+matchfilter M5 refuses taper=inf in one line, with no output left
 # dd's note that a complex input made real keeps the real part names the
 # type the samples become (float, int), where C named the RSF data_format
 # (native_float), since the output may be a zarr store or an arrow stream,

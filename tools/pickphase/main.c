@@ -251,6 +251,14 @@ int gb_tool_pickphase(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    /* every pick's window is placed from o1: nan places none, and its
+     * sample would reach lround as nan (C11 7.12.9.7) */
+    if (!isfinite(ax1.o)) {
+        fprintf(stderr, PROG ": o1=%s must be finite, the time of the record's first sample, "
+                "from which trig= places each window\n", num(b1, ax1.o));
+        rc = 1;
+        goto done;
+    }
     nb = (int)lround(fmax(fmin(before / ax1.d, (double)n1), -1.0));
     na = (int)lround(fmax(fmin(after / ax1.d, (double)n1), -1.0));
     if (nb < 3 || na < 3) {

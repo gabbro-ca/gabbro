@@ -56,9 +56,27 @@ _KEY_AT = re.compile(r'[A-Za-z_][A-Za-z0-9_]*[ \t]*=')
 ## the axis keys, for the structural test below.
 _AXES = tuple(f'n{i}' for i in range(1, MAX_DIM + 1))
 
+## a value the grammar reads back from a bare token as itself: not
+## empty, no C-locale whitespace, no quote to open it (gb_hdr_value_bare)
+_BARE = re.compile(r'''[^ \t\n\v\f\r"'][^ \t\n\v\f\r]*''')
+
 
 class RsfError(Exception):
     pass
+
+
+class Bare(str):
+    '''a header value the header gave bare, a str of the same text. a
+    writer handed it back writes it bare again, as it was read, so a
+    key carried from one header to the next keeps its form (issue
+    #708); any other str is written quoted.'''
+    __slots__ = ()
+
+
+def is_bare(v):
+    '''whether v is to be written bare: a Bare that is still one bare
+    token, as every value the reader takes from a bare token is.'''
+    return isinstance(v, Bare) and _BARE.fullmatch(v) is not None
 
 
 def _unescape(body, quote):
@@ -84,7 +102,8 @@ def parse_header(text):
     newline and nothing else, as in the C reader, so a form feed or a
     carriage return inside a quoted value stays inside it. A NUL byte
     is refused by name: a header is text, and the C reader's strings
-    would cut the token there.
+    would cut the token there. A value read from a bare token is a
+    Bare, a str of its text that a writer writes bare again.
     '''
     at = text.find('\x00')
     if at >= 0:
@@ -101,7 +120,7 @@ def parse_header(text):
             if raw[:1] in ('"', "'") and raw[-1:] == raw[:1] and len(raw) >= 2:
                 out[key] = _unescape(raw[1:-1], raw[0])
             else:
-                out[key] = raw
+                out[key] = Bare(raw)
     return out
 
 
