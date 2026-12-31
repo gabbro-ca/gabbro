@@ -206,7 +206,7 @@ verified black-box during development.
   dropped.
   *Changed 2026-12-14 00:19 MST (issue #474, decided on the maintainer's rules
   2026-12-13): the shift was a one-sided three-point Lagrange
-  prediction, whose noise power was least at $|p| = 1/\sqrt{2}$ and
+  prediction, whose noise power was least at* $|p| = 1/\sqrt{2}$ *and
   drew `dip`'s noisy estimates there.*
 
 - **`dip` is one Gauss-Newton loop, stated plainly**: the update

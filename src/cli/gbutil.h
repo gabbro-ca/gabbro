@@ -17,8 +17,10 @@
 #include "gbcli.h"
 
 /* copy the shape, the format, and every free key from one handle to
- * another. the keys that describe where the binary lives are left
- * alone, because the destination owns its own answer to that. */
+ * another, each written as the input read it, bare or quoted
+ * (gb_put_carried, issue #708). the keys that describe where the
+ * binary lives are left alone, because the destination owns its own
+ * answer to that. */
 int gb_copy_meta(const gb_file *in, gb_file *out, gb_error *err);
 
 /* 1 for a key the file's own shape and storage own (n<i>, d<i>, o<i>,

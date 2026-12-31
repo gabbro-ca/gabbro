@@ -150,8 +150,9 @@ jobs:
   ## does not answer, the report waits for it with the leg it missed.
   ##
   ## a night whose only legs not green are macos legs github's hosted
-  ## pool never placed is the macos rerun's to run again, up to three
-  ## times (.github/workflows/macos-rerun.yml). the report asks the
+  ## pool never placed is the macos rerun's to run again, for up to six
+  ## hours after the run was made (.github/workflows/macos-rerun.yml;
+  ## three reruns in all until 2026-12-29). the report asks the
   ## script that workflow runs, scripts/ci_macos_rerun.sh --ask,
   ## whether it is about to rerun this attempt, and files nothing on a
   ## yes: the issue comes from the last attempt, if that one is not

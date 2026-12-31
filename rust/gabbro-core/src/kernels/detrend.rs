@@ -297,11 +297,13 @@ fn extend_ends(v: &[f64], h: usize, ext: &mut [f64]) {
         let b = if sxx > 0.0 { sxy / sxx } else { 0.0 };
         // about the samples' mean, which a long trace would cancel in
         // an intercept at 0
-        for i in 1..=h {
-            if left {
-                ext[h - i] = yb + b * (-(i as f64) - xb);
-            } else {
-                ext[h + n - 1 + i] = yb + b * ((n - 1 + i) as f64 - xb);
+        if left {
+            for (e, i) in ext[..h].iter_mut().rev().zip(1usize..) {
+                *e = yb + b * (-(i as f64) - xb);
+            }
+        } else {
+            for (e, i) in ext[h + n..][..h].iter_mut().zip(n..) {
+                *e = yb + b * (i as f64 - xb);
             }
         }
     }
@@ -541,19 +543,23 @@ impl DetrendPlan {
         for _ in 0..self.npass {
             // the copy the trend is estimated from, tapered
             sc.trend.copy_from_slice(&sc.work);
-            for i in 0..self.ntap {
+            // new() holds the two tapers apart
+            debug_assert!(2 * self.ntap <= n);
+            let (head, tail) = sc.trend.split_at_mut(n / 2);
+            let ends = head.iter_mut().zip(tail.iter_mut().rev()).take(self.ntap);
+            for (i, (a, b)) in ends.enumerate() {
                 let w = 0.5
                     * (1.0 - (std::f64::consts::PI * (i as f64 + 0.5) / self.ntap as f64).cos());
-                sc.trend[i] *= w;
-                sc.trend[n - 1 - i] *= w;
+                *a *= w;
+                *b *= w;
             }
             extend_ends(&sc.trend, self.h, &mut sc.ext);
             match &self.trend {
                 Trend::Spline { kx, kxe, tab } => {
-                    for (k, y) in sc.ky.iter_mut().enumerate() {
+                    for (k, (y, &c)) in sc.ky.iter_mut().zip(kxe).enumerate() {
                         *y = match tab {
                             Some(t) => t.mean(&sc.ext, k),
-                            None => mean_at(&sc.ext, kxe[k], self.sig),
+                            None => mean_at(&sc.ext, c, self.sig),
                         };
                     }
                     natural_spline(
@@ -606,17 +612,18 @@ impl DetrendPlan {
             return Ok(());
         }
         let group = ntr.div_ceil(self.threads.min(ntr)) * n1;
-        let one = |d: &mut [T], mut t: Option<&mut [T]>| {
+        let one = |d: &mut [T], t: Option<&mut [T]>| {
             let mut sc = self.scratch();
-            for (k, row) in d.chunks_mut(n1).enumerate() {
+            // the trend's traces, as many as the data's
+            let mut t = t.map(|t| t.chunks_mut(n1));
+            for row in d.chunks_mut(n1) {
                 self.trace(row, &mut sc);
                 let keep = if self.subtract { &sc.work } else { &sc.total };
                 row.iter_mut()
                     .zip(keep)
                     .for_each(|(r, &v)| *r = T::of_f64(v));
-                if let Some(t) = t.as_deref_mut() {
-                    t[k * n1..][..n1]
-                        .iter_mut()
+                if let Some(trow) = t.as_mut().and_then(Iterator::next) {
+                    trow.iter_mut()
                         .zip(&sc.total)
                         .for_each(|(r, &v)| *r = T::of_f64(v));
                 }

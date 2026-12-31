@@ -161,7 +161,10 @@ jobs:
           python3 -B tests/docs/run_tutorials.py --figures build-site/figures
 
       ## a page says "last verified" only if ci passed on this commit;
-      ## a commit ci did not run on (a docs-only push) deploys unverified
+      ## a commit ci did not run on (a docs-only push) deploys unverified.
+      ## no run is an empty answer: without "// empty" jq writes "null
+      ## null" for an empty list, and until 2026-12-28 such a commit
+      ## waited all 90 minutes here, with the next deploy queued behind.
       - name: did ci pass on this commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -169,7 +172,7 @@ jobs:
           for _ in $(seq 1 90); do
             st=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" \
                  --json status,conclusion --limit 1 \
-                 -q '.[0] | "\(.status) \(.conclusion)"' 2>/dev/null || true)
+                 -q '.[0] // empty | "\(.status) \(.conclusion)"' 2>/dev/null || true)
             case "$st" in
               "completed success") echo "GB_SITE_VERIFIED=1" >> "$GITHUB_ENV"; break ;;
               completed*|"")       break ;;

@@ -38,9 +38,9 @@ concurrency:
 ## label pool). since 2026-12-24 agirard-gpu is the only self-hosted
 ## runner left in the organisation, so of those labels only ubuntu24
 ## and pool would still find a machine; the notes on the other
-## machines below are history. the c-core matrix keeps its four legs
-## on github's runners: ubuntu-latest, rocky 9 and rhel 8 (ubi 8) as
-## containers on ubuntu-latest, and macos-latest. the
+## machines below are history. the c-core matrix keeps its three legs
+## on github's runners: ubuntu-latest, and rocky 9 and rhel 8 (ubi 8)
+## as containers on ubuntu-latest; macos-latest is macos.yml's. the
 ## setup-python steps and the slurm job's cluster install are gated
 ## on runner.environment == 'github-hosted' and take over on that
 ## day. run by hand with "hosted" ticked, this file takes the public
@@ -372,7 +372,12 @@ jobs:
   ##   ubuntu24   glibc 2.39, gcc 13.3
   ##   rocky9     glibc 2.34, gcc 11.5
   ##   rhel8      glibc 2.28, gcc 8.5
-  ##   macos      arm64, clang
+  ##
+  ## the arm64 mac (clang) runs the same steps in macos.yml, a workflow
+  ## of its own since 2026-12-29: github's hosted pool leaves its jobs
+  ## unplaced for hours, and as a leg here it held this whole run red
+  ## for a machine github did not give (macos.yml's header has the
+  ## numbers). the steps are c-core.yml, which both call.
   ##
   ## the cheap jobs (policy gates, flow, dco) name ubuntu24 too, not for
   ## its toolchain but to stay off wendian, whose login node took 392 s
@@ -409,407 +414,27 @@ jobs:
   ## or compiler goes in soft for one run, then hard once it is seen
   ## green, rather than reddening main on the day it is added.
   ##
-  ## the matrix is one expression: the four self-hosted legs while the
-  ## repository is private; four github-hosted legs once it is public,
+  ## the matrix is one expression: the three self-hosted legs while the
+  ## repository is private; three github-hosted legs once it is public,
   ## or when run by hand with "hosted" (the header comment has the
   ## why). there rocky 9 and rhel 8 are containers on ubuntu-latest:
   ## ubi 8 carries the same glibc 2.28 and gcc 8.5, so the floor gate
-  ## above holds there too. the two lists are written out as json
-  ## because the strategy block takes an expression or a literal,
-  ## never a mix.
-  ##
-  ## a pull request into the rust branch takes the hosted legs without
-  ## macos. it changes the rust port, not the c core, which main's runs
-  ## already test, and the rust workflow's macos leg still builds the
-  ## c tools there (make all) for its reference suite. this leaves a
-  ## rust pull request one macos runner, in a pool that is short of
-  ## them (macos-rerun.yml). its list repeats the hosted one's legs, so
-  ## an image's digest is moved in both.
+  ## above holds there too. the two lists are json strings, which
+  ## c-core.yml reads with fromJSON into its matrix.
   c-core:
-    name: c core (${{ matrix.leg }})
-    runs-on: ${{ matrix.labels }}
-    strategy:
-      fail-fast: false
-      matrix: >-
-        ${{ (inputs.hosted || !github.event.repository.private) && github.base_ref == 'rust'
-        && fromJSON('{"include": [
+    name: c core
+    uses: ./.github/workflows/c-core.yml  # zizmor: ignore[self-repository] the documented local path, at the same commit
+    with:
+      legs: >-
+        ${{ (inputs.hosted || !github.event.repository.private)
+        && '{"include": [
         {"leg": "ubuntu-latest", "labels": "ubuntu-latest", "image": "", "soft": false, "slurm": false},
         {"leg": "rocky9", "labels": "ubuntu-latest", "image": "quay.io/rockylinux/rockylinux:9@sha256:8101994123cf3d0a8fee517bee7f39e555c7d92bd2d9eb3303cc988a0eeed00f", "soft": false, "slurm": false},
-        {"leg": "rhel8",  "labels": "ubuntu-latest", "image": "registry.access.redhat.com/ubi8/ubi:8.10@sha256:122a1f5c1ea12daa5a409f8fd98150f87922f379b5e7d9055e45e2c1ee1260c2", "soft": false, "slurm": false}]}')
-        || (inputs.hosted || !github.event.repository.private)
-        && fromJSON('{"include": [
-        {"leg": "ubuntu-latest", "labels": "ubuntu-latest", "image": "", "soft": false, "slurm": false},
-        {"leg": "rocky9", "labels": "ubuntu-latest", "image": "quay.io/rockylinux/rockylinux:9@sha256:8101994123cf3d0a8fee517bee7f39e555c7d92bd2d9eb3303cc988a0eeed00f", "soft": false, "slurm": false},
-        {"leg": "rhel8",  "labels": "ubuntu-latest", "image": "registry.access.redhat.com/ubi8/ubi:8.10@sha256:122a1f5c1ea12daa5a409f8fd98150f87922f379b5e7d9055e45e2c1ee1260c2", "soft": false, "slurm": false},
-        {"leg": "macos",  "labels": "macos-latest",  "image": "", "soft": false, "slurm": false}]}')
-        || fromJSON('{"include": [
+        {"leg": "rhel8",  "labels": "ubuntu-latest", "image": "registry.access.redhat.com/ubi8/ubi:8.10@sha256:122a1f5c1ea12daa5a409f8fd98150f87922f379b5e7d9055e45e2c1ee1260c2", "soft": false, "slurm": false}]}'
+        || '{"include": [
         {"leg": "ubuntu24", "labels": ["self-hosted", "ubuntu24"], "image": "", "soft": false, "slurm": false},
         {"leg": "rocky9",   "labels": ["rocky9", "slurm"],         "image": "", "soft": false, "slurm": true},
-        {"leg": "rhel8",    "labels": ["self-hosted", "rhel8"],    "image": "", "soft": false, "slurm": false},
-        {"leg": "macos",    "labels": ["self-hosted", "macOS"],    "image": "", "soft": false, "slurm": false}]}') }}
-    ## an empty image runs the leg on the runner itself. the two images
-    ## are pinned by digest, as the actions are by sha, and moved by
-    ## hand (docs/maintaining.md, every month).
-    container: ${{ matrix.image }}  # zizmor: ignore[unpinned-images] every image in the matrix is pinned by digest
-    continue-on-error: ${{ matrix.soft }}
-    ## a healthy leg takes 10 to 40 minutes (rhel8 is the slowest,
-    ## and rocky9 also waits for its slurm node). a leg stopped
-    ## here means the runner has gone slow, not that a test failed:
-    ## look at the runner, then run the leg again. without the
-    ## limit such a leg runs for github's six hours and every run
-    ## queued for that runner waits behind it (issue #423).
-    timeout-minutes: 90
-    env:
-      GB_CI_SLURM_REQUIRED: ${{ matrix.slurm && '1' || '' }}
-    defaults:
-      run:
-        shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
-    steps:
-      ## on the runner, before the checkout the slurm wrapper is read from
-      - name: TMPDIR is the runner's temporary folder
-        if: runner.environment == 'self-hosted'
-        shell: bash -e {0}
-        run: echo "TMPDIR=$RUNNER_TEMP" | tee -a "$GITHUB_ENV"
-
-      ## a container leg starts from the bare system: its own compiler,
-      ## glibc and cmake, and its python 3.12 as python3, as the
-      ## self-hosted legs have; git first, so the checkout is a clone.
-      ## the system directories go on the job's PATH by hand: the
-      ## runner builds a container step's PATH from $GITHUB_PATH and the
-      ## image's own setting, and the rocky image sets none, so the
-      ## venv's directory alone would be left once added. root in the
-      ## container does not own the mounted checkout, so git is told to
-      ## trust it system-wide, since the tutorials run with a home of
-      ## their own and their git describe needs it.
-      - name: the container's toolchain
-        if: matrix.image != ''
-        shell: bash -e {0}
-        run: |
-          dnf -y -q install gcc make cmake git binutils diffutils findutils \
-            which file procps-ng python3.12 python3.12-pip
-          ln -sf /usr/bin/python3.12 /usr/local/bin/python3
-          printf '%s\n' /bin /sbin /usr/bin /usr/sbin /usr/local/bin >> "$GITHUB_PATH"
-          git config --system --add safe.directory "$GITHUB_WORKSPACE"
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
-        with:
-          persist-credentials: false
-
-      ## the python package implements the format a second time, so the
-      ## two implementations are held against each other. ADR 0009 makes
-      ## this a condition of that decision, not a follow-up to it.
-      ## setup-python cannot serve a self-hosted runner here: its
-      ## macos builds hardcode the hosted tool cache under
-      ## /Users/runner, and it prebuilds no python for rocky 9. both
-      ## legs use their machine's own python 3.12 instead, and so do
-      ## the container legs.
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
-        if: runner.environment == 'github-hosted' && matrix.image == ''
-        with:
-          python-version: '3.12'
-
-      ## a venv per job (the 2026-09-26 review, c05): every python step
-      ## below, and every package the installs below add, runs in a
-      ## fresh venv of this job's own, never in the runner's python, so
-      ## a step before an install really runs without that package.
-      ## the runner's python must carry the venv module (rhel8's too).
-      ## numpy goes in first: the smoke suite under ctest and make test
-      ## runs pickdisp and raytomo, python tools that import it.
-      - name: a fresh venv for this job, with numpy
-        shell: bash -e {0}
-        run: sh scripts/ci_venv.sh --new numpy
-
-      ## the steps below on a compute node, once it is seen to read this
-      ## checkout and run its toolchain and the venv's numpy; with none
-      ## granted the job fails here, and nothing runs on the runner.
-      - name: a compute node for the steps that follow
-        if: matrix.slurm
-        shell: bash -e {0}
-        run: sh scripts/ci_slurm.sh alloc --import numpy bash cmake make cc git python3 nm ldd
-
-      ## -Werror is off in a cmake build unless asked for, so a
-      ## packager's newer compiler does not stop on a new warning; ci
-      ## asks for it, and holds the code to every leg's warnings (#472).
-      - name: configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DGB_WERROR=ON
-
-      - name: build
-        run: cmake --build build
-
-      - name: test
-        run: ctest --test-dir build --output-on-failure
-
-      ## the transportable path: compiler and make, nothing else.
-      - name: build and test with make alone
-        run: make test WERROR=1
-
-      ## macos and rocky 9 carry a python3 older than 3.11 in /usr/bin:
-      ## each script run by it stops with one sentence (#301).
-      - name: the scripts under an older python stop with one sentence
-        run: python3 -B scripts/check_python_floor.py
-
-      ## a rebuild with no change gives the same gb under both build
-      ## systems, and a finished flow stays up to date (#240): the
-      ## macos linker writes object times into gb unless the link has
-      ## ZERO_AR_DATE=1. the other legs' linkers write none.
-      - name: a rebuild with no change gives the same gb (macos)
-        if: runner.os == 'macOS'
-        run: |
-          make linkrepro
-          python3 -B tests/link/test_link_repro.py --system cmake \
-            --scratch build/scratch-linkrepro
-
-      ## nothing built under either build system references or links
-      ## fftw, gsl, or readline: every object, archive, and executable
-      ## read with nm and ldd. the self-test compiles one stub per
-      ## family and expects each caught.
-      - name: no fftw, gsl, or readline in the link map (§7.4 gate 4)
-        run: |
-          python3 scripts/check_link_map.py --self-test
-          python3 scripts/check_link_map.py --build build --build build-make
-
-      ## the c api in both builds (docs/versioning.md sect. 2.3): each
-      ## archive defines every listed function and no global symbol
-      ## without the c prefix, and cmake's shared library exports the
-      ## list and nothing else.
-      - name: the c api holds in the archives and the shared library
-        run: |
-          python3 scripts/check_abi.py --static build-make/libgb.a
-          python3 scripts/check_abi.py --static build/src/libgb/libgb.a --shared build/src/libgb
-
-      ## the vendored fft timed at seismic trace lengths (PLAN sect.
-      ## 10), in the step summary so the risk-register claim stays a
-      ## number a reviewer can reread. docs/design/fft-benchmark.md has
-      ## the comparison against fftw, which cannot run here by design.
-      - name: fft benchmark
-        run: |
-          ./build-make/fft_bench -t 0.1 512 1000 1001 1009 1024 2048 4096 \
-            | tee "$RUNNER_TEMP/fft.txt"
-          { echo '### fft benchmark (benchmarks/fft_bench.c)';
-            echo '```'; cat "$RUNNER_TEMP/fft.txt"; echo '```'; } \
-            >> "$GITHUB_STEP_SUMMARY"
-
-      - name: the two rsf implementations must agree
-        run: python3 -B tests/io/crosscheck.py --build build-make
-
-      ## the segy conversion rules of docs/specs/segy-v1.md, tested in
-      ## both directions against hand-built fixtures and the standard's
-      ## own worked words: the round-trip and header-loss gate of the
-      ## phase 6 exit, in ci from the first reader commit.
-      - name: segy round-trips byte for byte, both directions
-        run: python3 -B tests/io/test_segy.py
-
-      - name: the converter carries every header both ways
-        run: python3 -B tests/io/test_convert.py
-
-      - name: su round-trips in both byte orders
-        run: python3 -B tests/io/test_su.py
-
-      ## the miniseed reader of docs/specs/mseed-v1.md, from files the
-      ## suite writes itself: every encoding, the joins, the refusals.
-      - name: miniseed reads in every encoding, and joins only what is contiguous
-        run: python3 -B tests/io/test_mseed.py
-
-      ## the specfem3d and mtuq bridges and the sac format
-      ## (docs/specs/specfem3d-bridge-v1.md, sac-v1.md), neither program
-      ## installed: closed forms, a stored tiny run, stand-in programs.
-      - name: the bridges write, refuse and import as their spec says
-        run: python3 -B tests/bridge/test_bridge.py
-
-      ## the specfem2d bridge (docs/specs/specfem2d-bridge-v1.md), no
-      ## solver installed: closed forms, stand-in templates and
-      ## programs, a stored run.
-      - name: the 2-D bridge writes, refuses and imports as its spec says
-        run: python3 -B tests/bridge/test_specfem2d.py
-
-      ## the chunked backend is an optional dependency (MIT; the
-      ## dependency-policy row), installed here so its suite and the
-      ## zarr example run for real rather than skipping.
-      - name: install zarr
-        shell: bash -e {0}
-        run: sh scripts/ci_venv.sh zarr
-
-      - name: the chunkstore carries the cube, keys, and history
-        run: python3 -B tests/io/test_zarr.py
-
-      ## the plot package rides matplotlib, an optional extra like
-      ## zarr; installed here so its suite and the picture-writing
-      ## examples run for real rather than skipping.
-      - name: install matplotlib
-        shell: bash -e {0}
-        run: sh scripts/ci_venv.sh matplotlib
-
-      - name: the three drawings hold their geometry and refusals
-        run: python3 -B tests/plot/test_plot.py
-
-      ## the parity criterion's proxy: gbin over the synthetic corpus,
-      ## held to a baseline that was verified byte for byte against the
-      ## reference binary locally before being committed. the real
-      ## corpus never enters ci (PLAN sect. 5.5); without this, gbin
-      ## could regress and no push would ever notice.
-      - name: gbin matches its reference-verified baseline
-        run: python3 -B tests/io/golden.py --build build-make
-
-      ## the tool exit criterion, PLAN sect. 5.5: every compute tool
-      ## against an independent numpy reference, never another
-      ## implementation's committed output.
-      - name: tools match their numpy references
-        run: |
-          python3 -B tests/tools/test_reference.py --build build-make --self-test
-          python3 -B tests/tools/test_reference.py --build build-make
-
-      ## the review's fixtures: each tool against an analytic or
-      ## hand-worked answer, not a transcription of its loop.
-      - name: tools agree with the review's independent fixtures
-        run: python3 -B tests/tools/test_fixtures.py --build build-make
-
-      - name: the generated wrappers match the registry
-        run: python3 -B tests/tools/test_wrappers.py --build build-make
-
-      ## make install into a temporary prefix over a stale link, then
-      ## make uninstall (issues 267, 310); ctest above does the same
-      ## for cmake --install --prefix (issue 300). given the cmake build
-      ## too, the two trees are compared: they differ by the shared
-      ## libgb alone, which getting started names (issue 299).
-      - name: make install takes away stale links, make uninstall what it placed, and the two installs differ by the shared libgb alone
-        run: python3 -B tests/install/test_install.py --build build-make --cmake build
-
-      ## each converted python-backed tool's run() against its own
-      ## command line, byte for byte (ADR 0046, the amendment of
-      ## 2026-12-01). skips out loud where numpy is not installed.
-      - name: python-backed tools as functions write what their command lines write
-        run: python3 -B tests/tools/test_functions.py --build build-make
-
-      ## the device story's codegen gate: the [device] refusals fire
-      ## and the shipped registry stays cpu-only in --describe
-      ## (docs/design/gpu-device-story.md).
-      - name: the device table is policed and the registry is cpu-only
-        run: python3 -B tests/tools/test_device.py --build build-make
-
-      ## the manuals' examples, executed: each prints what it says it
-      ## prints, or the build fails (PLAN sect. 7.5.2).
-      - name: every documented example runs and prints what it says
-        run: python3 -B scripts/test_examples.py --build build-make
-
-      ## the reproducible examples (PLAN sect. 7.5.5): each flow under
-      ## examples/ runs in a copy, holds its outputs to its own
-      ## check.py, plans idle, and reproduces bit for bit under gb
-      ## repro. the self-test first proves both gates can fail. about
-      ## 25 s in all; nightly.yml runs the same gate on a schedule.
-      ## --require-deps: a venv that lost numpy or matplotlib fails
-      ## here instead of skipping green.
-      - name: every example flow runs, checks its claim, and reproduces
-        run: |
-          python3 -B scripts/test_examples.py --build build-make --self-test
-          python3 -B scripts/test_examples.py --build build-make --flows examples --require-deps
-
-      - name: install hypothesis
-        shell: bash -e {0}
-        run: sh scripts/ci_venv.sh hypothesis
-
-      - name: read(write(x)) == x  (PLAN sect. 7.3)
-        run: GB_BUILD=build-make python3 -B tests/io/test_properties.py
-
-      ## the engine, the tools, and the library were three separately
-      ## correct components until the executor connected them; this is
-      ## the only place the connection is exercised.
-      - name: the flow engine drives a real tool
-        run: python3 -B tests/flow/test_real_tool.py --build build-make
-
-      ## the flow verbs through the built launcher, ADR 0010: a clean
-      ## checkout, stdlib python, nothing installed, no PYTHONPATH.
-      - name: gb plan / why / run / clean work through the launcher
-        run: python3 -B tests/flow/test_cli.py --build build-make
-
-      ## the pipeline DSL of PLAN sect. 6.3 at the engine level: stage
-      ## params and binaries each move the key, a stated default does
-      ## not, intermediates never touch disk, and a failing stage
-      ## leaves nothing plausible behind.
-      - name: pipelines are one node and their keys see every stage
-        run: python3 -B tests/flow/test_pipeline.py --build build-make
-
-      ## f.map fans one pipeline over N inputs at per-element rebuild
-      ## granularity; f.fetch ingests raw data trusted, hashed once
-      ## and never rehashed, the same machinery as --trust-inputs.
-      - name: map fans out and fetch trusts
-        run: python3 -B tests/flow/test_map.py --build build-make
-
-      ## the recovery kit of ADR 0013, through the launcher: gb orphans
-      ## inverts every binary under the GB_DATAPATH mirror to its
-      ## header and removes only the stale ones; gb lineage draws a
-      ## file's ancestry from its sidecars with no flow file in sight.
-      - name: orphans and lineage answer without a flow file
-        run: python3 -B tests/flow/test_recovery.py --build build-make
-
-      ## a task on another host (issue #550, ADR 0081), against a
-      ## stand-in for ssh and the real rsync: inputs out, outputs back,
-      ## the key of a run here, failures, refusals, status and cancel.
-      - name: a task runs on another host by ssh
-        run: python3 -B tests/flow/test_remote.py --build build-make
-
-      ## gb repro through the launcher (ADR 0021): the flow rerun in a
-      ## scratch tree of links and every output held to its sidecar;
-      ## nondeterminism, a moved input, and a rebuilt tool are named,
-      ## and the flow directory is digested before and after each call.
-      ## it runs in the temp root whatever times that keeps: since #221
-      ## the stat tier and gb repro's watch tell a rewrite at the same
-      ## size in the second of a whole-second time, and this suite and
-      ## the tutorials below pass with their temp root on HFS+. the
-      ## step still says which the temp root keeps: where it keeps
-      ## whole seconds the engine reads back an output it hashed as it
-      ## wrote it (ADR 0019, amended for #221).
-      - name: gb repro reruns apart and holds outputs to their sidecars
-        run: |
-          python3 -c 'import os, tempfile; f = tempfile.NamedTemporaryFile(); print(tempfile.gettempdir(), "keeps whole seconds" if os.stat(f.name).st_mtime_ns % 10**9 == 0 else "keeps times finer than a second")'
-          python3 -B tests/flow/test_repro.py --build build-make
-
-      ## each tool keyed by what it is built from (#240, ADR 0076): the
-      ## tools built from a scratch copy of the tree, one tool's edit
-      ## moving its hash alone, a shared edit or a flag moving all, and
-      ## a finished flow rerunning only the edited tool's tasks.
-      - name: a tool's identity is its build hash
-        run: python3 -B tests/flow/test_tool_hash.py --scratch build-make/scratch/toolhash
-
-      ## the tutorials and the guide, run as written: every block they
-      ## mark, in order, each output they hold checked. the slurm
-      ## tutorial runs against a stubbed scheduler (a real one is the
-      ## slurm job's), and the tool tutorial builds in a throwaway copy
-      ## of the tree, so it needs this job's compiler as well as its
-      ## numpy and matplotlib.
-      - name: the tutorials and the guide run as written
-        run: python3 -B tests/docs/run_tutorials.py --build build-make
-
-      ## the two build systems must produce the same working tools.
-      - name: the launcher works under both builds
-        run: |
-          cmake_bin=$(find build -name gbin -o -name gb | head -1)
-          test -n "$cmake_bin"
-          "$cmake_bin" --version
-          ./build-make/gb list
-
-      ## a suite removes what it made under the temp root once it
-      ## passes, and keeps it, naming it, only when a check failed
-      ## (#207). one that leaves a folder there after all, or one added
-      ## with a bare mkdtemp, fails here instead of filling a runner's
-      ## disk. RUNNER_TEMP holds the runner's own files and the ones
-      ## this job names as well, so the check looks for the names the
-      ## suites give their folders, and python's own. github's runners
-      ## keep their default temp root and skip it.
-      - name: the suites left nothing under the temp root
-        if: runner.environment == 'self-hosted'
-        run: |
-          left=$(find "$TMPDIR" -mindepth 1 -maxdepth 1 \( -name 'gb-*' -o -name 'rsf-*' -o -name 'flow-*' -o -name 'tmp*' \))
-          if [ -n "$left" ]; then
-            printf 'left under %s by the suites above:\n%s\n' "$TMPDIR" "$left" >&2
-            exit 1
-          fi
-
-      ## the compute node back to the cluster, whatever happened above,
-      ## a cancelled run included.
-      - name: release the compute node
-        if: always() && matrix.slurm
-        shell: bash -e {0}
-        run: sh scripts/ci_slurm.sh release
+        {"leg": "rhel8",    "labels": ["self-hosted", "rhel8"],    "image": "", "soft": false, "slurm": false}]}' }}
 
   ## the python floor: pyproject.toml says requires-python >= 3.11, and
   ## every other job runs 3.12, so this one holds the claim. 3.11 is

@@ -6,6 +6,8 @@
 // SPDX-FileCopyrightText: 2026 The gabbro authors
 // Provenance: port of tools/stack/main.c.
 
+use itertools::izip;
+
 use crate::axis::snap;
 use crate::{Real, Result, bail};
 
@@ -132,20 +134,21 @@ impl<T: Real> Acc<T> {
             return;
         }
         let op = self.stack.op;
-        for (j, x) in v.iter().enumerate() {
-            let i = at + j;
+        let span = at..at + v.len();
+        // arg is empty but for the arg ops, so it is indexed
+        let each = izip!(v, &mut self.cnt[span.clone()], &mut self.acc[span]);
+        for (j, (x, cnt, acc)) in each.enumerate() {
             let v: f64 = x.as_();
             if k == 0 {
-                self.cnt[i] = 0;
+                *cnt = 0;
             }
             if v != 0.0 {
-                self.cnt[i] += 1;
+                *cnt += 1;
             }
-            let acc = &mut self.acc[i];
             if k == 0 {
                 *acc = if op == Op::Rms { v * v } else { v };
                 if op.is_arg() {
-                    self.arg[i] = 0;
+                    self.arg[at + j] = 0;
                 }
             } else if op.is_arg() {
                 // the first of equal values; a nan anywhere along the
@@ -157,7 +160,7 @@ impl<T: Real> Acc<T> {
                     *acc = v;
                 } else if if op == Op::Argmax { v > *acc } else { v < *acc } {
                     *acc = v;
-                    self.arg[i] = k;
+                    self.arg[at + j] = k;
                 }
             } else if op == Op::Min {
                 if v < *acc || v.is_nan() {
@@ -216,8 +219,9 @@ impl<T: Real> Acc<T> {
 /// middle two averaged for an even count, 0 when nothing is taken.
 fn median_at<T: Real>(v: &[T], inner: usize, na: usize, live: bool, tmp: &mut Vec<f64>) -> f64 {
     tmp.clear();
-    for k in 0..na {
-        let x: f64 = v[k * inner].as_();
+    debug_assert!(na == 0 || v.len() > (na - 1) * inner);
+    for x in v.iter().step_by(inner).take(na) {
+        let x: f64 = x.as_();
         if x.is_nan() {
             return f64::NAN;
         }

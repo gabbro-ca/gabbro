@@ -398,13 +398,55 @@ SEAM_BINARY = frozenset(('in',))
 _PACKAGE = __name__.split('.')[0]
 
 
+def unsplit(what, d):
+    '''
+    A directory a child python is to import a package from through
+    PYTHONPATH, refused when its path holds the separator python
+    splits that list at: the package there is never imported, and the
+    tool would end in a traceback or run another copy (issue #668).
+    gbutil.c's refuse_split says the same for the launcher.
+
+    Args:
+        what (str):  what names the directory, as the refusal begins
+        d    (Path): the directory
+
+    Returns:
+        Path: d
+
+    Raises:
+        FlowError: d's path holds os.pathsep
+    '''
+    if os.pathsep in str(d):
+        sep = os.pathsep
+        raise FlowError(f"{what} {d}, whose path holds '{sep}'; PYTHONPATH "
+                        f"is split at '{sep}', so python cannot import the "
+                        f"package from there: move it to a path without "
+                        f"'{sep}' (docs/install.md)")
+    return d
+
+
+def _split_package(pkg):
+    '''the directory $GB_PYTHONPATH means when its separators are a
+    path's: a run of two or more of its entries, joined back, that
+    holds the core's package, as gbutil.c's split_package finds it.
+    None for an ordinary list.'''
+    parts = pkg.split(os.pathsep)
+    for i in range(len(parts)):
+        for j in range(i + 2, len(parts) + 1):
+            d = Path(os.pathsep.join(parts[i:j]))
+            if (d / _PACKAGE / '__init__.py').is_file():
+                return d
+    return None
+
+
 def seam_package(binary, env=None):
     '''the directory the launcher puts first on PYTHONPATH for a
     python-backed tool, found as gbutil.c's pkg_pythonpath finds it:
     $GB_PYTHONPATH when set, else a checkout's <root>/python or an
     installed prefix's <prefix>/lib/<name>/python within four levels
     above the binary's real location, else the package this engine
-    imports, which is the one a pip install serves.'''
+    imports, which is the one a pip install serves. a directory of
+    the first two whose path holds os.pathsep is refused (unsplit).'''
     pkg = (env or {}).get('GB_PYTHONPATH') or os.environ.get('GB_PYTHONPATH')
     if pkg:
         ## a sibling's tools name two directories, the core's and the
@@ -414,12 +456,15 @@ def seam_package(binary, env=None):
         for d in parts:
             if (d / _PACKAGE / 'flow' / 'cli.py').is_file():
                 return d.resolve()
+        whole = _split_package(pkg)
+        if whole is not None:
+            unsplit('GB_PYTHONPATH names', whole)
         return parts[0].resolve()
     if binary:
         for d in list(Path(os.path.realpath(binary)).parents)[:4]:
             for cand in (d / 'python', d / 'lib' / _PACKAGE / 'python'):
                 if (cand / _PACKAGE / 'flow' / 'cli.py').is_file():
-                    return cand.resolve()
+                    return unsplit('the package is in', cand.resolve())
     return Path(__file__).resolve().parents[2]
 
 
@@ -474,7 +519,7 @@ def sibling_package(top, binary, env=None):
     if binary:
         for d in list(Path(os.path.realpath(binary)).parents)[:4]:
             if (d / 'python' / top / '__init__.py').is_file():
-                head = [d / 'python']
+                head = [unsplit("the tool's package is in", d / 'python')]
                 break
     if pkg:
         head += [Path(d) for d in pkg.split(os.pathsep) if d]

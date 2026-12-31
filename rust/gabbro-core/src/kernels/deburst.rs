@@ -176,6 +176,7 @@ fn threshold(level: Level, a: &[f64], sorted: &mut Vec<f64>) -> f64 {
 /// large it is.
 fn running_median(v: &[f64], r: usize, out: &mut [f64], held: &mut Vec<f64>) {
     let n = v.len();
+    assert_eq!(out.len(), n, "medians of another count than the values");
     for (i, o) in out.iter_mut().enumerate() {
         held.clear();
         held.extend_from_slice(&v[i.saturating_sub(r - 1)..i.saturating_add(r).min(n)]);

@@ -7,8 +7,9 @@
 ## 1. the gate: scripts/release_check.py (the tag names the version the
 ##    tree carries, the commit is on main, HISTORY.md's Releases
 ##    section has the tag's entry, no CLAUDE.md), then the whole of
-##    ci.yml run again on the tagged commit, called rather than
-##    copied, so the release is held to the gate main is.
+##    ci.yml and of macos.yml run again on the tagged commit, called
+##    rather than copied, so the release is held to the gate main is,
+##    the mac's leg included, which main does not require.
 ## 2. the build: the sdist and the one py3-none-any wheel, twine's
 ##    metadata check, the wheel installed into a fresh venv and
 ##    imported, and the CycloneDX bill of materials (scripts/sbom.py)
@@ -96,10 +97,16 @@ jobs:
     if: github.event_name == 'push'
     uses: ./.github/workflows/ci.yml  # zizmor: ignore[self-repository] the documented local path, run at the tagged commit
 
+  gate-macos:
+    name: the mac's leg on the tagged commit
+    needs: check
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/macos.yml  # zizmor: ignore[self-repository] the documented local path, run at the tagged commit
+
   build:
     name: the wheel, the sdist and the bill of materials
-    needs: [check, gate]
-    if: ${{ !cancelled() && needs.check.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
+    needs: [check, gate, gate-macos]
+    if: ${{ !cancelled() && needs.check.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') && (needs.gate-macos.result == 'success' || needs.gate-macos.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1

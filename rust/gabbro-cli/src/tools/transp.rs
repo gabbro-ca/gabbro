@@ -6,7 +6,7 @@
 // src/cli/gbutil.c.
 
 use clap::ArgMatches;
-use gabbro_core::io::{Reader, Sink, Source};
+use gabbro_core::io::{Nans, Reader, Sink, Source};
 use gabbro_core::kernels::transp::{Plan, Plane, transp_meta};
 use gabbro_core::pipeline::{Step, steps};
 use gabbro_core::{Result, bail};
@@ -116,6 +116,8 @@ impl ToolArgs for Args {
         if let Some(note) = out.note() {
             eprintln!("transp: {note}");
         }
+        // samples moved, not computed: each NaN keeps its bits
+        out.nans(Nans::Kept);
         out.start(&out_meta, dtype)?;
         let mut emit = |c: &[u8]| out.write(c);
 

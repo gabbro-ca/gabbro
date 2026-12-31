@@ -3002,6 +3002,37 @@ fn in_describes_a_store_and_an_arrow_file_from_their_header() {
     );
 }
 
+/// gb in reads a pipe on its standard input to its end, so the program
+/// writing a binary far past a pipe's buffer finishes (issue #583): 8 MB
+/// after the header, where gb in was done after its first 64 KiB.
+#[cfg(unix)]
+#[test]
+fn in_reads_a_pipe_to_its_end_so_its_writer_finishes() {
+    let dir = workdir("in_pipe");
+    let n = 2_000_000;
+    let mut bytes =
+        format!("n1={n}\nesize=4\ndata_format=\"native_float\"\nin=\"stdin\"\n\n").into_bytes();
+    bytes.extend_from_slice(SEP);
+    bytes.resize(bytes.len() + 4 * n, 0);
+    let mut child = gb(&dir, &["in"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let wrote = stdin.write_all(&bytes);
+    drop(stdin);
+    let o = child.wait_with_output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(wrote.is_ok(), "{wrote:?}: {err}");
+    assert!(o.status.success(), "{err}");
+    assert!(
+        String::from_utf8_lossy(&o.stdout).contains("n1=2000000"),
+        "{err}"
+    );
+}
+
 #[test]
 fn what_rsf_cannot_hold_or_memory_cannot_take_is_refused_before_any_output() {
     let dir = workdir("refused_first");

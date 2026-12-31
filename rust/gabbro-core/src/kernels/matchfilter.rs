@@ -279,9 +279,19 @@ impl Plan {
     /// samples each, added to `sums`: the open group is filled first, then
     /// whole groups are summed in parallel and added in order, and what is
     /// left opens the next group.
+    ///
+    /// # Panics
+    ///
+    /// If `d` and `g` differ in length or hold a partial trace.
     pub fn add<T: Real, U: Real>(&self, sums: &mut Sums, d: &[T], g: &[U]) {
         let n1 = self.n1;
-        let npairs = d.len().min(g.len()) / n1;
+        assert_eq!(
+            d.len(),
+            g.len(),
+            "recorded and modeled traces of two lengths"
+        );
+        assert!(d.len().is_multiple_of(n1), "a partial trace");
+        let npairs = d.len() / n1;
         let head = ((PAIRS - sums.open.pairs) % PAIRS).min(npairs);
         if head > 0 {
             let mut w = (self.fft.scratch(), self.fft.scratch());
@@ -482,5 +492,13 @@ mod tests {
         .unwrap();
         assert_eq!(big.kind(), crate::ErrorKind::OutOfMemory);
         assert!(big.to_string().contains("or a smaller --nfft"), "{big}");
+    }
+
+    #[test]
+    #[should_panic(expected = "two lengths")]
+    fn recorded_and_modeled_traces_of_two_lengths_are_a_bug() {
+        let p = Params::default().plan(8, pos(0.004), u64::MAX).unwrap();
+        let mut s = p.sums();
+        p.add(&mut s, &[0.0f64; 16], &[0.0f64; 8]);
     }
 }

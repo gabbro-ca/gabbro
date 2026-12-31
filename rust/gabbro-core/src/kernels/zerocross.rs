@@ -426,8 +426,12 @@ pub struct Pairs {
 
 impl Pairs {
     /// The pairs of the stations `xy` (x and y of each, double) between
-    /// `dmin` and `dmax`; none is refused.
-    pub fn of(xy: &[f64], dmin: f64, dmax: f64) -> Result<Pairs> {
+    /// `dmin` and `dmax`; none is refused, and so is the first pair taken
+    /// whose separation r, 2 pi fmax r or r over the lag interval `d1`
+    /// passes half the largest float, as C refuses it: the velocities are
+    /// float, and such a pair's would be inf.
+    pub fn of(xy: &[f64], dmin: f64, dmax: f64, fmax: f64, d1: Positive) -> Result<Pairs> {
+        let half = 0.5 * f64::from(f32::MAX);
         let nrec = xy.len() / 2;
         let mut p = Pairs {
             master: Vec::new(),
@@ -446,6 +450,14 @@ impl Pairs {
                 if d.is_nan() || d <= 0.0 {
                     p.same += 1;
                     continue;
+                }
+                if !(d <= half && 2.0 * PI * fmax * d <= half && d / d1.get() <= half) {
+                    bail!(
+                        "stations {i2} and {i3} of --recs are too far apart for velocities in float: their distance r \
+                         must keep r, 2 pi --fmax r and r over d1 below half the largest float, about 1.7e38, or a \
+                         velocity of the pair is inf; --recs holds x and y in metres, and --dmax leaves out longer \
+                         pairs (--recs in the manual)"
+                    );
                 }
                 p.master.push(i3);
                 p.receiver.push(i2);
@@ -563,14 +575,6 @@ pub struct Master {
     pub bad: u64,
 }
 
-fn next_pow2(n: usize) -> usize {
-    let mut p = 1;
-    while p < n {
-        p <<= 1;
-    }
-    p
-}
-
 impl Scan {
     /// The scan of a volume of `nt` lags from `o1` in steps of `d1`
     /// (checked by the caller: o1 finite, nt from 2 to 2^26),
@@ -593,12 +597,12 @@ impl Scan {
         } else {
             0
         };
-        let mut nfft = next_pow2(nt) * 4;
+        let mut nfft = nt.next_power_of_two() * 4;
         if let Some(pad) = z.pad {
             if !(2..=1 << 26).contains(&pad) {
                 bail!("--pad runs from 2 to 2^26");
             }
-            nfft = next_pow2(pad as usize);
+            nfft = (pad as usize).next_power_of_two();
         }
         if nfft > 1 << 26 {
             bail!("the transform is too long");
@@ -617,7 +621,7 @@ impl Scan {
             it0,
             ntc,
             nfft,
-            hn: next_pow2(ntc),
+            hn: ntc.next_power_of_two(),
             dt,
             df,
             fmin,
@@ -742,8 +746,7 @@ impl Scan {
 
     /// One pair: the trace `x` of nt lags, its stations `r_m` metres apart.
     fn pair(&self, x: &[f32], r_m: f32, w: &mut Work) -> Master {
-        let (nt, it0, nfft, ntc, nz, nb) =
-            (self.nt, self.it0, self.nfft, self.ntc, self.nz, self.nb);
+        let (nt, it0, nfft, ntc, nz) = (self.nt, self.it0, self.nfft, self.ntc, self.nz);
         // a trace holding a sample that is not finite is left out, read
         // as zeros, and counted, as ftan has it (issue #681)
         let bad = x.iter().any(|v| !v.is_finite());
@@ -766,17 +769,15 @@ impl Scan {
         }
         let m = self.t0mute;
         if m > 0 {
-            for v in &mut w.tbuf[..m.min(kmv + 1)] {
-                *v = 0.0;
-            }
+            w.tbuf[..m.min(kmv + 1)].fill(0.0);
             let end = m.saturating_mul(2).min(kmv + 1);
             for (i, v) in w.tbuf[m.min(end)..end].iter_mut().enumerate() {
                 *v *= 0.5f32 * (1.0f32 - (PI as f32 * (i as f32 + 0.5f32) / m as f32).cos());
             }
         }
-        for k in 0..ntc {
-            w.causal[k] = if k < nfft { w.tbuf[k] } else { 0.0 };
-        }
+        let nc = ntc.min(nfft);
+        w.causal[..nc].copy_from_slice(&w.tbuf[..nc]);
+        w.causal[nc..ntc].fill(0.0);
         if self.t0half {
             w.tbuf[0] *= 0.5f32;
         }
@@ -798,14 +799,13 @@ impl Scan {
         let mut ngv = 0;
         let part = |c: Complex<f32>| if self.kern == Kernel::J1 { c.im } else { c.re };
         if self.kf_lo <= self.kf_hi {
-            let mut prev = part(w.fbuf[self.kf_lo - 1]);
-            for kf in self.kf_lo..=self.kf_hi {
-                let cur = part(w.fbuf[kf]);
+            let bins = w.fbuf[self.kf_lo - 1..=self.kf_hi].windows(2);
+            for (kf, pair) in (self.kf_lo..).zip(bins) {
+                let (prev, cur) = (part(pair[0]), part(pair[1]));
                 if prev * cur < 0.0f32 {
                     let frac = prev / (prev - cur);
                     let fx = ((kf - 1) as f32 + frac) * self.df;
                     if fx < self.fmin || fx > self.fmax {
-                        prev = cur;
                         continue;
                     }
                     out.crossings += 1;
@@ -823,7 +823,6 @@ impl Scan {
                         kpk = k;
                         if self.smin > 0.0 && s < self.smin as f32 {
                             out.low += 1;
-                            prev = cur;
                             continue;
                         }
                     }
@@ -833,20 +832,19 @@ impl Scan {
                         ngv += 1;
                     }
                     let omega = (2.0 * PI * f64::from(fx)) as f32;
-                    for g in 0..nb {
-                        let c = omega * r_m / self.kz[g];
+                    let branches = self.kz.iter().zip(&mut w.cnt);
+                    for ((&kz, iz), row) in branches.zip(w.dots.chunks_exact_mut(nz)) {
+                        let c = omega * r_m / kz;
                         if self.vmin > 0.0 && c < self.vmin as f32 {
                             continue;
                         }
-                        let iz = w.cnt[g];
-                        if iz >= nz {
+                        if *iz >= nz {
                             continue;
                         }
-                        w.dots[g * nz + iz] = (fx, c);
-                        w.cnt[g] += 1;
+                        row[*iz] = (fx, c);
+                        *iz += 1;
                     }
                 }
-                prev = cur;
             }
         }
         out.dots = w.dots.iter().map(|&(f, c)| Complex::new(f, c)).collect();
@@ -1038,18 +1036,22 @@ fn narrowband(x: &mut [f32], fc: f32, bw: f32, dt: f32) {
 /// points.
 fn hilbert(x: &[f32], env: &mut [f32], buf: &mut [Complex<f32>]) {
     let (n, nf) = (x.len(), buf.len());
+    assert_eq!(env.len(), n, "an envelope of another length than its trace");
+    assert!(nf >= n, "a buffer shorter than the trace");
     for (b, &v) in buf.iter_mut().zip(x) {
         *b = Complex::new(v, 0.0);
     }
-    for b in &mut buf[n..] {
-        *b = Complex::new(0.0, 0.0);
-    }
+    buf[n..].fill(Complex::new(0.0, 0.0));
     fft(buf, -1);
     buf[0].im = 0.0;
-    for k in 1..nf / 2 {
-        buf[k].re *= 2.0f32;
-        buf[k].im *= 2.0f32;
-        buf[nf - k] = Complex::new(0.0, 0.0);
+    // the positive frequencies doubled, the negative ones zeroed
+    let half = nf / 2;
+    if half > 1 {
+        for b in &mut buf[1..half] {
+            b.re *= 2.0f32;
+            b.im *= 2.0f32;
+        }
+        buf[nf - half + 1..].fill(Complex::new(0.0, 0.0));
     }
     if nf & 1 == 0 {
         buf[nf / 2].im = 0.0;
@@ -1139,25 +1141,27 @@ fn curve(
     let (vmin, v0min, slope_max) = rules;
     let (mut prev_f, mut prev_c) = (-1.0f32, -1.0f32);
     let (mut first, mut np) = (true, 0);
-    for (b, &iz) in pick.iter().enumerate() {
-        cf[b] = 0.0;
-        cc[b] = 0.0;
-        mask[b] = false;
+    // cleared up front: the kept points are packed from cf[0], zero after
+    cf.fill(0.0);
+    cc.fill(0.0);
+    mask.fill(false);
+    let branches = pick.iter().zip(dots.chunks_exact(nz)).zip(mask.iter_mut());
+    for ((&iz, row), mask) in branches {
         let Some(iz) = iz else { continue };
-        let (f, c) = dots[b * nz + iz];
+        let (f, c) = row[iz];
         if f <= 0.0f32 {
             continue;
         }
         if vmin > 0.0f32 && c < vmin {
-            mask[b] = true;
+            *mask = true;
             continue;
         }
         if !first && f <= prev_f {
-            mask[b] = true;
+            *mask = true;
             continue;
         }
         if first && v0min > 0.0f32 && c < v0min {
-            mask[b] = true;
+            *mask = true;
             continue;
         }
         if !first {
@@ -1168,7 +1172,7 @@ fn curve(
                 0.0
             };
             if slope > slope_max {
-                mask[b] = true;
+                *mask = true;
                 continue;
             }
         }
@@ -1178,10 +1182,6 @@ fn curve(
         prev_c = c;
         first = false;
         np += 1;
-    }
-    for b in np..pick.len() {
-        cf[b] = 0.0;
-        cc[b] = 0.0;
     }
     np
 }
@@ -1399,7 +1399,7 @@ mod tests {
     #[test]
     fn the_pairs_are_the_programs_order() {
         let xy = [0.0, 0.0, 3.0, 0.0, 0.0, 4.0, 0.0, 4.0];
-        let p = Pairs::of(&xy, 0.0, f64::INFINITY).unwrap();
+        let p = Pairs::of(&xy, 0.0, f64::INFINITY, 2.0, pos(0.01)).unwrap();
         assert_eq!(
             (p.master.clone(), p.receiver.clone(), p.same),
             (vec![1, 2, 2, 3, 3], vec![0, 0, 1, 0, 1], 1)
@@ -1408,9 +1408,55 @@ mod tests {
         assert_eq!(p.start, vec![0, 0, 1, 3, 5]);
         assert_eq!(p.table(1, &xy), vec![1.0, 0.0, 3.0, 0.0, 0.0, 0.0]);
         assert_eq!(
-            Pairs::of(&xy, 4.5, 4.9).unwrap_err().to_string(),
+            Pairs::of(&xy, 4.5, 4.9, 2.0, pos(0.01))
+                .unwrap_err()
+                .to_string(),
             "no pair between --dmin and --dmax"
         );
+    }
+
+    #[test]
+    fn a_pair_too_far_apart_for_velocities_in_float_is_refused_unless_dmax_leaves_it_out() {
+        // the first far pair in the program's order is named; r, 2 pi fmax
+        // r and r over d1 must each stay below half the largest float, and
+        // a hypot that is inf, which the default dmax of inf does not leave
+        // out, is refused too
+        let far = |i2: usize, i3: usize| {
+            format!(
+                "stations {i2} and {i3} of --recs are too far apart for velocities in float: their distance r must \
+                 keep r, 2 pi --fmax r and r over d1 below half the largest float, about 1.7e38, or a velocity of \
+                 the pair is inf; --recs holds x and y in metres, and --dmax leaves out longer pairs (--recs in the \
+                 manual)"
+            )
+        };
+        let inf = f64::INFINITY;
+        let err = |xy: &[f64], fmax: f64, d1: f64| {
+            Pairs::of(xy, 0.0, inf, fmax, pos(d1))
+                .unwrap_err()
+                .to_string()
+        };
+        // r = 1e39 m is past the bound itself
+        let xy = [0.0, 0.0, 10.0, 0.0, 1e39, 0.0];
+        assert_eq!(err(&xy, 2.0, 1.0), far(0, 2));
+        let p = Pairs::of(&xy, 0.0, 1e3, 2.0, pos(1.0)).unwrap();
+        assert_eq!(
+            (p.master, p.receiver, p.dist),
+            (vec![1], vec![0], vec![10.0])
+        );
+        assert_eq!(err(&[1e308, 0.0, -1e308, 0.0], 2.0, 1.0), far(0, 1));
+        // r = 1e38 m keeps r and r over d1 = 1 s below the bound, but not
+        // 2 pi r at the default fmax of 2 Hz
+        let r38 = [0.0, 0.0, 1e38, 0.0];
+        assert_eq!(err(&r38, 2.0, 1.0), far(0, 1));
+        // r = 1e30 m keeps r and 2 pi fmax r below it, and r over d1 = 1e-9 s
+        // is 1e39
+        let r30 = [0.0, 0.0, 1e30, 0.0, 5.0, 0.0];
+        assert_eq!(err(&r30, 2.0, 1e-9), far(0, 1));
+        let p = Pairs::of(&r30, 0.0, 1e3, 2.0, pos(1e-9)).unwrap();
+        assert_eq!((p.master, p.dist), (vec![2], vec![5.0]));
+        // within all three the pair is taken
+        let p = Pairs::of(&r30, 0.0, inf, 2.0, pos(1.0)).unwrap();
+        assert_eq!(p.dist, vec![1e30, 5.0, 1e30]);
     }
 
     #[test]

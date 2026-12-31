@@ -15,12 +15,24 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbreal.h"
 #include "gbutil.h"
 #include "tools.h"
 
 #define PROG "pickclean"
+
+/* what axis 1 and span= must be, word for word in their refusals and
+ * the manual's "Frequency and span" */
+#define AXIS_LINE "a curve needs o1, d1 and the last bin, o1 + (n1 - 1) d1, finite and d1 above 0, " \
+                  "as pickpanel writes it; \"Frequency and span\" in the manual says what axis 1 holds"
+#define SPAN_LINE "must be a positive number, or inf for the whole curve: a band of frequency in the " \
+                  "units of axis 1, of the slope's line and the running median, 8 bins when not given; " \
+                  "\"Frequency and span\" in the manual says how to choose it"
+
+/* the rules 0 turns off, by their keys */
+static const char *const rkey[5] = { "dx", "aperture", "flat", "dev", "jump" };
 
 /* no multiply and add may fuse, so arm64 and x86-64 builds give the
  * same bits: clang on arm64 fuses them by default, and gcc does not
@@ -103,8 +115,8 @@ static int clean_curve(double *crv, size_t nb, double o1, double d1,
                        const rules *r, double *f, double *c, size_t *at,
                        double *s, double **w, size_t *wcap, int *keep)
 {
-    size_t n = 0, i, j, k, h, win, best0, bestn, run0;
-    double up, med, fi;
+    size_t n = 0, i, j, k, h, win, wmax, best0, bestn, run0;
+    double up, med, fi, wd;
 
     for (i = 0; i < nb; i++) {
         /* o1 + k d1 as two roundings, the product and then the sum,
@@ -154,12 +166,18 @@ static int clean_curve(double *crv, size_t nb, double o1, double d1,
     }
 
     /* outliers off the running median of span, an odd count of picks
-     * at the median step, at least 3, the ends held */
+     * at the median step, at least 3, the ends held. from 2n - 1 picks
+     * on, every pick's window holds both ends, and a longer one only
+     * adds a copy of each end, which leaves its median where it was:
+     * the count is cut there while it is a double, which past size_t
+     * has no integer (C11 6.3.1.4) */
     if (r->dev > 0.0 && n >= 2) {
         for (i = 0; i + 1 < n; i++) s[i] = f[i + 1] - f[i];
         qsort(s, n - 1, sizeof *s, cmp_double);
-        med = (n - 1) % 2 ? s[(n - 1) / 2] : 0.5 * (s[(n - 1) / 2 - 1] + s[(n - 1) / 2]);
-        win = (size_t)(r->span / (med > 1e-3 ? med : 1e-3)) | 1u;
+        med  = (n - 1) % 2 ? s[(n - 1) / 2] : 0.5 * (s[(n - 1) / 2 - 1] + s[(n - 1) / 2]);
+        wd   = r->span / (med > 1e-3 ? med : 1e-3);
+        wmax = 2 * n - 1;
+        win  = wd < (double)wmax ? (size_t)wd | 1u : wmax;
         if (win < 3) win = 3;
         if (win > *wcap) {
             double *g = realloc(*w, win * sizeof *g);
@@ -210,6 +228,14 @@ static int refuse(const char *msg)
     return 1;
 }
 
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
 int gb_tool_pickclean(int argc, char **argv)
 {
     gb_args   a;
@@ -224,7 +250,9 @@ int gb_tool_pickclean(int argc, char **argv)
     size_t    nb, wcap = 0;
     int64_t   total, ncrv, k;
     ssize_t   got;
-    int       rc = 0;
+    double    last, rule[5];
+    char      b[GB_NUM_MAX];
+    int       q, rc = 0;
 
     gb_error_clear(&e);
     if (gbcli_parse(&a, gb_tool_find(PROG), argc, argv, &e) != 0) {
@@ -255,7 +283,25 @@ int gb_tool_pickclean(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    ax1 = gb_axis_get(in, 1);
+    ax1  = gb_axis_get(in, 1);
+    last = ax1.d * (double)(ax1.n - 1);
+    last = ax1.o + last;
+    if (ax1.n >= 1 && !isfinite(ax1.o)) {
+        fprintf(stderr, PROG ": axis 1 is not a finite frequency (o1=%s): " AXIS_LINE "\n", num(b, ax1.o));
+        rc = 1;
+        goto done;
+    }
+    if (ax1.n >= 1 && !isfinite(ax1.d)) {
+        fprintf(stderr, PROG ": axis 1 is not a finite frequency (d1=%s): " AXIS_LINE "\n", num(b, ax1.d));
+        rc = 1;
+        goto done;
+    }
+    if (ax1.n >= 1 && !isfinite(last)) {
+        fprintf(stderr, PROG ": axis 1 is not a finite frequency (its last bin is %s): " AXIS_LINE "\n",
+                num(b, last));
+        rc = 1;
+        goto done;
+    }
     if (ax1.n < 1 || !(ax1.d > 0.0)) {
         rc = refuse("a curve needs frequency on axis 1, increasing (d1 above 0), as pickpanel writes it");
         goto done;
@@ -285,12 +331,36 @@ int gb_tool_pickclean(int argc, char **argv)
     r.jump    = gbcli_float(&a, "jump", 0.0);
     r.nmin    = gbcli_int(&a, "nmin", 1);
 
-    if (r.dx < 0.0 || r.aper < 0.0 || r.flat < 0.0 || r.dev < 0.0 || r.jump < 0.0) {
-        rc = refuse("dx=, aperture=, flat=, dev= and jump= take 0 (the rule off) or a positive value");
+    /* nan is refused with a negative value: every test of it is false,
+     * so it turned a rule off, or every pick of the band away, without
+     * a word */
+    if (isnan(r.fmin) || isnan(r.fmax)) {
+        fprintf(stderr, PROG ": %s=nan is not a frequency: fmin= and fmax= give the band of picks kept, in the "
+                "units of axis 1, the whole axis when not given; \"Frequency and span\" in the manual says what "
+                "axis 1 holds\n", isnan(r.fmin) ? "fmin" : "fmax");
+        rc = 1;
         goto done;
     }
-    if (!(r.alias > 0.0) || !(r.lfac > 0.0) || !(r.span > 0.0)) {
-        rc = refuse("alias=, lfac= and span= must be positive");
+    rule[0] = r.dx;
+    rule[1] = r.aper;
+    rule[2] = r.flat;
+    rule[3] = r.dev;
+    rule[4] = r.jump;
+    for (q = 0; q < 5; q++)
+        if (!(rule[q] >= 0.0)) {
+            fprintf(stderr, PROG ": %s=%s: dx=, aperture=, flat=, dev= and jump= take 0 (the rule off) or a "
+                    "positive value; the manual's description says what each rule drops\n", rkey[q],
+                    num(b, rule[q]));
+            rc = 1;
+            goto done;
+        }
+    if (!(r.alias > 0.0) || !(r.lfac > 0.0)) {
+        rc = refuse("alias= and lfac= must be positive");
+        goto done;
+    }
+    if (!(r.span > 0.0)) {
+        fprintf(stderr, PROG ": span=%s " SPAN_LINE "\n", num(b, r.span));
+        rc = 1;
         goto done;
     }
     if (gbcli_has(&a, "airmin") != gbcli_has(&a, "airmax") || r.airmin > r.airmax) {
