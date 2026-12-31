@@ -131,8 +131,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e9657b5a` (2026-12-30) Merge rust into rust-in-pipe: rust at d12968bb (#753, #754)
 - `e40d3dc3` (2026-12-30) Merge rust-main-2026-12-30: Merge main into rust: the weekly merge of 2026-12-30 (#754)
 - `910007f0` (2026-12-30) Merge rust-parity-2026-12-30: rust: zerocross refuses a d1 outside binary32's normal range and a zero lag past axis 1, and histogram a range too narrow for its bins, as C does (#753)
+- `3da9c45a7` (2026-12-30) rust: gb in reads a pipe on its standard input to its end, as C does
 - `5eb5f7344` (2026-12-30) rust: the departures of main's new checks, and the README on the C faults main fixed
 - `2ec1ddb0` (2026-12-30) Merge rust-parity-2026-12-30: zerocross refuses a d1 outside binary32's normal range and a zero lag past axis 1, and histogram a range too narrow for its bins, as C does
 - `454bbd659` (2026-12-30) rust: histogram refuses a range too narrow for its bins, as C does
