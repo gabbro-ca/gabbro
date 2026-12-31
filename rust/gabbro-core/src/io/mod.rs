@@ -49,23 +49,26 @@ pub const NAN64: u64 = 0x7FF8_0000_0000_0000;
 
 /// Every NaN in `bytes`, samples of `dtype` in host order, written as the
 /// one pattern (each part of a complex sample alike). Other types hold no
-/// NaN and are left as they are. Read as integers, so no float register
-/// touches a NaN on its way.
+/// NaN and are left as they are. Every sample is written back, a NaN or
+/// not, so the loop is a select rather than a conditional store, and the
+/// test is `is_nan`: baseline x86-64 left a select on the masked unsigned
+/// compare scalar, and has no 64-bit integer compare at all. A compare
+/// leaves its operand's bits alone, and a sample that isn't a NaN is
+/// written back as the integer read, so its bits never pass through a
+/// float register.
 pub fn one_nan(dtype: Dtype, bytes: &mut [u8]) {
     debug_assert_eq!(bytes.len() % dtype.size(), 0, "a part of a sample");
     match dtype {
         Dtype::F32 | Dtype::C32 => {
             for c in bytes.as_chunks_mut::<4>().0 {
-                if u32::from_ne_bytes(*c) & 0x7FFF_FFFF > 0x7F80_0000 {
-                    *c = NAN32.to_ne_bytes();
-                }
+                let b = u32::from_ne_bytes(*c);
+                *c = if f32::from_bits(b).is_nan() { NAN32 } else { b }.to_ne_bytes();
             }
         }
         Dtype::F64 | Dtype::C64 => {
             for c in bytes.as_chunks_mut::<8>().0 {
-                if u64::from_ne_bytes(*c) & 0x7FFF_FFFF_FFFF_FFFF > 0x7FF0_0000_0000_0000 {
-                    *c = NAN64.to_ne_bytes();
-                }
+                let b = u64::from_ne_bytes(*c);
+                *c = if f64::from_bits(b).is_nan() { NAN64 } else { b }.to_ne_bytes();
             }
         }
         _ => {}
@@ -135,6 +138,61 @@ mod tests {
             .map(|&c| u64::from_ne_bytes(c))
             .collect();
         assert_eq!(got, [NAN64, 0x7FF0_0000_0000_0000, NAN64]);
+        // long enough for the vector loop and its leftover, with NaNs,
+        // infinities, zeros and subnormals at both ends and in between
+        let keep32 = [
+            0x3F80_0000u32,
+            0x8000_0000,
+            0x0000_0001,
+            0x807F_FFFF,
+            0x7F80_0000,
+            0xFF80_0000,
+        ];
+        let nan32 = [0x7FC0_0001u32, 0xFF80_0001, 0x7F80_0001, 0xFFFF_FFFF];
+        let f: Vec<u32> = (0..37)
+            .map(|i| {
+                if i % 3 == 0 {
+                    nan32[i % 4]
+                } else {
+                    keep32[i % 6]
+                }
+            })
+            .collect();
+        let mut b: Vec<u8> = f.iter().flat_map(|x| x.to_ne_bytes()).collect();
+        one_nan(Dtype::F32, &mut b);
+        for (&x, c) in f.iter().zip(b.as_chunks::<4>().0) {
+            let want = if f32::from_bits(x).is_nan() { NAN32 } else { x };
+            assert_eq!(u32::from_ne_bytes(*c), want, "{x:#x}");
+        }
+        let keep64 = [
+            0x3FF0_0000_0000_0000u64,
+            0x8000_0000_0000_0000,
+            0x0000_0000_0000_0001,
+            0x800F_FFFF_FFFF_FFFF,
+            0x7FF0_0000_0000_0000,
+            0xFFF0_0000_0000_0000,
+        ];
+        let nan64 = [
+            0x7FF8_0000_0000_0001u64,
+            0xFFF0_0000_0000_0001,
+            0x7FF0_0000_0000_0001,
+            0xFFFF_FFFF_FFFF_FFFF,
+        ];
+        let d: Vec<u64> = (0..37)
+            .map(|i| {
+                if i % 3 == 0 {
+                    nan64[i % 4]
+                } else {
+                    keep64[i % 6]
+                }
+            })
+            .collect();
+        let mut b: Vec<u8> = d.iter().flat_map(|x| x.to_ne_bytes()).collect();
+        one_nan(Dtype::F64, &mut b);
+        for (&x, c) in d.iter().zip(b.as_chunks::<8>().0) {
+            let want = if f64::from_bits(x).is_nan() { NAN64 } else { x };
+            assert_eq!(u64::from_ne_bytes(*c), want, "{x:#x}");
+        }
         // integers hold no nan
         let mut b = 0xFFFF_FFFFu32.to_ne_bytes();
         one_nan(Dtype::I32, &mut b);
