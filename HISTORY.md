@@ -131,6 +131,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `454bbd659` (2026-12-30) rust: histogram refuses a range too narrow for its bins, as C does
+- `2aaf5fd41` (2026-12-30) rust: zerocross refuses a zero lag past axis 1, as C does
+- `844ff20ad` (2026-12-30) rust: zerocross refuses a d1 outside binary32's normal range, as C does
 - `819d84f5` (2026-12-30) Merge rust-five-followups: rust: winselect sums a long-term average past the range of double again scaled, and zerocross refuses a pair too far apart for velocities in float, as C does now (#751)
 - `4c701208` (2026-12-30) Merge rust-slice-lengths: rust: a kernel asserts the lengths of the slices it pairs (#741)
 - `250d13d9` (2026-12-30) Merge rust-iter-kernels: rust: the warm kernels walk their buffers as slices and iterators (#740)

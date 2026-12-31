@@ -66,6 +66,16 @@ impl Histogram {
                 token::double(hi)
             );
         }
+        // a few denormals over many bins give a width of 0, and every value a bin of inf or nan
+        if width <= 0.0 {
+            bail!(
+                "the range {} to {} is too narrow for --n1={} bins: their width is 0 in a double; give --min and \
+                 --max further apart, or fewer bins",
+                token::double(lo),
+                token::double(hi),
+                self.nbin
+            );
+        }
         Ok(Range { lo, hi, width })
     }
 
@@ -233,6 +243,19 @@ mod tests {
                 + &"0".repeat(308)
                 + " is too wide to bin; give --min and --max"
         );
+        // twenty denormals over 101 bins: a width of 0, where every value
+        // went to bin 0 at exit 0; over two bins the width is a denormal
+        let zeros = [0.0f64; 4];
+        let tiny = format!("0.{}1", "0".repeat(321));
+        assert_eq!(
+            err(hist(101, Some(0.0), Some(1e-322)), &zeros),
+            format!(
+                "the range 0 to {tiny} is too narrow for --n1=101 bins: their width is 0 in a double; give --min \
+                 and --max further apart, or fewer bins"
+            )
+        );
+        let r = hist(2, Some(0.0), Some(1e-322)).range_of(&zeros).unwrap();
+        assert!(r.width > 0.0, "{r:?}");
     }
 
     #[test]
