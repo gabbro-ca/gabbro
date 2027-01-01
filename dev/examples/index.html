@@ -1934,10 +1934,11 @@
 
 
 <h1 id="reproducible-examples">Reproducible examples<a class="headerlink" href="#reproducible-examples" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-18 22:33 MST</p>
+<p>Updated 2026-12-30 01:44 MST</p>
 <p>Each directory here is a flow that makes its own small synthetic
-data (all but one, <code>quarry_blast</code>, which reads a real record kept
-outside the repository), runs in a few seconds, and carries a <code>check.py</code> that holds its
+data (all but two, <code>quarry_blast</code> and <code>kylylahti_array</code>, which read
+real records kept outside the repository), runs in a few seconds, and
+carries a <code>check.py</code> that holds its
 outputs to a known answer: a recovered velocity, a peak frequency, a
 dip, a byte-identical round trip. A gate runs every one of them and
 requires each to pass its own check and to reproduce bit for bit
@@ -2049,6 +2050,12 @@ under <code>gb repro</code>.</p>
 <td>taper, bandpass, envelope, segment, transp, winselect, psd, smooth, scale, window</td>
 <td><code>f.fetch</code> of a raw input outside the flow, side outputs, python actions drawing pngs</td>
 </tr>
+<tr>
+<td><a href="kylylahti_array/">kylylahti_array</a></td>
+<td>a real array: two minutes of openly licensed ambient noise on 994 stations over a mine, on the map and in frequency, a vehicle followed along a road, the beam of the whole array, and one line correlated with its first station; needs <code>GB_EXAMPLE_DATA</code></td>
+<td>stack, segment, transp, psd, bandpass, envelope, smooth, scale, beamsteer, window, spray, correlate</td>
+<td><code>f.fetch</code> of a raw input outside the flow and of tables beside it, named results, a second input read through a parameter (<code>recs=</code>), python actions writing an rsf file and drawing pngs</td>
+</tr>
 </tbody>
 </table>
 <p>Many of the flows have a python function as a task, the "python
@@ -2156,7 +2163,9 @@ flow examples: 12 run, 0 failed, 1 skipped, 36.7 s
 the record from a directory an environment variable names, and names
 that variable in a module-level <code>NEEDS_ENV</code>, so the gate skips it out
 loud where the variable is unset (<code>--require-data</code> fails it instead).
-The record stays out of the repository until it is published.</p>
+The record stays out of the repository: until it is published
+(<code>quarry_blast</code>), or because the published files are large and the
+example's page says how to cut it from them (<code>kylylahti_array</code>).</p>
 <p>Run the gate on it with <code>--only NAME</code> before anything else. An
 example that needs a cluster, or more than a few seconds, is a case
 study and belongs elsewhere.</p>
@@ -2173,7 +2182,7 @@ study and belongs elsewhere.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>d31c4f8b2057</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>68ea9e53eb47</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
