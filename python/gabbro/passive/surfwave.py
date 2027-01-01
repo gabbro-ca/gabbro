@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -54,6 +55,11 @@ DEFAULTS = {
     'chunk' : 64,       # scan points evaluated per pass
     'dfg'   : 1e-4,     # relative frequency step of the group velocity
 }
+
+## half widths of the brackets that hold the group velocity's side
+## steps, narrowest first. the root moves by dfg |1 - c/U| of itself,
+## about 1e-4, and a bracket much wider than that can take in the next mode
+SIDE = tuple(0.08 / 2.0 ** j for j in range(10, -1, -1))
 
 
 def columns(th, vp, vs, rho):
@@ -277,14 +283,17 @@ def _scan(f, cols, mi, mode, par):
     return out
 
 
-def _local(f, cols, mi, guess, par, rel=0.02):
+def _local(f, cols, mi, guess, par, rel=(0.02, 0.04, 0.08)):
     '''
-    the root nearest guess at every point, bracketed within guess
-    (1 -+ rel), the bracket widened twice; nan where none is found.
+    a root near guess at every point: the first bracket guess (1 -+ r),
+    r in the order of rel, over which the secular function changes sign;
+    nan where none does. A bracket holding two roots shows no change of
+    sign, and one holding three may give any of them, so a caller whose
+    guess is close passes rel narrowest first.
     '''
     out  = np.full(len(f), np.nan)
     cmax = cols['vs'][mi, -1] * (1.0 - 1e-9)
-    for r in (rel, 2.0 * rel, 4.0 * rel):
+    for r in rel:
         need = np.flatnonzero(np.isnan(out) & np.isfinite(guess) & (guess < cmax))
         if len(need) == 0:
             break
@@ -363,7 +372,8 @@ def group_from_phase(f, c, cols, mi, par=None):
     '''
     the group velocity dw/dk at points whose phase velocity c is known,
     by the centred difference of k = w / c over f (1 -+ dfg), the roots
-    at the side steps found next to c.
+    at the side steps found next to c in the narrowest bracket that
+    holds one.
 
     Returns:
         array: group velocity [km/s]; nan where c is nan or a side step
@@ -372,8 +382,8 @@ def group_from_phase(f, c, cols, mi, par=None):
     p  = dict(DEFAULTS, **(par or {}))
     h  = p['dfg']
     fm, fp = f * (1.0 - h), f * (1.0 + h)
-    cm = _local(fm, cols, mi, c, p)
-    cp = _local(fp, cols, mi, c, p)
+    cm = _local(fm, cols, mi, c, p, SIDE)
+    cp = _local(fp, cols, mi, c, p, SIDE)
     with np.errstate(invalid='ignore', divide='ignore'):
         return (fp - fm) / (fp / cp - fm / cm)
 

@@ -21489,6 +21489,35 @@ def test_rayleigh(build, work):
     p = run(build, 'rayleigh', 'fmin=0.5', 'fmax=2', 'nf=4', mp, out=od)
     check('rayleigh K10 [control] a float model still writes native_float',
           p.returncode == 0 and out_format(od) == 'native_float', p.stderr[-400:])
+    ## K11: the group velocity where modes run close. six layers with slow
+    ## ones buried, a random model with rounded values: modes 2 and 3 are
+    ## 0.2 to 1.8 per cent apart from 36 to 48 Hz, so a bracket of 2 per
+    ## cent about mode 2 holds both. the reference values are of a
+    ## variational finite-element code outside this repository, at 400 nodes
+    m11 = np.array([[2.5, 361, 179, 1700], [6.9, 299, 148, 2149], [5.7, 536, 265, 1694],
+                    [4.7, 320, 158, 2054], [8.4, 743, 368, 1788], [1.0, 808, 400, 1817]])
+    f11 = np.linspace(36.0, 48.0, 7)
+    u11 = np.array([124.2475, 125.4180, 128.3378, 131.5462, 135.0597, 138.9644, 143.2546])  # [m/s]
+    col = [v / 1e3 for v in m11.T]
+    d11 = {'dc': 0.001}
+    c2, c3 = (sw.phase_velocity(f11, *col, mode=m, par=d11) for m in (2, 3))
+    check('rayleigh K11 [control] modes 2 and 3 lie within 2 per cent of each other',
+          np.all((c3 > c2) & (c3 < 1.02 * c2)), f'{c3 / c2 - 1}')
+    u   = 1e3 * sw.group_velocity(f11, *col, mode=2, par=d11)
+    check('rayleigh K11 the group velocity of mode 2 beside mode 3 within 1e-5 of a variational code',
+          np.allclose(u, u11, rtol=1e-5, atol=0), f'{u} against {u11}')
+    ## the same difference with both side roots counted by the scan
+    h   = 1e-4
+    km, kp = (x / sw.phase_velocity(x, *col, mode=2, par=d11) for x in (f11 * (1 - h), f11 * (1 + h)))
+    ref = 1e3 * 2 * h * f11 / (kp - km)
+    check('rayleigh K11 the group velocity is that of side roots counted from below',
+          np.allclose(u, ref, rtol=1e-6, atol=0), f'{u} against {ref}')
+    mp11 = work / 'ray_m11.rsf'
+    write_input(mp11, m11.astype('=f4'), [rsf.Axis(4, 1, 0, 'field', None), rsf.Axis(6, 1, 0, 'layer', None)])
+    p   = run(build, 'rayleigh', 'kind=group', 'mode=2', 'dc=0.001', 'fmin=36', 'fmax=48', 'nf=7', mp11, out=od)
+    got = read_output(od).ravel() if p.returncode == 0 else np.zeros(7)
+    check('rayleigh K11 the tool writes them, none missing', np.allclose(got, u11, rtol=1e-5, atol=0),
+          f'{got} against {u11} {p.stderr[-400:]}')
     ## K6: disba (BSD-3-Clause) as a black box, never imported by the tool:
     ## velocity increasing with depth, the cases the kernels agree on
     try:
