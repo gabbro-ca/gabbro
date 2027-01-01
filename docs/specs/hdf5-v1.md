@@ -1,6 +1,6 @@
 # HDF5, the first file layout, read only: spec, v1
 
-Updated 2026-12-30 00:43 MST
+Updated 2026-12-30 01:18 MST
 
 **Status: proposed 2026-12-30, not yet accepted.**
 Written from the HDF5 File Format Specification Version 3.0 (The HDF
@@ -103,7 +103,7 @@ ahead of the superblock).
   byte 0, 512, 1024 or any doubling of it: the file is not an HDF5
   file (docs/specs/hdf5-v1.md sect. 2)`; a file that begins `MATLAB
   5.0 MAT-file` is named instead as a level 5 MAT-file, with the way
-  out (`save it from MATLAB with -v7.3`);
+  out (`gabbro.io.mat5 reads it from python`, `docs/specs/mat5-v1.md`);
 - superblock version 2 or 3: `its superblock is version 3, the layout
   HDF5 1.8 and later write when asked for the latest format; versions
   0 and 1 are read`, and sect. 6;
@@ -333,7 +333,8 @@ Cell arrays, structs, text, logical and sparse variables are other
 types and groups (a `#refs#` group among them, by the format's
 references); none was in the file, and they are listed or left out by
 the rules of sect. 1, not interpreted. A MAT-file of the older level 5
-format is not HDF5 and is refused by name (sect. 2).
+format is not HDF5 and is refused by name (sect. 2); `gabbro.io.mat5`
+reads it (`docs/specs/mat5-v1.md`).
 
 ## 8. Tests
 

@@ -728,8 +728,8 @@ class File:
             at = 512 if at == 0 else 2 * at
             if at + 8 > self.size:
                 kind = 'a level 5 MAT-file (MATLAB versions 5 to 7), ' \
-                       'which is not HDF5: save it from MATLAB with ' \
-                       '-v7.3' if head.startswith(MATLAB_5) else \
+                       'which is not HDF5: gabbro.io.mat5 reads it from ' \
+                       'python' if head.startswith(MATLAB_5) else \
                        'not an HDF5 file'
                 fail(f'{self.path}: no HDF5 signature at byte 0, 512, 1024 '
                      f'or any doubling of it: the file is {kind} '

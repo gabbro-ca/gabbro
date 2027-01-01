@@ -1,6 +1,6 @@
 # Formats: what is read and written, and bringing in data of our own
 
-Updated 2026-12-30 00:44 MST
+Updated 2026-12-30 01:18 MST
 
 This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
@@ -23,13 +23,14 @@ kilobytes.
 | miniSEED, versions 2 and 3 | yes | no | `gbconvert`, and `gabbro.io.mseed` | [miniSEED](#miniseed-with-gbconvert) below, and `docs/specs/mseed-v1.md` in the repository |
 | SEG-D, revisions 1, 2.0, 2.1, 3.0 and 3.1, demultiplexed (formats 8058, 8038, 8036; in revision 3 also 8080 and the little-endian 90xx) | yes | no | `gbconvert`, and `gabbro.io.segd` | [`gbconvert`](../tools/convert.md), and `docs/specs/segd-v1.md` in the repository |
 | HDF5 of the first file layout (what the HDF5 library writes unless asked for its latest format, and MATLAB 7.3 MAT-files): datasets of whole numbers and IEEE floats, whole or in chunks, deflate and shuffle | yes | no | `gbconvert`, and `gabbro.io.hdf5` | [`gbconvert`](../tools/convert.md), and `docs/specs/hdf5-v1.md` in the repository |
+| MATLAB level 5 MAT-files (what `save` writes by default): numbers, logicals, text, cell arrays and structs | yes | no | python only, `gabbro.io.mat5`; there is no tool | `docs/specs/mat5-v1.md` in the repository |
 | full SEED volumes, with their control headers | no | no | | |
 | HDF5 of the later layout, netCDF, and what is built on HDF5 as more than arrays (ASDF, PH5) | no | no | | |
 | the DAS interrogator formats | no | no | | |
 | SEG-2 | no | no | | |
 | station metadata (StationXML, dataless SEED) | no | no | | |
 
-The first eight rows are all there is. The other rows are the formats
+The first nine rows are all there is. The other rows are the formats
 most often asked about, and a format this table does not name is not
 read either. For all of them the way in is a reader of our own, shown
 [below](#a-format-gabbro-does-not-read).
