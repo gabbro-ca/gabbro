@@ -131,12 +131,15 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e22a6f9d` (2027-01-01) Merge main into kylylahti-examples: main at d31c4f8b (#748, #749); HISTORY keeps both sides
 - `d54f5e67` (2027-01-01) Merge mat5-reader: gabbro.io.mat5 reads MATLAB level 5 MAT-files from python: numbers, logicals, text, cell arrays and structs (#749)
 - `9d407ddb` (2027-01-01) Merge hdf5-reader: convert reads HDF5 of the first file layout, MATLAB 7.3 MAT-files among them, with a reader of gabbro's own (#748)
+- `985bac98` (2027-01-01) Merge mat5-reader into kylylahti-examples: mat5-reader at c0375ac0, with main at 00fb6ccf (#752); HISTORY keeps both sides
 - `31a10515` (2027-01-01) Merge hdf5-reader into mat5-reader: hdf5-reader at 5c9be525, with main at 00fb6ccf (#752); HISTORY keeps both sides
 - `982845ca` (2027-01-01) Merge main into hdf5-reader: main at 00fb6ccf (#752); HISTORY keeps both sides
 - `4e1d97ab` (2026-12-30) Merge fix-five-followups: pickpanel, winselect, ttfield and zerocross: four places where a sample that is not finite or a number near its type's top gave a wrong number or an overflow, and the guided picker's spec (#752)
 - `7d2c807d7` (2026-12-30) The level 5 MAT-file spec is read against MathWorks' MAT-File Format document: no layout differs
+- `f36a20273` (2026-12-30) examples: the Kylylahti array, two minutes of openly licensed ambient noise on 994 stations over a mine
 - `417b7aa8f` (2026-12-30) gabbro.io.mat5 reads MATLAB level 5 MAT-files from python: numbers, logicals, text, cell arrays and structs
 - `eacee2de6` (2026-12-30) convert reads HDF5 of the first file layout, MATLAB 7.3 MAT-files among them, with a reader of gabbro's own
 - `0a637c9c4` (2026-12-29) ttfield: a near-field box of more nodes than the marcher's heap indexes is refused, and the memory line names the box where it is the cause
