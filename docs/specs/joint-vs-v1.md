@@ -1,6 +1,6 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-18 16:52 MST
+Updated 2026-12-30 14:30 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
 option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; `rayleigh solver=fe` and `kernelout=` added 2026-11-30, on numpy alone 2026-12-04; D4 amended 2026-11-29 (the `startrule=` and `alphav=` options), its point 1 ruled 2026-12-03 and its point 2 ruled 2026-12-04 (the Kilauea start column fits the array rows of 2026-10-07); written on the maintainer's instruction of 2026-11-16 to put
@@ -102,7 +102,9 @@ wavelengths).
   ratio of the mode.
 - **Group velocity.** $d\omega/dk$ by the centred difference of
   $k = \omega/c$ over $f(1 \mp 10^{-4})$, each side's root found next
-  to $c$.
+  to $c$ in the narrowest bracket that holds one, from $\pm 0.008$ per
+  cent of $c$, doubled up to $\pm 8$, so a mode closer than 2 per cent
+  does not hide it.
 - **The H/V peak.** The frequency of the largest $|U/W|$ of the
   fundamental mode on `ne` log-spaced frequencies, refined by a
   parabola in $\log f$ through the log magnitudes of the three samples
@@ -450,7 +452,10 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   solvers in a python where SciPy cannot be imported (`None` for it in
   `sys.modules`, a subprocess) write what K8 wrote, and no SciPy
   module is loaded; a [control] that an import of its sparse module
-  fails there.
+  fails there. **K11** the group velocity of mode 2 where
+  mode 3 lies within 2 per cent of it (a six-layer column, 36 to 48
+  Hz) within $10^{-5}$ of a variational finite-element code's, and
+  within $10^{-6}$ of the difference whose side roots the scan counts.
 - **J1** the normal operator against the dense matrix, its diagonal
   and blocks; the conjugate gradients; the block-Jacobi posterior
   against the dense block inverse; Hutchinson with 4000 probes within
