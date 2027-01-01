@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
-# Updated December 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -195,7 +195,7 @@ doc  = "the velocity cube the fields were made from, for its ground surface; mus
 name = "hypo"
 type = "string"
 file = "in"
-doc  = "the absolute locations: float or double, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given; an event off the grid of the fields, or over a column of ground= with no ground, is left out, written as given and counted on stderr"
+doc  = "the absolute locations: float or double, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given; an event off the grid of the fields, or over a column of ground= with no ground, is left out, written as given and counted on stderr; a vertical_from= it, pairhypo=, ttp=, tts= or ground= says must agree with the others that say one, and rides on the output beside vertical=depth (the spec's \"Where a depth or an elevation is counted from\")"
 
 [[param]]
 name    = "maxsep"

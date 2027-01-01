@@ -1,6 +1,17 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-29 23:49 MST
+Updated 2027-01-01 13:57 MST
+
+**Changed 2027-01-01 13:57 MST (issue #713, ruled by the maintainer 2026-12-28 12:43
+MST): a table says what its depth or elevation is counted from.** The
+key `vertical` said whether a table's third row is depth or elevation
+and no more, so two catalogues counted from different references read
+as the same quantity. A new key beside it, `vertical_from`, names the
+reference (sect. 2, "Where a depth or an elevation is counted from");
+`ttfield`, `hypoloc` and `ddreloc` refuse two inputs that name
+different ones, naming both, and the last two write `vertical` and
+the reference on their output. An input that names none is read as
+before, to the same bytes.
 
 **Changed 2026-12-28 21:53 MST (issue #720): `ttfield` refuses a cube spacing
 that is not finite, and a station whose near-field box doubles
@@ -841,6 +852,42 @@ today, so its maker sets the key: `keys={'vertical': 'depth'}` in
 `gabbro.io.rsf.create`, or `gbput vertical=depth` on a table that
 exists (added 2026-12-06 00:55 MST, issue #371, ruled by the maintainer on
 2026-12-05).
+
+**Where a depth or an elevation is counted from** (added 2027-01-01 13:57 MST,
+issue #713, ruled by the maintainer 2026-12-28 12:43 MST). The key
+`vertical` says whether a table holds depth or elevation; the key
+`vertical_from` beside it, a quoted string, says what that depth or
+elevation is counted from, one of:
+
+- `"ground"`: the ground surface at each point, as a depth below the
+  ground;
+- `"sealevel"`: mean sea level;
+- `"ellipsoid"`: the ellipsoid of the horizontal datum, as heights
+  from GNSS are;
+- `"datum"`: a level surface whose height in metres above sea level
+  is the key `vertical_datum`, a number (the datum of a network or of
+  a model, 1000 m for one of Kilauea's catalogues).
+
+The velocity cube may carry the key too, for what its depth axis is
+counted from. A table or cube without the key says nothing, and is
+read as before, to the same bytes and without a word. Any other value
+is refused, naming it and the four; `"datum"` without a finite
+`vertical_datum` is refused.
+
+Two inputs of one run that both name a reference must name the same
+one (and, for `"datum"`, the same height): where they differ, the
+positions of one would be read in the frame of the other, off by the
+difference, so the run is refused, naming both inputs and both
+references, and saying to shift the depths of one to the other's
+reference and set its key with `gb put`. `ttfield` compares
+`stations=` and the cube, and writes the reference either names on
+its fields; `hypoloc` compares `hypo=`, `ttp=`, `tts=` and `ground=`,
+and `ddreloc` those and `pairhypo=`. Both write `vertical="depth"` on
+their output, and the reference where an input names one.
+`datavec recs=` checks the value and meets no second table. Its maker
+sets the key, as for `vertical`: `gbput vertical_from=sealevel` on a
+table that exists, or `keys={'vertical_from': 'sealevel'}` in
+`gabbro.io.rsf.create`.
 
 **Where the picks come from** (added 2026-12-13 21:40 MST, issue #403). `stalta`
 and `pickphase` (`phase-picking-v1.md`) write such a table from a

@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, December 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -1249,8 +1250,8 @@ def location(build, work):
         if side:
             same_as_file(f'ddreloc {what}, pairsout', res['pairsout'], f'ddr{i}.rsf', rsf, np)
             rewritten(f'ddreloc {what}, pairsout', res['pairsout'], f'ddr{i}.rsf', work, store)
-        check(f'ddreloc {what}: the result carries the columns, the rms and the pairs',
-              list(res['out'].header) == ['ddreloc_columns', 'ddreloc_rms', 'ddreloc_pairs']
+        check(f'ddreloc {what}: the result carries the columns, the rms, the pairs and vertical (#713)',
+              list(res['out'].header) == ['ddreloc_columns', 'ddreloc_rms', 'ddreloc_pairs', 'vertical']
               + (['ddreloc_boot'] if 'boot' in kw else [])
               and res['out'].header == {k: v for k, v in rsf.open(out).header.items() if k in res['out'].header},
               str(res['out'].header))

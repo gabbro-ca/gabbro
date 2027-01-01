@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
-# Updated December 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -49,6 +49,7 @@ from .. import ToolError, cliargs
 from ..io import rsf
 from ..io import store
 from . import hypocore as hc
+from . import vref
 
 PROG    = 'hypoloc'
 NCOL    = 13
@@ -252,6 +253,8 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         model.onesided = True
         pk    = hc.read_picks(path(picks, 'picks'), model)
         tab   = hc.read_table(path(hypo, 'hypo'), 3, 'hypo=')
+        ## what the depths are counted from: the tables that say must agree, and the output says it (#713)
+        ref   = vref.gather([('ground', ground), ('ttp', ttp), ('tts', tts), ('hypo', hypo)], hc.fail)
         ## one start serves every event the picks name: a flow knows how
         ## many events stalta found only once it has run (#505)
         if len(tab) == 1 and pk['iev'].max() >= 1:
@@ -293,7 +296,8 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, zstarts
         vfac = ~face & ~lim & model.on_face(p[:, 0], p[:, 1])
     line = cliargs.stamp_call(PROG, call, [picks])
     axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
-    keys = {'hypoloc_columns': 'x,y,depth,tau,rms,misfit,nused,niter,conv,clamped,start,zshallow,zdeep'}
+    keys = {'hypoloc_columns': 'x,y,depth,tau,rms,misfit,nused,niter,conv,clamped,start,zshallow,zdeep',
+            'vertical': 'depth', **vref.keys(ref)}
     if boot is not None:
         keys['hypoloc_boot'] = str(boot)
     rng  = -res['z_lo'] - -res['z_hi']

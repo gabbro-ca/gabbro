@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated December 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -15065,6 +15065,71 @@ def test_ttfield(build, work):
           and p.stderr == 'ttfield: stations= says vertical="up", which is neither "elevation" nor "depth"\n',
           f'exit {p.returncode}: {p.stderr!r}')
 
+    ## sect. 2, "Where a depth or an elevation is counted from" (issue #713, ruled 2026-12-28): the key
+    ## vertical_from, on stations= and on the cube; two that differ are refused naming both, and the one said
+    ## rides on the fields
+    def reffed(tag, keys):
+        path = work / f'eq_sta_ref_{tag}.rsf'
+        with rsf.create(path, axes=[rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None)],
+                        data_format='native_float', keys={'vertical': 'depth', **keys}) as wr:
+            wr.array[:] = np.array([(1000.0, 1000.0, 0.0)], dtype='=f4')
+        return path
+
+    def cube_reffed(tag, keys):
+        c, path = rsf.RsfFile(cube), work / f'eq_cube_ref_{tag}.rsf'
+        with rsf.create(path, axes=list(c.axes), data_format='native_float', keys=keys) as wr:
+            wr.array[:] = np.asarray(c.array)
+        return path
+
+    def said_on(path, key):
+        return str(rsf.RsfFile(path).header.get(key, '')).strip('"')
+
+    vdoc = ' (the section "Where a depth or an elevation is counted from" of docs/specs/earthquake-location-v1.md)\n'
+    p = run(build, 'ttfield', f'stations={reffed("sl", {"vertical_from": "sealevel"})}', cube, out=kout)
+    check('ttfield #713 a reference stations= names rides on the fields, which are the same bytes as without it',
+          p.returncode == 0 and said_on(kout, 'vertical_from') == 'sealevel' and 'vertical_from' not in p.stderr
+          and np.array_equal(read_output(kout), read_output(full)), p.stderr)
+    kout.unlink(missing_ok=True)
+    p = run(build, 'ttfield', f'stations={reffed("nothing", {})}', cube_reffed('sl', {'vertical_from': 'sealevel'}),
+            out=kout)
+    check('ttfield #713 a reference only the cube names rides on the fields',
+          p.returncode == 0 and said_on(kout, 'vertical_from') == 'sealevel', p.stderr)
+    kout.unlink(missing_ok=True)
+    p = run(build, 'ttfield', f'stations={reffed("gr", {"vertical_from": "ground"})}',
+            cube_reffed('sl2', {'vertical_from': 'sealevel'}), out=kout)
+    check('ttfield #713 stations= and a cube that name different references are refused, naming both',
+          p.returncode == 1 and not kout.exists()
+          and p.stderr == 'ttfield: stations= counts its depths from the ground surface (vertical_from="ground") and '
+                          'the cube its depth axis from sea level (vertical_from="sealevel"), so the stations would '
+                          'be placed in the cube off by the difference; shift the depths of stations= to the cube\'s '
+                          'reference and set its key with gb put vertical_from=sealevel' + vdoc,
+          f'exit {p.returncode}: {p.stderr!r}')
+    p = run(build, 'ttfield', f'stations={reffed("sea", {"vertical_from": "sea"})}', cube, out=kout)
+    check('ttfield #713 a reference that is none of the four is refused, naming it and the four',
+          p.returncode == 1 and not kout.exists()
+          and p.stderr == 'ttfield: stations= says vertical_from="sea", which is none of "ground" (the ground surface '
+                          'at each point), "sealevel" (mean sea level), "ellipsoid" (the ellipsoid of the horizontal '
+                          'datum) and "datum" (a level vertical_datum metres above sea level)' + vdoc,
+          f'exit {p.returncode}: {p.stderr!r}')
+    p = run(build, 'ttfield', f'stations={reffed("dnone", {"vertical_from": "datum"})}', cube, out=kout)
+    check('ttfield #713 a datum without its height is refused',
+          p.returncode == 1 and not kout.exists()
+          and p.stderr == 'ttfield: stations= says vertical_from="datum" and gives no finite vertical_datum, the '
+                          'datum\'s height in metres above sea level' + vdoc, f'exit {p.returncode}: {p.stderr!r}')
+    p = run(build, 'ttfield', f'stations={reffed("d1000", {"vertical_from": "datum", "vertical_datum": 1000.0})}',
+            cube_reffed('d1000', {'vertical_from': 'datum', 'vertical_datum': 1000.0}), out=kout)
+    check('ttfield #713 two datums of one height agree, and the fields carry the datum and its height',
+          p.returncode == 0 and said_on(kout, 'vertical_from') == 'datum'
+          and float(said_on(kout, 'vertical_datum')) == 1000.0, p.stderr)
+    kout.unlink(missing_ok=True)
+    p = run(build, 'ttfield', f'stations={reffed("d900", {"vertical_from": "datum", "vertical_datum": 900.0})}',
+            cube_reffed('d1000b', {'vertical_from': 'datum', 'vertical_datum': 1000.0}), out=kout)
+    check('ttfield #713 two datums of different heights are refused, naming both heights and the fix',
+          p.returncode == 1 and not kout.exists()
+          and 'from a datum 900 m above sea level (vertical_from="datum")' in p.stderr
+          and 'from a datum 1000 m above sea level (vertical_from="datum")' in p.stderr
+          and 'gb put vertical_from=datum vertical_datum=1000' in p.stderr, f'exit {p.returncode}: {p.stderr!r}')
+
     ## sect. 3 item 6: stderr counts the nodes given the largest time, those
     ## of a column with no ground included
     side = eq_table(work, 'staside', [(500.0, 1000.0, 0.0)])
@@ -15390,6 +15455,51 @@ def eq_tts(work, ttp, tag, o2=0.0):
     return p
 
 
+def eq_keyed(work, src, tag, keys):
+    """a copy of the rsf file src with the free keys keys added"""
+    f, path = rsf.RsfFile(src), work / f'eq_keyed_{tag}.rsf'
+    fmt = 'native_double' if np.asarray(f.array).dtype == np.float64 else 'native_float'
+    with rsf.create(path, axes=list(f.axes), data_format=fmt, keys=keys) as wr:
+        wr.array[:] = np.asarray(f.array)
+    return path
+
+
+def eq_vertical_from(build, work, tool, extra, ttp, cube, start, picks, plain):
+    """sect. 2, "Where a depth or an elevation is counted from" (issue
+    #713, ruled 2026-12-28), for hypoloc and ddreloc: the output says
+    vertical="depth" and the reference an input names, the same numbers
+    as without it; inputs that name different references are refused,
+    naming both, the cube's first"""
+    def said_on(path, key):
+        return str(rsf.RsfFile(path).header.get(key, '')).strip('"')
+
+    vdoc = ' (the section "Where a depth or an elevation is counted from" of docs/specs/earthquake-location-v1.md)\n'
+    hsl  = eq_table(work, f'{tool}_start_sl', start)
+    hsl  = eq_keyed(work, hsl, f'{tool}_hsl', {'vertical_from': 'sealevel'})
+    out  = work / f'eq_{tool}_vref.rsf'
+    p    = run(build, tool, f'ttp={ttp}', *extra, f'ground={cube}', f'hypo={hsl}', picks, out=out)
+    check(f'{tool} #713 the output says vertical="depth" and no reference where no input names one',
+          said_on(plain, 'vertical') == 'depth' and said_on(plain, 'vertical_from') == '', plain)
+    check(f'{tool} #713 a reference hypo= names rides on the output beside vertical="depth", the same numbers',
+          p.returncode == 0 and said_on(out, 'vertical') == 'depth' and said_on(out, 'vertical_from') == 'sealevel'
+          and np.array_equal(read_output(out), read_output(plain)), p.stderr)
+    gcube = eq_keyed(work, cube, f'{tool}_cube_gr', {'vertical_from': 'ground'})
+    out.unlink(missing_ok=True)
+    p = run(build, tool, f'ttp={ttp}', *extra, f'ground={gcube}', f'hypo={hsl}', picks, out=out)
+    check(f'{tool} #713 a cube and a hypo= that name different references are refused, naming both and the fix',
+          p.returncode == 1 and not out.exists()
+          and p.stderr == f'{tool}: ground= counts its vertical from the ground surface (vertical_from="ground") and '
+                          'hypo= from sea level (vertical_from="sealevel"), so the two would be read in one frame, off '
+                          'by the difference; shift the depths of hypo= to the reference of ground= and set its key '
+                          'with gb put vertical_from=ground' + vdoc, f'exit {p.returncode}: {p.stderr!r}')
+    dttp = eq_keyed(work, ttp, f'{tool}_ttp_d', {'vertical_from': 'datum', 'vertical_datum': 1000.0})
+    p = run(build, tool, f'ttp={dttp}', *extra, f'ground={cube}', f'hypo={hsl}', picks, out=out)
+    check(f'{tool} #713 fields counted from a datum and a hypo= from sea level are refused, the datum\'s height named',
+          p.returncode == 1 and not out.exists()
+          and 'ttp= counts its vertical from a datum 1000 m above sea level (vertical_from="datum")' in p.stderr
+          and 'gb put vertical_from=datum vertical_datum=1000' in p.stderr, f'exit {p.returncode}: {p.stderr!r}')
+
+
 def eq_missing(build, work, tool, ttp, cube, hypo, picks):
     """the tool run with each of its four input files missing in turn:
     whether every run ends in one line in the tool's name that names the
@@ -15431,6 +15541,7 @@ def test_hypoloc(build, work):
         check('hypoloc L3 the origin shifts within 0.1 ms', bool(np.abs(h[:, 3] - tau).max() < 1e-4), f'{h[:, 3]}')
         check('hypoloc L3 every event converged with every pick weighed',
               bool((h[:, 8] == 1).all() and (h[:, 6] == 16).all()), f'{h[:, 6:9]}')
+        eq_vertical_from(build, work, 'hypoloc', ['vpvs=1.75'], ttp, cube, start, picks, out)
 
     ## L4: several starts: the same solutions, a narrow depth range, and the
     ## start kept in the table's order
@@ -15863,6 +15974,7 @@ def test_ddreloc(build, work):
         h = read_output(out).reshape(len(events), 6).astype('=f8')
         err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
         check('ddreloc L5 every event relocated', bool((h[:, 4] == 1).all()), f'{h[:, 4]}')
+        eq_vertical_from(build, work, 'ddreloc', ['vpvs=1.75', 'mindt=4', 'niter=12'], ttp, cube, start, picks, out)
         check('ddreloc L5 every planted hypocentre within 1 m from starts 40 m off', bool(err.max() < 1.0), f'{err}')
         check('ddreloc L5 the mean position is held within 0.5 m',
               bool(np.abs(h[:, :3].mean(0) - start[:, :3].mean(0)).max() < 0.5),
@@ -22468,6 +22580,24 @@ def test_datavec(build, work):
           pu.returncode == 1 and not (work / 'dv_v8u.rsf').exists()
           and pu.stderr == 'datavec: recs= says vertical="down", which is neither "elevation" nor "depth"\n',
           f'exit {pu.returncode}: {pu.stderr!r}')
+
+    ## issue #713: a vertical_from the table names is one of the four, and one of them changes nothing
+    def reffed(tag, keys):
+        return dict(base, recs=dv_write(work / f'dv_recs_{tag}.rsf', xyz, [rsf.Axis(3), rsf.Axis(4)],
+                                        keys={'vertical': 'elevation', **keys}))
+
+    ps, tabs, _ = dv_run(build, work, reffed('sl', {'vertical_from': 'sealevel'}), 'tomoerr=0.5:0.08', 'group=1',
+                         tag='v8s')
+    check('datavec #713 a table counted from sea level is read to the same table',
+          ps.returncode == 0 and tab is not None and tabs is not None and np.array_equal(tabs, tab), ps.stderr)
+    pr, _, _ = dv_run(build, work, reffed('msl', {'vertical_from': 'msl'}), 'tomoerr=0.5:0.08', 'group=1', tag='v8m')
+    check('datavec #713 a reference that is none of the four is refused, naming it and the four',
+          pr.returncode == 1 and not (work / 'dv_v8m.rsf').exists()
+          and pr.stderr == 'datavec: recs= says vertical_from="msl", which is none of "ground" (the ground surface at '
+                           'each point), "sealevel" (mean sea level), "ellipsoid" (the ellipsoid of the horizontal '
+                           'datum) and "datum" (a level vertical_datum metres above sea level) (the section "Where a '
+                           'depth or an elevation is counted from" of docs/specs/earthquake-location-v1.md)\n',
+          f'exit {pr.returncode}: {pr.stderr!r}')
 
 
 ## ---- refrhead: the refraction measurement (docs/specs/joint-vs-v1.md sect. 6)

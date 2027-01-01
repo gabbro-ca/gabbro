@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
-# Updated December 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -42,6 +42,7 @@ import numpy as np
 from .. import ToolError, cliargs
 from ..io import rsf
 from ..io import store
+from . import vref
 
 PROG    = 'datavec'
 TYPES   = ('rayleigh_phase', 'rayleigh_group', 'hvsr_peak', 's_refraction', 'p_refraction')
@@ -153,6 +154,8 @@ def read_stations(path, what):
     if not vert:
         cliargs.notes(PROG).info(f'{what} does not say whether its third column is elevation or depth '
                                  f'(no vertical= in its header) and is taken for elevation, positive up')
+    ## a vertical_from the table gives is one of the four (#713); datavec meets no second table of positions
+    vref.said(f.header, what, fail)
     return recs
 
 
