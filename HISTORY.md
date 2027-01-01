@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `492399f4` (2026-12-31) Merge rust-in-arrow: rust: gb in names an arrow stream on its standard input at any length, and reads a pipe to its end on windows too (#757)
 - `366f64de7` (2026-12-31) rust: gb in on windows takes a pipe on its standard input for a pipe, not a file
 - `518863db6` (2026-12-31) rust: gb in names an arrow stream on its standard input at any length, and reads a pipe to its end on windows too
 - `9864acdb` (2026-12-31) Merge rust-in-pipe: rust: gb in reads a pipe on its standard input to its end, as C does (#755)
