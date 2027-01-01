@@ -122,12 +122,23 @@ def f64(x):
     return np.asarray(x).astype(np.complex128 if np.iscomplexobj(x) else np.float64)
 
 
+def matches(got, want, power=False):
+    '''got is want exactly, or within an ulp for a power: numpy's own pow
+    on some x86-64 Linux builds rounds an exact power near a rounding
+    boundary the other way, where the port gives the correctly rounded one'''
+    if power:
+        np.testing.assert_array_max_ulp(np.asarray(got), want, maxulp=1)
+    else:
+        np.testing.assert_array_equal(np.asarray(got), want)
+
+
 def test_a_cube_with_a_cube_is_numpys_arithmetic_in_double_rounded_once():
     a, b = a_cube(np.float32), g.Cube(np.asarray(a_cube(np.float32))[::-1].copy(), axes=a_cube(np.float32).axes)
-    for got, want in [(a + b, f64(a) + f64(b)), (a - b, f64(a) - f64(b)), (a * b, f64(a) * f64(b)),
-                      (a / b, f64(a) / f64(b)), (a ** b, f64(a) ** f64(b))]:
+    for got, want, power in [(a + b, f64(a) + f64(b), False), (a - b, f64(a) - f64(b), False),
+                             (a * b, f64(a) * f64(b), False), (a / b, f64(a) / f64(b), False),
+                             (a ** b, f64(a) ** f64(b), True)]:
         assert isinstance(got, g.Cube) and got.dtype == np.float32 and got.axes == a.axes
-        np.testing.assert_array_equal(np.asarray(got), want.astype(np.float32))
+        matches(got, want.astype(np.float32), power)
 
 
 def test_an_array_on_either_side_gives_a_cube_with_the_cubes_header():
@@ -136,7 +147,7 @@ def test_an_array_on_either_side_gives_a_cube_with_the_cubes_header():
     for got, want in [(c + x, f64(c) + x), (x + c, x + f64(c)), (c - x, f64(c) - x), (x - c, x - f64(c)),
                       (x / c, x / f64(c)), (np.abs(x) ** c, np.abs(x) ** f64(c))]:
         assert isinstance(got, g.Cube) and got.dtype == np.float64 and got.axes == c.axes
-        np.testing.assert_array_equal(np.asarray(got), want)
+        matches(got, want, power="^" in got.history[-1])
     assert "math" in (x - c).history[-1] and "result:b-input" in (x - c).history[-1]
 
 
@@ -145,7 +156,7 @@ def test_a_number_is_written_into_the_expression():
     for got, want in [(c * 2, f64(c) * 2), (2 - c, 2 - f64(c)), (c / 0.1, f64(c) / 0.1), (c ** 2, f64(c) ** 2),
                       (2 ** c, 2 ** f64(c)), (c + 1e-300, f64(c) + 1e-300), (-1.5 * c, -1.5 * f64(c))]:
         assert got.dtype == np.float32
-        np.testing.assert_array_equal(np.asarray(got), want.astype(np.float32))
+        matches(got, want.astype(np.float32), power="^" in got.history[-1])
     assert "result:input*(2.0)" in (c * 2).history[-1]
 
 
