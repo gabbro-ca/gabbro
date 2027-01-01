@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `31a10515` (2027-01-01) Merge hdf5-reader into mat5-reader: hdf5-reader at 5c9be525, with main at 00fb6ccf (#752); HISTORY keeps both sides
 - `982845ca` (2027-01-01) Merge main into hdf5-reader: main at 00fb6ccf (#752); HISTORY keeps both sides
 - `4e1d97ab` (2026-12-30) Merge fix-five-followups: pickpanel, winselect, ttfield and zerocross: four places where a sample that is not finite or a number near its type's top gave a wrong number or an overflow, and the guided picker's spec (#752)
 - `7d2c807d7` (2026-12-30) The level 5 MAT-file spec is read against MathWorks' MAT-File Format document: no layout differs
