@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d54f5e67` (2027-01-01) Merge mat5-reader: gabbro.io.mat5 reads MATLAB level 5 MAT-files from python: numbers, logicals, text, cell arrays and structs (#749)
 - `9d407ddb` (2027-01-01) Merge hdf5-reader: convert reads HDF5 of the first file layout, MATLAB 7.3 MAT-files among them, with a reader of gabbro's own (#748)
 - `31a10515` (2027-01-01) Merge hdf5-reader into mat5-reader: hdf5-reader at 5c9be525, with main at 00fb6ccf (#752); HISTORY keeps both sides
 - `982845ca` (2027-01-01) Merge main into hdf5-reader: main at 00fb6ccf (#752); HISTORY keeps both sides
