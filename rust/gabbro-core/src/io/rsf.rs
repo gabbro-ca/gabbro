@@ -21,7 +21,8 @@ use same_file::Handle;
 use crate::axis::Axis;
 use crate::io::dtype::{Dtype, Precision};
 use crate::io::stream::{
-    Std, home_dir, is_stdin, refuse_terminal, resolve, same_file, std_is_file, stream_path,
+    Std, file_path, home_dir, is_stdin, refuse_terminal, resolve, same_file, std_is_file,
+    stream_path,
 };
 use crate::meta::{Kv, Meta, Value};
 use crate::meta::{parse_double, parse_int64};
@@ -1622,6 +1623,47 @@ impl RsfOut {
             written: 0,
             spelling: Spelling::of(form),
             note,
+        })
+    }
+
+    /// An output written through `out`, a descriptor the caller had open
+    /// and named by its number (`-o /dev/fd/3`): packed, from where the
+    /// descriptor stands, with nothing opened or emptied. A failed run
+    /// leaves a regular file as one on standard output redirected to it
+    /// does: removed when it held nothing, else cut back to its length.
+    pub(crate) fn onto(out: File, layout: &Layout, form: Encoding) -> Result<RsfOut> {
+        if matches!(layout, Layout::Relative(_) | Layout::Absolute(_)) {
+            bail!(
+                "an output on a descriptor other than standard output is packed, with no binary file of its own; \
+                 name the output, redirect standard output to it, or leave it packed"
+            );
+        }
+        let hdr_file = match file_path(&out) {
+            Some(path) if is_stdin(&path) => bail!(
+                "'{}' is the file on standard input; a tool cannot read and overwrite one file. write to another \
+                 name, then mv",
+                path.display()
+            ),
+            Some(path) => {
+                let kept = out.metadata().ok().map(|m| m.len());
+                Some(Target {
+                    path,
+                    made: kept == Some(0),
+                    kept,
+                })
+            }
+            None => None,
+        };
+        Ok(RsfOut {
+            header: Header::default(),
+            stamp: None,
+            hdr_file,
+            binary: Binary::Packed,
+            bin_file: None,
+            stage: Stage::Header(stream(out)),
+            written: 0,
+            spelling: Spelling::of(form),
+            note: None,
         })
     }
 

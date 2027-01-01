@@ -105,8 +105,9 @@ pub struct Args {
     #[arg(long, value_name = "FILE")]
     pub rmsout: Option<PathBuf>,
     /// gigabytes a piped input may be held in; past it the windows are spilled to a scratch file and the kept
-    /// windows read back from there. A file input is read twice and never held [default: 70 percent of the
-    /// tightest of the cgroup, SLURM, and node limits]
+    /// windows read back from there. A file input is read twice and never held; a read of a compressed zarr
+    /// input, a row of chunks, is held to it too [default: 70 percent of the tightest of the cgroup, SLURM,
+    /// and node limits]
     #[arg(long)]
     pub mem: Option<f64>,
     #[command(flatten)]
@@ -375,7 +376,7 @@ impl ToolArgs for Args {
         let budget = cli::mem_bytes(self.mem)?.unwrap_or_else(gabbro_core::mem::default_budget);
         sel.check()?;
 
-        let mut inp = Reader::open(inputs[0].as_deref())?;
+        let mut inp = Reader::open_within(inputs[0].as_deref(), Some(budget))?;
         for note in inp.notes() {
             eprintln!("winselect: {note}");
         }
@@ -495,7 +496,7 @@ impl ToolArgs for Args {
                 copy_kept(&mut inp, &kept, &mut buf, &mut out)?;
             }
             Again::Reopened(p, ranked) => {
-                let mut inp = Reader::open(Some(&p))?;
+                let mut inp = Reader::open_within(Some(&p), Some(budget))?;
                 copy_kept(&mut inp, &kept, &mut buf, &mut out)?;
                 // before the output is finished, so a refusal leaves none
                 if file_ids(&inp.files()) != ranked {

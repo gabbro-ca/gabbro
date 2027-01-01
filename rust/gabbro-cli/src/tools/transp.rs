@@ -32,8 +32,8 @@ pub struct Args {
     /// the two axes to swap, as two digits (13) or two numbers (1,12) [default: 12]
     #[arg(long, value_parser = |s: &str| s.parse::<Plane>().map_err(|e| e.to_string()))]
     pub plane: Option<Plane>,
-    /// gigabytes the tool may hold at once [default: 70 percent of the tightest of the cgroup, SLURM,
-    /// and node limits]
+    /// gigabytes the tool may hold at once; a read of a compressed zarr input, a row of chunks, is held to it
+    /// too [default: 70 percent of the tightest of the cgroup, SLURM, and node limits]
     #[arg(long)]
     pub mem: Option<f64>,
     #[command(flatten)]
@@ -74,7 +74,7 @@ impl ToolArgs for Args {
         let budget = mem_budget(self.mem)?;
 
         let (inputs, output) = self.common.files(1)?;
-        let mut inp = Reader::open(inputs[0].as_deref())?;
+        let mut inp = Reader::open_within(inputs[0].as_deref(), Some(budget))?;
         for note in inp.notes() {
             eprintln!("transp: {note}");
         }

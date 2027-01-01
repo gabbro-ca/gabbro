@@ -5,7 +5,6 @@
 // Provenance: port of tools/disfil/main.c, and gbcli_report_output and
 // gbcli_report_begin in src/cli/gbcli.c.
 
-use std::fs::File;
 use std::io::{self, BufWriter, Write};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
@@ -14,7 +13,7 @@ use clap::ArgMatches;
 use gabbro_core::io::{Reader, Source};
 use gabbro_core::kernels::disfil::{Listing, Sample};
 use gabbro_core::pipeline::Step;
-use gabbro_core::{Dtype, Error, Result, bail};
+use gabbro_core::{Dtype, Result, bail};
 
 use crate::cli;
 use crate::tools::ToolArgs;
@@ -96,7 +95,7 @@ fn is_stdin(p: &Path) -> bool {
     let Ok(fd) = io::stdin().as_fd().try_clone_to_owned() else {
         return false;
     };
-    match (File::from(fd).metadata(), std::fs::metadata(p)) {
+    match (std::fs::File::from(fd).metadata(), std::fs::metadata(p)) {
         (Ok(i), Ok(f)) => i.is_file() && i.dev() == f.dev() && i.ino() == f.ino(),
         _ => false,
     }
@@ -147,14 +146,12 @@ pub(crate) fn report_files(
 }
 
 /// Where a report goes: the file named, created now (once the input is
-/// open, so a refusal leaves none), or the standard output.
+/// open, so a refusal leaves none), or the standard output. A name for
+/// one of gb's own descriptors (/dev/stdout, /dev/fd/3) is written
+/// through it, as an output of samples is.
 pub(crate) fn report_begin(out: Option<&Path>) -> Result<Box<dyn Write>> {
     Ok(match out {
-        Some(p) => {
-            let f = File::create(p)
-                .map_err(|e| Error::io(format!("cannot create '{}': {e}", p.display())))?;
-            Box::new(BufWriter::new(f))
-        }
+        Some(p) => gabbro_core::io::any::create_text(p)?,
         None => Box::new(BufWriter::new(io::stdout())),
     })
 }

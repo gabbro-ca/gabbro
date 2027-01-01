@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c8b596ab` (2027-01-01) Merge rust into rust-zarr-arrow-guards: rust at f33b169d; any.rs writes through Writer::new(Out::...) as rust's NaN pattern has it, HISTORY keeps both sides
 - `ea3be2c7` (2026-12-31) Merge ci-rust-prs-skip-macos: ci: a pull request into the rust branch skips the macos workflow (#743)
 - `f8312c74` (2026-12-31) Merge rust-nan-followups: rust: one_nan is a select, and the NaN tests cover more (#756)
 - `492399f4` (2026-12-31) Merge rust-in-arrow: rust: gb in names an arrow stream on its standard input at any length, and reads a pipe to its end on windows too (#757)
@@ -223,7 +224,6 @@ Newest entries appear at the top of each section.
 - `c3cb8d0e` (2026-12-27) Merge main into rust-main-2026-12-27: main at 6fe23cb8 (#710, #716); HISTORY keeps both sides
 - `d03c54b6` (2026-12-27) Merge rust into rust-main-2026-12-27: rust at 96099ba4 (#715); HISTORY keeps both sides
 - `f93a1ff1` (2026-12-27) Merge adr-0083-nan-bits: ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN (#716)
-- `f93a1ff1` (2026-12-27) Merge adr-0083-nan-bits: ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN (#716)
 - `53f1af4e3` (2026-12-27) docs: the last math spans GitHub showed wrong render, so every tracked markdown file holding a dollar renders whole on GitHub
 - `8325b0e38` (2026-12-27) codegen: the registry and the page of pickclean as scripts/codegen.py writes them after its Frequency and span
 - `3070f8860` (2026-12-27) pickclean: an infinite or huge span= takes the whole curve, and a span= not positive or an axis 1 not finite is refused
@@ -258,19 +258,33 @@ Newest entries appear at the top of each section.
 - `df9d044a0` (2026-12-27) rust: two decimal tokens are compared as numbers, digit by digit
 - `22813af97` (2026-12-27) ci: the nightly's report files no issue for an attempt the macos rerun is about to run again
 - `bfe02e7f` (2026-12-27) Merge adr-0083-cpu-features: ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken (#702)
+- `25cf7c3c4` (2026-12-27) rust: the descriptor test takes linux's refusal too, where /dev/fd/3 is a link to the input
 - `122e99346` (2026-12-27) ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken
+- `4130cd41` (2026-12-27) Merge rust into rust-zarr-arrow-guards: rust at a17d6886 (#684, #695 to #699); the merged code is formatted
+- `0c4f0d87d` (2026-12-27) rust: small corrections around the descriptor rule and the row of chunks
+- `fcdc424d2` (2026-12-27) rust: a report named as one of gb's own descriptors is written through it too
+- `23f32d322` (2026-12-27) rust: a descriptor is an output only when the caller passed it in, for writing
 - `6689e8088` (2026-12-27) rust: tests hold the interval check at firstmotion and zerocross and dip's bytes on a nan, and three comments are corrected
+- `b8f27ba78` (2026-12-27) rust: a descriptor is told in every spelling of its number the system takes
 - `6e64b7098` (2026-12-27) rust: the README and AGENTS.md say no more than the runs and the documents show
 - `5b258a0b7` (2026-12-27) rust: git blame skips the format commit made after the merges
 - `a5b88ab39` (2026-12-27) rust: cargo fmt over the crates, after the merges
 - `8c3bf1fd` (2026-12-26) Merge fix-684-bare: rust: a bare free key goes through a tool as it came, and a float key keeps its type
+- `0e3df0b1a` (2026-12-26) rust: the arrow cleanup handle cannot fail a run, and the name is compared without opening it
 - `c16eef67f` (2026-12-26) rust: the README names the hex and Latin-1 cases and follows the Python changes
 - `c9d3498d6` (2026-12-26) rust: the warning on a file object without its header text is put on the caller's line
+- `0e49c6cb7` (2026-12-26) rust: python refuses a compressed store no read of fits, as gb does, and does not read it through zarr-python
 - `35a0842d6` (2026-12-26) rust: the comments on the bare case name gb put as its other maker
 - `ff3092d7f` (2026-12-26) rust: Cube.replace and a pickled cube keep a bare token bare
 - `3bb898801` (2026-12-26) rust: an axis number in coord_<name>_axis is rewritten only when its axis moves
+- `687c38799` (2026-12-26) rust: the compressed store refusal names --mem only where one was given, and gb in describes any store
 - `91eccca02` (2026-12-26) rust: a file object's keys are typed from the header text it carries, not from the file at its path
+- `4ff6d37ac` (2026-12-26) docs: the chunk store spec and the --mem help say a compressed array is read a row of chunks at a time
 - `45d9456d2` (2026-12-26) docs: the chunk store spec says whose spelling a JSON number follows, and what crosses to main's writers
+- `d1e6a5e8f` (2026-12-26) rust: --dip of pwd and pwsmooth is opened under the chain's --mem
+- `79f6c7299` (2026-12-26) rust: a read of compressed chunks is counted with the chunks being decoded, and frees its last rows first
+- `ea16c26e2` (2026-12-26) rust: a failed arrow run cleans up a regular file wherever its path leads, /dev/shm included
+- `f4d482c57` (2026-12-26) rust: an output named as one of gb's own descriptors is written through it, in every format
 - `d50f577d7` (2026-12-26) rust: AGENTS.md says what CI runs, what gb repro promises and the two binding rules
 - `bdc54d385` (2026-12-26) rust: CLAUDE.md is not kept in the tree
 - `a6071489` (2026-12-26) Merge rust-agents: rust: cargo fmt, a rustfmt check in CI, and AGENTS.md for the port (#699)
@@ -289,11 +303,17 @@ Newest entries appear at the top of each section.
 - `859ebf44c` (2026-12-26) rust: detrend ignores --knot under --type=gauss again, and deburst takes --ratio=inf
 - `efbdf3cd1` (2026-12-26) rust: an option held as a Positive is stamped in the history line as a float is
 - `f52624f8e` (2026-12-26) ci: the macos rerun starts on a run's first attempt only, and holds no concurrency group
+- `34ddacf68` (2026-12-26) rust: the README says the /dev/stdout run was made on macOS only
 - `341efa49` (2026-12-26) Merge rust-iter: rust: the plane-wave kernels walk their traces as slices (#698)
+- `38805e17f` (2026-12-26) rust: the zarr budget test holds every case to its budget, and the 600 MiB row has a test of its own
+- `bb1cf1031` (2026-12-26) rust: a compressed zarr store whose row of chunks is past --mem is refused as it opens
 - `786aa8fb` (2026-12-26) Merge rust-positive: rust: a Positive type for intervals, checked by clap and Axis::interval (#697)
+- `bb4c44986` (2026-12-26) rust: a failed arrow run cleans up the file it opened, not whatever has its name by then
+- `f68e44d73` (2026-12-26) rust: a failed arrow run leaves a file reached through /dev or /proc as it was
 - `9bb9431a` (2026-12-26) Merge rust-noalg: rust: the algebraic feature goes, convolve and correlate on lanes (#696)
 - `c3035e41` (2026-12-26) Merge rust-lanes: rust: deco's sums in fixed lanes, the same bytes on every cpu (#695)
 - `3519b843` (2026-12-26) Merge rust-header-numbers: rust: a bare RSF header number reads back as a number (#684)
+- `37a83ed4` (2026-12-24) Merge rust into rust-zarr-arrow-guards: rust at 9f832d53 (#694, #693); HISTORY keeps both sides
 - `b0a8d8b4` (2026-12-24) Merge rust-zerocross-nonfinite: rust: zerocross leaves out and counts a trace holding a sample that is not finite, as the C tool does (#693)
 - `af861391` (2026-12-24) Merge rust-review-1224-fixes: rust: the fixes from the local review of 78fac1ce..297c8069 (#694)
 - `efd7e11ea` (2026-12-24) rust: histogram refuses an output its options cannot give before the input is read
@@ -314,6 +334,7 @@ Newest entries appear at the top of each section.
 - `669e6827` (2026-12-24) Merge zerocross-nonfinite: zerocross: a trace holding a sample that is not finite is left out and counted (#691)
 - `13a04fc2` (2026-12-24) Merge pickheatmap-ref-zero-bins: pickheatmap: a zero bin of ref= is outside the curve and left out (#690)
 - `420b9c64` (2026-12-24) Merge eikonal-source-count: eikonal: hitsout= and nmin= count sources, not station fits (#689)
+- `c2597455` (2026-12-24) Merge rust into rust-zarr-arrow-guards: rust at 297c8069 (#687); ZarrIn::open takes #687's finished and chunk-count checks and this branch's read_rows; HISTORY keeps both sides
 - `1d93919f` (2026-12-24) Merge rust-zarr-finished: io: the zarr writer keeps its finished state out of the history and counts its chunks, as on main (#687)
 - `b4b8ba20` (2026-12-24) Merge ultrareview-fixes: fixes from the ultrareview of 2026-12-24: zarr completeness, the macos rerun, side outputs on stdout, agc (#686)
 - `99052b4f` (2026-12-24) Merge main into wave-suite-w2-merged: main at 346b20be (#686); HISTORY keeps both sides
@@ -399,6 +420,7 @@ Newest entries appear at the top of each section.
 - `56e20135` (2026-12-20) rust: firstmotion, ported
 - `67f4be15` (2026-12-23) rust: one runner for a tool run as a pipeline of one, in cli.rs
 - `23cb9248` (2026-12-23) rust: the output is held to its inputs by the whole same-file rule
+- `6b71cc21` (2026-12-23) rust: a compressed zarr chunk is read whole, and a failed arrow run through a link leaves the link
 - `d82b0e89` (2026-12-23) rust: spray's key map runs over every axis a cube may have, as #636 allows
 - `217d3bb6` (2026-12-23) Merge rust-spray-stale-keys: rust: spray moves a key past the last axis up too, so no two take one name (#654)
 - `cb2297b3` (2026-12-23) rust: good_size finds its length as good_complex_size does, with no scan
@@ -409,6 +431,7 @@ Newest entries appear at the top of each section.
 - `fa03ca62` (2026-12-23) Merge rust-review-fixes-3: rust: review of the merged numerics, minimums and types (#635)
 - `f1210c25` (2026-12-23) Merge rust-slab-run: rust: gather and panel tools hold a few slabs at a time (#633)
 - `a74ef5b0` (2026-12-23) Merge rust-empty-spectra: rust: filter and psd take an empty input, and filter shares bandpass's plan (#634)
+- `508258bc` (2026-12-23) rust: zarr and arrow outputs leave groups and pipes alone, and zarr buffers stay bounded
 - `5ecb7728` (2026-12-22) rust: winselect's copying pass reads the windows it ranked
 - `a4859ed9` (2026-12-22) rust: the pipe tests' two helpers are unix-only, as the tests are
 - `635600fc` (2026-12-22) Merge rust-empty-input: rust: an input of no samples gives an output of none (#632)
