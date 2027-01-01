@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
-# Updated December 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -29,8 +29,9 @@ main(argv) is its command line, which the C shim (tools/rayleigh)
 execs after validating the call against the registry: it parses,
 calls run() and writes, the kernels only when kernelout= names a
 file; a piped model is spooled only once run() has checked its
-parameters. run() reports the count of values without the mode on the
-logger gabbro.tool.rayleigh, the line the command line prints on
+parameters. run() reports the count of values without the mode, and of
+those where the scan passed over two modes closer than dc=, on the
+logger gabbro.tool.rayleigh, the lines the command line prints on
 stderr.
 '''
 import sys
@@ -128,6 +129,25 @@ def read_model(m, garda, gardb):
     return out, ax[2:]
 
 
+def curve(f, col, kind, mode, par):
+    '''
+    one column's phase or group velocity [km/s] or ellipticity at f, and
+    where the scan took another mode for the one asked for
+
+    Returns:
+        (array, array): the values (nf), nan without the mode, and bool (nf)
+    '''
+    cols = sw.columns(*col)
+    mi   = np.zeros(len(f), int)
+    c    = sw.roots(f, cols, mi, mode, par=par)
+    off  = sw.miscounted(f, c, cols, mi, mode)
+    if kind == 'group':
+        return sw.group_from_phase(f, c, cols, mi, par), off
+    if kind == 'ellipticity':
+        return sw.ellipticity_at(f, c, cols, mi, par), off
+    return c, off
+
+
 def fd_kernels(f, col, kind, mode, par, step):
     '''
     forward differences of ln v in ln Vp, ln Vs and ln rho of each layer
@@ -212,8 +232,8 @@ class Later(store.Store):
         return repr(self._held) if self._held is not None else '<Later, made when first read>'
 
 
-def run(model, *, kind='phase', fmin=None, fmax=None, nf=None, ne=24, mode=0, dc=0.005,
-        clo=0.85, garda=0.31, gardb=0.25, solver='kernel', fdstep=0.02):
+def run(model, *, kind='phase', fmin=None, fmax=None, nf=None, ne=200, mode=0, dc=0.001,
+        clo=0.85, garda=0.31, gardb=0.25, solver='kernel', fdstep=0.002):
     '''
     Rayleigh-wave phase and group velocity, ellipticity and the H/V
     peak of layered columns over a half space, each column alone, and
@@ -228,7 +248,7 @@ def run(model, *, kind='phase', fmin=None, fmax=None, nf=None, ne=24, mode=0, dc
         nf     (int):          frequencies evenly spaced from fmin to fmax; must be given except under kind=hvpeak
         ne     (int):          kind=hvpeak: log-spaced frequencies the ellipticity is searched on, at least 3
         mode   (int):          the mode, 0 the fundamental; kind=ellipticity and kind=hvpeak take 0 only
-        dc     (float):        the relative step of the root scan in phase velocity
+        dc     (float):        the relative step of the root scan in phase velocity; a value where two modes closer than this were passed over is reported on the logger gabbro.tool.rayleigh
         clo    (float):        the scan starts at this fraction of the least Vs of the column
         garda  (float):        with n1 = 3, Gardner's factor: density [g/cm^3] is garda (Vp [m/s]) ** gardb
         gardb  (float):        with n1 = 3, Gardner's exponent
@@ -272,7 +292,10 @@ def run(model, *, kind='phase', fmin=None, fmax=None, nf=None, ne=24, mode=0, dc
         ne = int(ne)
         if not (0 < flo < fhi and ne >= 3):
             fail('kind=hvpeak needs 0 < fmin < fmax and ne at least 3')
-        res = np.array([[sw.hv_peak(*c, flo, fhi, ne, par)] for c in cols])
+        fe  = np.exp(np.linspace(np.log(flo), np.log(fhi), ne))
+        els = [curve(fe, c, 'ellipticity', 0, par) for c in cols]
+        res = np.array([[sw.peak_of(fe, el)] for el, _ in els])
+        off = np.array([o for _, o in els])
         fax = rsf.Axis(1, 1.0, 0.0, 'H/V peak', 'Hz')
     else:
         nf = int(sg.given(fail, 'nf', nf))
@@ -280,21 +303,23 @@ def run(model, *, kind='phase', fmin=None, fmax=None, nf=None, ne=24, mode=0, dc
             fail('need 0 < fmin <= fmax and nf at least 1 (fmin = fmax when nf = 1)')
         f    = np.linspace(flo, fhi, nf)
         res  = np.zeros((len(cols), nf))
+        off  = np.zeros((len(cols), nf), bool)
         held = [None] * len(cols)
         for i, c in enumerate(cols):
             if solver == 'fe':
                 v, held[i] = fe_column(f, c, kind)
                 res[i]     = 1e3 * v
-            elif kind == 'phase':
-                res[i] = 1e3 * sw.phase_velocity(f, *c, mode=mode, par=par)
-            elif kind == 'group':
-                res[i] = 1e3 * sw.group_velocity(f, *c, mode=mode, par=par)
             else:
-                res[i] = sw.ellipticity(f, *c, par=par)
+                v, off[i] = curve(f, c, kind, mode, par)
+                res[i]    = v if kind == 'ellipticity' else 1e3 * v
         fax = rsf.Axis(nf, (fhi - flo) / (nf - 1) if nf > 1 else 1.0, flo, 'Frequency', 'Hz')
     miss = int(np.isnan(res).sum())
     if miss:
         log.info(f'{miss} of {res.size} values without the mode (written as zero)')
+    if off.any():
+        what = 'of the ellipticities searched' if kind == 'hvpeak' else 'values'
+        log.info(f'{int(off.sum())} of {off.size} {what} may be of another mode: two modes lie within '
+                 f'one step of dc={par["dc"]:g} there; give a smaller dc=')
     res  = np.where(np.isfinite(res), res, 0.0)
     unit = {'phase': 'm/s', 'group': 'm/s', 'ellipticity': None, 'hvpeak': 'Hz'}[kind]
     axes = [fax] + (list(upper) if upper else [rsf.Axis(1, 1.0, 0.0, 'column', None)])

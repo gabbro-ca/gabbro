@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated December 2026.
+ * Updated January 2027.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -6518,15 +6518,16 @@ static const gb_param params_rayleigh[] = {
     { "nf",        "int",    "none",
       "frequencies, evenly spaced from fmin= to fmax=; must be "
       "given except under kind=hvpeak", NULL, NULL },
-    { "ne",        "int",    "24",
+    { "ne",        "int",    "200",
       "kind=hvpeak: log-spaced frequencies the ellipticity is "
       "searched on, at least 3", NULL, NULL },
     { "mode",      "int",    "0",
       "the mode, 0 the fundamental; kind=ellipticity and "
       "kind=hvpeak take 0 only", NULL, NULL },
-    { "dc",        "float",  "0.005",
-      "the relative step of the root scan in phase velocity; two "
-      "roots closer than this can be missed", NULL, NULL },
+    { "dc",        "float",  "0.001",
+      "the relative step of the root scan in phase velocity; where "
+      "two closer than this were missed, the values are counted on "
+      "stderr", NULL, NULL },
     { "clo",       "float",  "0.85",
       "the scan starts at this fraction of the least Vs of the "
       "column", NULL, NULL },
@@ -6544,9 +6545,9 @@ static const gb_param params_rayleigh[] = {
       "density (n1 = 3, n2 = layers, then frequency and the "
       "columns): variational under solver=fe, forward differences "
       "of fdstep= otherwise", NULL, "out" },
-    { "fdstep",    "float",  "0.02",
+    { "fdstep",    "float",  "0.002",
       "the step in the log of each parameter of the "
-      "forward-difference kernels (the joint inversion's fdvs=)", NULL, NULL },
+      "forward-difference kernels", NULL, NULL },
 };
 static const char desc_rayleigh[] =
     "The forward model of the joint shear-velocity inversion\n"
@@ -6593,7 +6594,10 @@ static const char desc_rayleigh[] =
     "the surface, the secular function, is real and continuous in the\n"
     "phase velocity. Its roots, counted upward from clo= times the least\n"
     "Vs of the column on relative steps of dc=, are the modes; each is\n"
-    "refined by false position to 1e-12. A mode is a root below the half\n"
+    "refined by false position to 1e-12. Two modes within one step are both\n"
+    "passed over; each value's mode number is checked by following the\n"
+    "plane's angle up the column, and the values of another mode are counted\n"
+    "on stderr. A mode is a root below the half\n"
     "space's Vs: where the phase velocity would reach it the wave leaks\n"
     "into the half space and no value is given. A slow layer buried under\n"
     "faster ones traps modes of its own, nearly without motion at the\n"
@@ -6606,9 +6610,9 @@ static const char desc_rayleigh[] =
     "in double either way, and the curves keep its type: double for a\n"
     "double model, float otherwise; kernelout= is float64 either way.\n";
 static const char *const usage_rayleigh[] = {
-    "" GB_CLI_PREFIX "rayleigh fmin=... fmax=... nf=... [kind=phase] [mode=0] [dc=0.005] [clo=0.85] [garda=0.31] [gardb=0.25] model.rsf curves.rsf",
-    "" GB_CLI_PREFIX "rayleigh kind=hvpeak fmin=0.2 fmax=3 [ne=24] model.rsf peak.rsf",
-    "" GB_CLI_PREFIX "rayleigh fmin=0.25 fmax=1.145 nf=12 [kind=phase] [solver=fe] [kernelout=k.rsf] [fdstep=0.02] model.rsf curves.rsf",
+    "" GB_CLI_PREFIX "rayleigh fmin=... fmax=... nf=... [kind=phase] [mode=0] [dc=0.001] [clo=0.85] [garda=0.31] [gardb=0.25] model.rsf curves.rsf",
+    "" GB_CLI_PREFIX "rayleigh kind=hvpeak fmin=0.2 fmax=3 [ne=200] model.rsf peak.rsf",
+    "" GB_CLI_PREFIX "rayleigh fmin=0.25 fmax=1.145 nf=12 [kind=phase] [solver=fe] [kernelout=k.rsf] [fdstep=0.002] model.rsf curves.rsf",
 };
 static const gb_input inputs_rayleigh[] = {
     { "model.rsf", "one", "float or double",

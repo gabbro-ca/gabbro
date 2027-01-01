@@ -1,6 +1,6 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-18 16:52 MST
+Updated 2027-01-01 06:20 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
 option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; `rayleigh solver=fe` and `kernelout=` added 2026-11-30, on numpy alone 2026-12-04; D4 amended 2026-11-29 (the `startrule=` and `alphav=` options), its point 1 ruled 2026-12-03 and its point 2 ruled 2026-12-04 (the Kilauea start column fits the array rows of 2026-10-07); written on the maintainer's instruction of 2026-11-16 to put
@@ -84,10 +84,19 @@ products lose the S solution against the P one within a few
 wavelengths).
 
 - **Modes.** The roots are counted upward from $0.85$ times the least
-  Vs of the column (`clo=`) on relative steps of $0.005$ (`dc=`) and
+  Vs of the column (`clo=`) on relative steps of `dc=` ($0.001$ in
+  `rayleigh`, $0.005$ in `jointvs`) and
   refined by false position with a bisection every fourth step to a
   relative width of $10^{-12}$. Mode $m$ is the $(m+1)$-th root below
   the half space's Vs. Two roots closer than `dc` can be missed.
+  `rayleigh` checks each value and counts the wrong ones on stderr: the
+  plane of the two decaying solutions is Lagrangian
+  ($m_{02} + m_{13} = 0$), and the modes below $c$ are the times one of
+  its two angles passes the stress-free plane on the way up, the half
+  space's own Rayleigh wave the first. The sum of the angles is the
+  argument of $\det(X + iY)$, $X$ the plane's displacements and $Y$ its
+  stresses, followed in steps of at most 0.2 rad of S phase and 0.5 of
+  P growth, so the count needs no search in $c$.
 - **No leaky modes.** Above the half space's Vs the wave radiates into
   it and there is no root; the kernel gives none (`nan`, zero in a
   tool's output, counted on stderr).
@@ -142,7 +151,7 @@ held (float64, n1 = 3, n2 = layers, then the frequency and the
 columns): under `solver=fe` the variational kernels (the group
 kernels from the phase kernels and a central difference of
 $10^{-3}$ in $\ln\omega$), under the default solver forward differences
-of `fdstep=` (0.02, the joint inversion's `fdvs=`) in the log of each
+of `fdstep=` (0.002) in the log of each
 parameter through this kernel. Both are of the fundamental's phase or
 group velocity only; another kind or mode is refused. They are the two
 sides of the program's F1 kernel check: the derivative the inversion
@@ -450,7 +459,11 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   solvers in a python where SciPy cannot be imported (`None` for it in
   `sys.modules`, a subprocess) write what K8 wrote, and no SciPy
   module is loaded; a [control] that an import of its sparse module
-  fails there.
+  fails there. **K12** two modes inside one step of `dc=` are counted on
+  stderr, and the default finds the pair 0.24 per cent apart that
+  $0.005$ passes over; the modes below $c$ against a fine scan's roots;
+  the defaults of `ne=` and `fdstep=` against a fine grid and the
+  variational kernels.
 - **J1** the normal operator against the dense matrix, its diagonal
   and blocks; the conjugate gradients; the block-Jacobi posterior
   against the dense block inverse; Hutchinson with 4000 probes within

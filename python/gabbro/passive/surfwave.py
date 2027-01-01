@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -149,6 +150,27 @@ def _halfspace(k, w, vp, vs, rho, mu0):
     return m / np.abs(m).max(axis=-1, keepdims=True)
 
 
+def _step(k, w, vp, vs, rho, mu0, s):
+    '''
+    the compound propagator (N, 6, 6) of a step s [km] upward in one
+    layer, from cosh and sinh of its two vertical wavenumbers.
+    '''
+    x  = k * k - (w / vp) ** 2             # [1/km^2] P decay rate squared
+    y  = k * k - (w / vs) ** 2             # [1/km^2] S decay rate squared
+    cx, sx = _ch_sh(x, s)
+    cy, sy = _ch_sh(y, s)
+    d  = x - y                             # > 0: vp > vs
+    c2 = (cx - cy) / d
+    c0 = cx - c2 * x
+    s3 = (sx - sy) / d
+    s1 = sx - s3 * x
+    A  = _amat(k, w, vp, vs, rho, mu0)
+    A2 = A @ A
+    eye = np.eye(4)
+    P  = c0[:, None, None] * eye - s1[:, None, None] * A + A2 @ (c2[:, None, None] * eye - s3[:, None, None] * A)
+    return _compound(P)
+
+
 def surface_minors(f, c, cols, mi, smax=DEFAULTS['smax']):
     '''
     the six minors of the decaying plane at the free surface, one row per
@@ -170,24 +192,10 @@ def surface_minors(f, c, cols, mi, smax=DEFAULTS['smax']):
     k   = w / c
     mu0 = rho[:, -1] * vs[:, -1] ** 2
     m   = _halfspace(k, w, vp[:, -1], vs[:, -1], rho[:, -1], mu0)
-    eye = np.eye(4)
     for j in range(vs.shape[1] - 2, -1, -1):
-        x  = k * k - (w / vp[:, j]) ** 2       # [1/km^2] P decay rate squared
-        y  = k * k - (w / vs[:, j]) ** 2       # [1/km^2] S decay rate squared
-        g  = (np.sqrt(np.maximum(x, 0.0)) * th[:, j]).max()
+        g  = (np.sqrt(np.maximum(k * k - (w / vp[:, j]) ** 2, 0.0)) * th[:, j]).max()
         ns = max(1, int(np.ceil(g / smax)))
-        s  = th[:, j] / ns
-        cx, sx = _ch_sh(x, s)
-        cy, sy = _ch_sh(y, s)
-        d  = x - y                             # > 0: vp > vs
-        c2 = (cx - cy) / d
-        c0 = cx - c2 * x
-        s3 = (sx - sy) / d
-        s1 = sx - s3 * x
-        A  = _amat(k, w, vp[:, j], vs[:, j], rho[:, j], mu0)
-        A2 = A @ A
-        P  = c0[:, None, None] * eye - s1[:, None, None] * A + A2 @ (c2[:, None, None] * eye - s3[:, None, None] * A)
-        C  = _compound(P)
+        C  = _step(k, w, vp[:, j], vs[:, j], rho[:, j], mu0, th[:, j] / ns)
         for _ in range(ns):
             m = np.einsum('nij,nj->ni', C, m)
             m = m / np.abs(m).max(axis=-1, keepdims=True)
@@ -197,6 +205,77 @@ def surface_minors(f, c, cols, mi, smax=DEFAULTS['smax']):
 def secular(f, c, cols, mi, smax=DEFAULTS['smax']):
     '''the secular function at the points (f, c) of columns mi: zero on a Rayleigh mode'''
     return surface_minors(f, c, cols, mi, smax)[:, 5]
+
+
+def _angles(m):
+    '''
+    the turning of the decaying plane from its six minors: the argument
+    of det(X + iY), X its displacements and Y its stresses, and the sum
+    of the plane's two angles to the stress-free one, each in [0, pi).
+    The two differ by a whole number of pi.
+    '''
+    a, b, c = m[:, 0], m[:, 2] - m[:, 3], m[:, 5]
+    ## det(X cos p + Y sin p) = a cos^2 p + b sin p cos p + c sin^2 p is
+    ## zero at two p, a quarter turn from the two angles
+    r  = np.hypot(0.5 * (a - c), 0.5 * b)
+    p0 = np.arctan2(0.5 * b, 0.5 * (a - c))
+    h  = np.arccos(np.clip(-0.5 * (a + c) / np.where(r > 0, r, 1.0), -1.0, 1.0))
+    al = sum(np.mod(0.5 * (p0 + q * h) - 0.5 * np.pi, np.pi) for q in (1.0, -1.0))
+    return np.arctan2(b, a - c), al
+
+
+def modes_below(f, c, cols, mi, phmax=0.2, gmax=0.5):
+    '''
+    the number of modes whose phase velocity is below c at every point,
+    without a search in c: the plane of the two decaying solutions is
+    Lagrangian (m02 + m13 = 0), and a mode is passed each time one of
+    its two angles passes the stress-free plane on the way up. The sum
+    of the angles is followed through steps of at most phmax radians of
+    S phase and gmax of P growth, so the count is a whole number that no
+    spacing of the modes can spoil. The half space alone has one, its
+    Rayleigh wave.
+
+    Args:
+        f, c, cols, mi: as in surface_minors, c off a root
+        phmax (float) : [rad] largest S phase of one step
+        gmax  (float) : largest P growth exponent of one step
+
+    Returns:
+        array: (N,) int
+    '''
+    th, vp, vs, rho = (cols[q][mi] for q in ('th', 'vp', 'vs', 'rho'))
+    w   = 2.0 * np.pi * f
+    k   = w / c
+    mu0 = rho[:, -1] * vs[:, -1] ** 2
+    m   = _halfspace(k, w, vp[:, -1], vs[:, -1], rho[:, -1], mu0)
+    n   = (m[:, 5] < 0).astype(int)
+    a, al0 = _angles(m)
+    al, turn = al0, np.zeros(len(f))
+    for j in range(vs.shape[1] - 2, -1, -1):
+        gp = (np.sqrt(np.maximum(k * k - (w / vp[:, j]) ** 2, 0.0)) * th[:, j]).max()
+        ps = (np.sqrt(np.maximum((w / vs[:, j]) ** 2 - k * k, 0.0)) * th[:, j]).max()
+        ns = max(1, int(np.ceil(max(gp / gmax, ps / phmax))))
+        C  = _step(k, w, vp[:, j], vs[:, j], rho[:, j], mu0, th[:, j] / ns)
+        for _ in range(ns):
+            m    = np.einsum('nij,nj->ni', C, m)
+            m    = m / np.abs(m).max(axis=-1, keepdims=True)
+            b, al = _angles(m)
+            turn = turn + np.mod(b - a + np.pi, 2.0 * np.pi) - np.pi
+            a    = b
+    return n + np.rint((turn - (al - al0)) / np.pi).astype(int)
+
+
+def miscounted(f, c, cols, mi, mode, rel=1e-6):
+    '''
+    whether the scan of roots() took another mode for the one asked for:
+    where the modes below c (1 + rel) are not mode + 1, or, where c is
+    nan, where more than mode of them lie below the half space's Vs. Two
+    modes inside one step of dc are both passed over, and it is so then.
+    '''
+    top  = cols['vs'][mi, -1] * (1.0 - 1e-9)
+    have = np.isfinite(c)
+    n    = modes_below(f, np.where(have, np.minimum(np.where(have, c, 1.0) * (1.0 + rel), top), top), cols, mi)
+    return np.where(have, n != mode + 1, n > mode)
 
 
 def _bisect(f, lo, hi, flo, fhi, cols, mi, par):

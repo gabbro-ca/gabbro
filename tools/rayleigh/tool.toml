@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
-# Updated December 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -32,9 +32,9 @@ name    = "rayleigh"
 summary = "Rayleigh-wave phase and group velocity, ellipticity and the H/V peak of layered columns."
 
 usage = [
-    "{gb}rayleigh fmin=... fmax=... nf=... [kind=phase] [mode=0] [dc=0.005] [clo=0.85] [garda=0.31] [gardb=0.25] model.rsf curves.rsf",
-    "{gb}rayleigh kind=hvpeak fmin=0.2 fmax=3 [ne=24] model.rsf peak.rsf",
-    "{gb}rayleigh fmin=0.25 fmax=1.145 nf=12 [kind=phase] [solver=fe] [kernelout=k.rsf] [fdstep=0.02] model.rsf curves.rsf",
+    "{gb}rayleigh fmin=... fmax=... nf=... [kind=phase] [mode=0] [dc=0.001] [clo=0.85] [garda=0.31] [gardb=0.25] model.rsf curves.rsf",
+    "{gb}rayleigh kind=hvpeak fmin=0.2 fmax=3 [ne=200] model.rsf peak.rsf",
+    "{gb}rayleigh fmin=0.25 fmax=1.145 nf=12 [kind=phase] [solver=fe] [kernelout=k.rsf] [fdstep=0.002] model.rsf curves.rsf",
 ]
 
 description = """
@@ -82,7 +82,10 @@ e^2, each rescaled by a positive number, so that the stress minor at
 the surface, the secular function, is real and continuous in the
 phase velocity. Its roots, counted upward from clo= times the least
 Vs of the column on relative steps of dc=, are the modes; each is
-refined by false position to 1e-12. A mode is a root below the half
+refined by false position to 1e-12. Two modes within one step are both
+passed over; each value's mode number is checked by following the
+plane's angle up the column, and the values of another mode are counted
+on stderr. A mode is a root below the half
 space's Vs: where the phase velocity would reach it the wave leaks
 into the half space and no value is given. A slow layer buried under
 faster ones traps modes of its own, nearly without motion at the
@@ -154,7 +157,7 @@ doc     = "frequencies, evenly spaced from fmin= to fmax=; must be given except 
 [[param]]
 name    = "ne"
 type    = "int"
-default = "24"
+default = "200"
 doc     = "kind=hvpeak: log-spaced frequencies the ellipticity is searched on, at least 3"
 
 [[param]]
@@ -166,8 +169,8 @@ doc     = "the mode, 0 the fundamental; kind=ellipticity and kind=hvpeak take 0 
 [[param]]
 name    = "dc"
 type    = "float"
-default = "0.005"
-doc     = "the relative step of the root scan in phase velocity; two roots closer than this can be missed"
+default = "0.001"
+doc     = "the relative step of the root scan in phase velocity; where two closer than this were missed, the values are counted on stderr"
 
 [[param]]
 name    = "clo"
@@ -203,5 +206,5 @@ doc  = "where to write d ln v / d ln p of each layer's Vp, Vs and density (n1 = 
 [[param]]
 name    = "fdstep"
 type    = "float"
-default = "0.02"
-doc     = "the step in the log of each parameter of the forward-difference kernels (the joint inversion's fdvs=)"
+default = "0.002"
+doc     = "the step in the log of each parameter of the forward-difference kernels"

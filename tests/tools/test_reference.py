@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated December 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -21467,6 +21467,54 @@ def test_rayleigh(build, work):
               ok and np.allclose(read_output(vo), read_output(work / f'ray_k8_{tag}.rsf'), rtol=1e-12, atol=0)
               and np.allclose(read_output(ko), read_output(work / f'ray_k8_{tag}_k.rsf'), rtol=1e-9, atol=1e-12),
               f'{p.returncode} {p.stderr[-600:]}')
+    ## K12: two modes inside one step of the scan are both passed over, and
+    ## the value is counted on stderr. six layers, two slow ones buried:
+    ## modes 0 and 1 are 0.24 and 0.13 per cent apart at 53.25 and 53.5 Hz
+    ## and 0.03 at 53.75. the values are of a variational finite-element
+    ## code outside this repository, at 400 nodes
+    m12 = np.array([[4.0, 346, 208, 2062], [6.7, 1460, 876, 2170], [3.1, 439, 264, 1736],
+                    [4.1, 545, 327, 1698], [4.4, 288, 173, 1809], [3.3, 1533, 920, 1650]])
+    c12 = np.array([191.04576, 191.01951, 190.99400])            # [m/s] at 53.25, 53.5, 53.75 Hz
+    mp12, oc = work / 'ray_m12.rsf', work / 'ray_c12.rsf'
+    write_input(mp12, m12.astype('=f4'), [rsf.Axis(4, 1, 0, 'field', None), rsf.Axis(6, 1, 0, 'layer', None)])
+    for what, args, ok12, word in (('the default dc= finds both modes and is silent', [], [True, True], ''),
+                                   ('dc=0.005 passes both over and says so', ['dc=0.005'], [False, False], '2 of 2 values may be of another mode')):
+        p   = run(build, 'rayleigh', 'fmin=53.25', 'fmax=53.5', 'nf=2', *args, mp12, out=oc)
+        got = read_output(oc).ravel() if p.returncode == 0 else np.zeros(2)
+        check(f'rayleigh K12 {what}', list(np.isclose(got, c12[:2], rtol=1e-5, atol=0)) == ok12
+              and (word in p.stderr if word else 'another mode' not in p.stderr), f'{got} against {c12[:2]} {p.stderr[-400:]}')
+    for args, right in (([], False), (['dc=0.0002'], True)):
+        p   = run(build, 'rayleigh', 'fmin=53.75', 'fmax=53.75', 'nf=1', *args, mp12, out=oc)
+        got = read_output(oc).ravel() if p.returncode == 0 else np.zeros(1)
+        check(f'rayleigh K12 modes 0.03 per cent apart: {"right and silent at dc=0.0002" if right else "counted on stderr at the default dc="}',
+              np.isclose(got[0], c12[2], rtol=1e-5, atol=0) == right and ('another mode' in p.stderr) != right, f'{got} {p.stderr[-400:]}')
+    ## the count of modes below c against the roots of a fine scan
+    col = sw.columns(*(v / 1e3 for v in m12.T))
+    f12 = np.repeat([8.0, 20.0, 41.0, 60.0], 40)
+    cc  = np.tile(np.linspace(0.16, 0.919, 40), 4)
+    rts = np.stack([sw.roots(f12[::40], col, np.zeros(4, int), m, par={'dc': 2e-4}) for m in range(16)], -1)
+    ref = (np.repeat(rts, 40, axis=0) < cc[:, None]).sum(-1)
+    got = sw.modes_below(f12, cc, col, np.zeros(160, int))
+    check('rayleigh K12 the modes below c, counted without a search, are the roots a fine scan finds',
+          np.array_equal(got[ref < 16], ref[ref < 16]) and ref.max() >= 8, f'{got} against {ref}')
+    hs  = sw.columns([1.0], [2.0 * np.sqrt(3.0)], [2.0], [2.5])
+    got = sw.modes_below(np.ones(2), 2.0 * xi * np.array([0.999, 1.001]), hs, np.zeros(2, int))
+    check('rayleigh K12 a half space has no mode below its Rayleigh velocity and one above', list(got) == [0, 1], f'{got}')
+    ## the defaults of ne= and fdstep=: the peak of a fine grid, and the
+    ## variational kernels
+    pk = []
+    for args in ([], ['ne=1000']):
+        p = run(build, 'rayleigh', 'kind=hvpeak', 'fmin=0.3', 'fmax=3', *args, mp, out=pp)
+        pk.append(read_output(pp).ravel() if p.returncode == 0 else np.zeros(2))
+    check('rayleigh K12 the default ne= gives the H/V peak of ne=1000 within 0.1 per cent',
+          pk[1].all() and np.allclose(pk[0], pk[1], rtol=1e-3, atol=0), f'{pk}')
+    ker = []
+    for args in ([], ['solver=fe']):
+        p = run(build, 'rayleigh', 'fmin=0.3', 'fmax=1.2', 'nf=3', *args, f'kernelout={work / "ray_k12.rsf"}', mp8, out=oc)
+        ker.append(read_output(work / 'ray_k12.rsf') if p.returncode == 0 else np.zeros(1))
+    err = np.abs(ker[0] - ker[1]).sum() / max(np.abs(ker[1]).sum(), 1e-30) if ker[0].shape == ker[1].shape else np.inf
+    check('rayleigh K12 the kernels of the default fdstep= within 0.5 per cent (relative L1) of the variational ones',
+          err < 5e-3, f'{err}')
     ## K10, float64 in, float64 out (issue #195): the model is read in
     ## double either way, and a double one gives double curves. a half
     ## space of a Vs float32 cannot hold, Vp sqrt(3) Vs, gives xi Vs at
