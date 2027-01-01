@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `218ae12f` (2027-01-01) Merge kylylahti-examples: examples: the Kylylahti array, two minutes of openly licensed ambient noise on 994 stations over a mine (#750)
 - `e22a6f9d` (2027-01-01) Merge main into kylylahti-examples: main at d31c4f8b (#748, #749); HISTORY keeps both sides
 - `d54f5e67` (2027-01-01) Merge mat5-reader: gabbro.io.mat5 reads MATLAB level 5 MAT-files from python: numbers, logicals, text, cell arrays and structs (#749)
 - `9d407ddb` (2027-01-01) Merge hdf5-reader: convert reads HDF5 of the first file layout, MATLAB 7.3 MAT-files among them, with a reader of gabbro's own (#748)
