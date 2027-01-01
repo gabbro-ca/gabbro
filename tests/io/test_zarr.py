@@ -524,7 +524,7 @@ def main():
                                     'axes': [{'d': '0.5', 'o': '0'}],
                                     'keys': {'tags': ['a', 'b']},
                                     'history': []}
-        refuses('a list-valued key', 'not a string',
+        refuses('a list-valued key', 'not a string or a number',
                 'from=zarr', 'to=rsf', str(lst), str(tmp / 'lst.rsf'),
                 'pack=y')
 

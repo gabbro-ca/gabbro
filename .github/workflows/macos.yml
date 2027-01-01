@@ -30,7 +30,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 ## the same pushes and pull requests as ci.yml (its header has the
-## paths' why), the release's call, and by hand.
+## paths' why), the release's call, and by hand. a pull request into
+## the rust branch is left out: it does not change the c core, and the
+## rust workflow already asks for a mac of its own.
 on:
   push:
     branches: [main]
@@ -43,6 +45,7 @@ on:
       - 'docs/migrating/**'
       - '!*.md'
   pull_request:
+    branches-ignore: [rust]
   workflow_call:
   workflow_dispatch:
     inputs:

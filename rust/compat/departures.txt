@@ -1,0 +1,374 @@
+# the reference suite's checks that fail against the mixed build on
+# purpose (rust/compat/check_reference.py reads this). one check name a
+# line, as the suite prints it after FAIL. a line that starts with "? "
+# names a check that may pass or fail, and either is fine. a line that
+# starts "@<platform> " (as @linux-aarch64) counts on that platform alone.
+# a # starts a note only at the start of a line.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+# C reads one input and leaves a second file out with a note, where the
+# port refuses the call and names the file too many
+window a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+window a b output=o runs, writes the bytes of the plain call, and says in one line that b is not read
+window a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
+window -i x other last writes last as before, and other is not made
+window -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth a b output=o runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
+smooth -i x other last writes last as before, and other is not made
+smooth -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+scale a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+scale a b output=o runs, writes the bytes of the plain call, and says in one line that b is not read
+scale a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
+scale -i x other last writes last as before, and other is not made
+scale -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+
+# the setup page quotes C scale's note for a positional no input reads,
+# which the port refuses instead
+docs/guide/setup-details.md gives the call of a positional no input reads and the line scale prints for it
+spike out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+
+# the type refusals are checked against C's wording, which names fewer
+# types than the port's tools take
+smooth (float or double data only): a native_int file still gets "run dd first"
+smooth (float or double data only): a complex file is refused with the truth, never "run dd first"
+fft1 (float data only): a native_int file still gets "run dd first"
+fft1 (float data only): a complex file is refused with the truth, never "run dd first"
+bandpass (float or double data only): a native_int file still gets "run dd first"
+bandpass (float or double data only): a complex file is refused with the truth, never "run dd first"
+clip (float or double data only): a native_int file still gets "run dd first"
+clip (float or double data only): a complex file is refused with the truth, never "run dd first"
+stack (float or double data only): a native_int file still gets "run dd first"
+stack (float or double data only): a complex file is refused with the truth, never "run dd first"
+scale (float or double data only): a native_int file still gets "run dd first"
+scale (float or double data only): a complex file is refused with the truth, never "run dd first"
+gain (float or double data only): a native_int file still gets "run dd first"
+gain (float or double data only): a complex file is refused with the truth, never "run dd first"
+taper (float or double data only): a native_int file still gets "run dd first"
+taper (float or double data only): a complex file is refused with the truth, never "run dd first"
+agc (float or double data only): a native_int file still gets "run dd first"
+agc (float or double data only): a complex file is refused with the truth, never "run dd first"
+envelope (float or double data only): a native_int file still gets "run dd first"
+envelope (float or double data only): a complex file is refused with the truth, never "run dd first"
+psd (float or double data only): a native_int file still gets "run dd first"
+psd (float or double data only): a complex file is refused with the truth, never "run dd first"
+zerocross (float or double data only): a native_int file still gets "run dd first"
+zerocross (float or double data only): a complex file is refused with the truth, never "run dd first"
+eventmask (float or double data only): a native_int file still gets "run dd first"
+eventmask (float or double data only): a complex file is refused with the truth, never "run dd first"
+deburst (float or double data only): a native_int file still gets "run dd first"
+deburst (float or double data only): a complex file is refused with the truth, never "run dd first"
+
+# the type refusal of a side file is pipeline::side's, which names the
+# option and the file's type where C's names the file's role
+pwd (the dip file must be float or double): a native_int file still gets "run dd first"
+pwd (the dip file must be float or double): a complex file is refused with the truth, never "run dd first"
+
+# a value that must be finite and above zero is refused by the option's
+# own parser before the tool runs, in one line of clap's wording that
+# names the tool and points to its --help
+firstmotion refuses before=0 in one line
+firstmotion refuses before=-1 in one line
+firstmotion refuses before=nan in one line
+firstmotion refuses before=inf in one line
+firstmotion refuses after=0 in one line
+firstmotion refuses after=-0.05 in one line
+firstmotion refuses snr=0 in one line
+firstmotion refuses snr=-3 in one line
+firstmotion refuses snr=inf in one line
+
+# deco's refusal of an eps that is not finite names the whole rule,
+# --eps= must be finite and not negative, where C's says only that
+# eps= is not finite
+deco refuses eps=nan as not finite, not as singular equations, and writes nothing
+deco refuses eps=inf as not finite, not as singular equations, and writes nothing
+
+# slant --inv's refusal of dx 0 without --x names the offsets it would
+# restore (x0 + j dx, one for every trace) and how to give them (--x),
+# where C's names the axis to restore
+slant inv=y without x= on that panel refuses dx=0 by what it is, and writes nothing
+
+# matchfilter refuses a missing --green before it looks at the side
+# outputs, so these calls, which give no green=, get that refusal where
+# C's checks specout= first and says the side output's sentence
+matchfilter specout= the output of out= is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the input is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the input of -i is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the output is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+
+# a refusal names the option the way the rust command line spells it
+# (--count where C's says count=), and agc's says --level= must be
+# finite where C's says level= is not finite, the same fact
+agc refuses level=inf and writes nothing
+agc refuses level=nan and writes nothing
+stack refuses count=live with op=argmax, in one line
+scale refuses norm= with axis=0
+dip refuses p0=1e39, past the whole trace
+nmo refuses an x= of 6 offsets for 7 traces
+nmo refuses an x= that holds a nan
+inmo refuses an x= of 6 offsets for 7 traces
+disfil refuses a second file in one line, printing and writing nothing
+disfil refuses a second file that is not there in one line, printing and writing nothing
+disfil refuses a file beside -i in one line, printing and writing nothing
+attr refuses a second file in one line, printing and writing nothing
+attr refuses a second file that is not there in one line, printing and writing nothing
+attr refuses a file beside -i in one line, printing and writing nothing
+mutter refuses an x= of 6 offsets for 7 traces
+mutter refuses a tmute= of 5 times for 24 traces, 8 to a gather
+mutter refuses a nan in tmute=
+mutter refuses a v0 whose slope 1/v0 is not finite, and writes nothing
+dispersion refuses a two-sided gather without offsets= (D1)
+dispersion #551 refuses a gather left one trace by its nan offsets
+dispersion #551 refuses a two-sided gather without offsets=
+dispersion #551 refuses an infinite offset
+dispersion #551 refuses an x= that is neither one row nor a row per gather
+slant refuses an x= of 6 offsets for 7 traces
+slant inv=y refuses an x= whose count is not the traces it restores
+velan refuses an x= of 6 offsets for 7 traces
+pwd refuses a dip= with n3 and n4 swapped
+pwd refuses a dip= with o3=100 d3=5
+pwd refuses a dip= with [control] d2=2
+pwd refuses p=1e20, past the whole trace
+pwd refuses p=-19.5, past the whole trace
+pwd refuses p=-1e200, past the whole trace
+pwd refuses a dip= holding 10000000000
+pwd refuses a dip= holding nan
+pwsmooth refuses a dip= with n3 and n4 swapped
+pwsmooth refuses a dip= with o3=100 d3=5
+pwsmooth refuses a dip= with [control] d2=2
+pwsmooth refuses p=1e20, past the whole trace
+pwsmooth refuses p=-19.5, past the whole trace
+pwsmooth refuses p=-1e200, past the whole trace
+pwsmooth refuses a dip= holding 10000000000
+pwsmooth refuses a dip= holding nan
+winselect keepout= the output of out= is refused in the sentence of a side output, and nothing is written
+winselect keepout= the input is refused in the sentence of a side output, and nothing is written
+winselect keepout= the input of -i is refused in the sentence of a side output, and nothing is written
+winselect keepout= the output is refused in the sentence of a side output, and nothing is written
+winselect keepout= the file of drop= is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the output of out= is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the input is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the input of -i is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the output is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the file of drop= is refused in the sentence of a side output, and nothing is written
+winselect keepout= and rmsout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
+winselect keepout= and rmsout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
+winselect keepout= and rmsout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+winselect keepout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+winselect rmsout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+firstmotion S6 a run with no up= is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=2 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=0 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=-2 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=x is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=1.5 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up=+1 is refused with the line of sect. 3, word for word
+firstmotion S6 a run with up= is refused with the line of sect. 3, word for word
+firstmotion refuses a run without picks= in one line
+firstmotion refuses a run without events= in one line
+firstmotion refuses a picks= that is not n1 = 5 in one line
+firstmotion refuses an events= that is not n1 = 3 in one line
+firstmotion refuses stalta's events as events= in one line
+firstmotion refuses a pick that names an event events= does not hold in one line
+firstmotion refuses a pick that names a station the record does not hold in one line
+firstmotion refuses a picks= that holds a nan in one line
+firstmotion refuses an events= start the record does not hold in one line
+firstmotion refuses an events= event that is not a whole number in one line
+firstmotion keys: an events= of another instant refused, both named
+firstmotion keys: a picks= of another station order refused, both named
+pickphase A9 firstmotion refuses the picks= of a record of another station order with its line
+pickphase A9 firstmotion refuses the events= of a record of another station order with its line
+pickphase A10 firstmotion refuses events of no rows in one line
+firstmotion polout= the output of out= is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the input is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the input of -i is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the output is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the file of picks= is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the file of events= is refused in the sentence of a side output, and nothing is written
+firstmotion polout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+matchfilter specout= the file of green= is refused in the sentence of a side output, and nothing is written
+eventmask maskout= the output of out= is refused in the sentence of a side output, and nothing is written
+eventmask maskout= the input is refused in the sentence of a side output, and nothing is written
+eventmask maskout= the input of -i is refused in the sentence of a side output, and nothing is written
+eventmask maskout= the output is refused in the sentence of a side output, and nothing is written
+eventmask maskout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+detrend trendout= the output of out= is refused in the sentence of a side output, and nothing is written
+detrend trendout= the input is refused in the sentence of a side output, and nothing is written
+detrend trendout= the input of -i is refused in the sentence of a side output, and nothing is written
+detrend trendout= the output is refused in the sentence of a side output, and nothing is written
+detrend trendout= a hard link to the input is refused, nothing is written and the input keeps its bytes
+detrend ./o1.rsf trendout=o1.rsf, a file not there yet is refused, nothing is written and the input keeps its bytes
+detrend trendout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+# zerocross names --recs, --fmax and --dmax in its refusal of a pair
+# too far apart for velocities in float, as #751 has it (#752)
+zerocross refuses a double recs= of two stations 1e39 m apart in one line, nothing written
+zerocross refuses a double recs= of two stations whose hypot passes the largest double in one line, nothing written
+zerocross refuses a double recs= of two stations 1e38 m apart at the default fmax=2, whose 2 pi fmax r passes half the largest float in one line, nothing written
+zerocross refuses a double recs= of two stations 1e9 m apart at d1=1e-30, whose r over d1 alone passes half the largest float in one line, nothing written
+# the two refusals by case run only where a directory folds case (macOS);
+# where it tells case apart the suite's control runs instead, with
+# knot=2 on d1=100 data, a knot closer than a sample, which the port refuses
+@darwin-arm64 detrend c.rsf trendout=C.rsf is refused, nothing is written and the input keeps its bytes
+@darwin-arm64 detrend new/c.rsf trendout=new/C.rsf in an empty directory is refused, nothing is written and the input keeps its bytes
+@linux-x86_64 [control] where case is told apart, detrend c.rsf trendout=C.rsf writes two files
+@linux-aarch64 [control] where case is told apart, detrend c.rsf trendout=C.rsf writes two files
+# the suite's controls call detrend, which names the option the way the
+# rust command line spells it (--trendout=); every other tool's checks are
+# made from the sentence written out (#615), not from this call
+[control] detrend refuses a trendout= that is its input, in one sentence
+[control] scale and detrend say the two sentences of the same-file rule
+# the controls of #610 call detrend with knot=2 on d1=100 data, a knot
+# closer than a sample, which the port refuses where C runs
+# (rust/README.md); every platform runs them
+[control] detrend trendout=t > o, two files, writes both
+[control] detrend out=ft_st_out.rsf trendout=t > t writes the trend to t
+[control] detrend ft_st_out.rsf trendout=t > t writes the trend to t
+
+# an option of fixed choices is refused by clap, which names the option
+# and lists its values, where C's sentence says "is not one of"
+stack count=most is refused by name
+zerocross Z9 refuses: recs= must be given
+zerocross Z9 refuses: reads with kernel=j0
+zerocross Z9 refuses: ncross= and nbranch=
+zerocross Z10 refuses block=1, RR in the list, under kernel=j0
+zerocross Z10 refuses kernel=j0 for a lone RR block read with no block=
+zerocross refuses several blocks and no ZZ with no block=, and ends with the values to give (issue #270)
+zerocross curvesout= the output of out= is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the input is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the input of -i is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the output is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the file of recs= is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the output of out= is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the input is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the input of -i is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the output is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the file of recs= is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the output of out= is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the input is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the input of -i is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the output is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the file of recs= is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the output of out= is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the input is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the input of -i is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the output is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the file of recs= is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+zerocross maskout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+zerocross pairout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+zerocross gvelout= the file standard output goes to is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= and maskout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= and maskout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
+zerocross curvesout= and maskout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+zerocross maskout= and pairout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
+zerocross maskout= and pairout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
+zerocross maskout= and pairout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+zerocross pairout= and gvelout= naming one file (a file not yet there) is refused in the sentence of a side output, and nothing is written
+zerocross pairout= and gvelout= naming one file (the other given first) is refused in the sentence of a side output, and nothing is written
+zerocross pairout= and gvelout= naming one file (a link to it) is refused in the sentence of a side output, and nothing is written
+
+# smooth along axis 1 streams in the port, so a small mem= has nothing
+# to refuse, for float or double
+smooth mem=9.4e-5 refuses the 108 kB input in one line that says to raise mem=
+the refusal gives the two sizes with no exponent (review U14), the need rounded up: mem=1.32e-4 below is what it names
+the refusal left nothing behind
+smooth mem=1.32e-4 refuses the same input as double, 216 kB, in one line that names 0.000232 GB
+
+# C holds a fixed block of traces, the port sizes its blocks in bytes,
+# so a float run and a double run peak about the same, and which one is
+# higher is chance (it passed on linux x86-64 and failed on arm64 and
+# macos)
+? bandpass holds a float input as float: on one thread its peak memory is below the double run's by a float block
+
+# not the port's: pairasym (a python tool) against its numpy evaluation
+# on linux arm64. S9's traces are exactly even about zero lag, so the
+# peaks at +0.5 s and -0.5 s tie, and which one wins comes down to the
+# last bit of numpy's arithmetic, which arm64 rounds differently (the
+# peak lag column is off by 1.0 and 1.05 s, the asymmetry by 2e-16).
+# none of the other ci legs is arm64 linux to see it
+@linux-aarch64 pairasym S9 the table equals the numpy evaluation with both edge samples, zero lag on a sample
+@linux-aarch64 pairasym S9 the table equals the numpy evaluation with both edge samples, zero lag half-way between two samples
+
+# the help is clap's, which opens with the tool's description and not
+# with C's "gb<tool>: " line; the call is still answered at exit 0, with
+# nothing on stderr and the file it names left as it was, which is what
+# these checks hold the help to
+nmo vel=v in out=v --help prints the help
+[control] mutter x=x out=x --help prints the help
+[control] slant x=x out=x --help prints the help
+[control] nmo vel=x out=x --help prints the help
+[control] inmo vel=x out=x --help prints the help
+[control] velan x=x out=x --help prints the help
+[control] pwd dip=x out=x --help prints the help
+[control] pwsmooth dip=x out=x --help prints the help
+[control] winselect drop=x out=x --help prints the help
+[control] firstmotion picks=x out=x --help prints the help
+[control] zerocross recs=x out=x --help prints the help
+[control] timeshift shifts=x out=x --help prints the help
+[control] matchfilter green=x out=x --help prints the help
+# correlate: the lag options are named as the port spells them
+# (--maxlag=-1 where C says maxlag=-1), a type refusal has the port's
+# sentence rather than "run dd first", a third positional beside out=
+# is refused as one file too many where C reads two and notes it, and
+# the shim turns -i x into the first positional, so -i x f out reads
+# two inputs where C's grammar takes -i as the only one
+correlate refuses maxlag=-1 in one line
+correlate refuses minlag=-130 in one line
+correlate refuses minlag=5 maxlag=4 in one line
+correlate (float or double data only): a complex file is refused with the truth, never "run dd first"
+correlate (float or double data only): a native_int file still gets "run dd first"
+correlate a f b out=o runs, writes the bytes of the plain call, and says in one line that b is not read
+[control] correlate -i x f out is refused as before
+# convolve: as correlate, a type refusal has the port's sentence rather
+# than "run dd first", and the shim turns -i x into the first
+# positional, so -i x f out reads two inputs where C's grammar takes -i
+# as the only one
+convolve (float or double data only): a complex file is refused with the truth, never "run dd first"
+convolve (float or double data only): a native_int file still gets "run dd first"
+[control] convolve -i x f out is refused as before
+# timeshift: the table is named --shifts in the refusals, as the port
+# spells its options
+timeshift T6 a table of two shifts for three traces is refused in one sentence, nothing written
+timeshift T6 a call with no shifts= is refused
+# matchfilter: the options are named as the port spells them in the
+# refusals, and C's "eps= is not negative" says "must not be"
+matchfilter M4 refuses a negative eps=
+matchfilter M4 refuses tmin= above tmax=
+matchfilter M4 refuses an empty band
+# M5: a lag or a taper past the traces, or nan, is refused in the same
+# two lines, named the same way (#746)
+matchfilter M5 refuses tmax=1e30 in one line, with no output left
+matchfilter M5 refuses tmin=-inf in one line, with no output left
+matchfilter M5 refuses tmin=nan in one line, with no output left
+matchfilter M5 refuses tmax=nan in one line, with no output left
+matchfilter M5 refuses taper=nan in one line, with no output left
+matchfilter M5 refuses taper=1e30 in one line, with no output left
+matchfilter M5 refuses taper=inf in one line, with no output left
+# dd's note that a complex input made real keeps the real part names the
+# type the samples become (float, int), where C named the RSF data_format
+# (native_float), since the output may be a zarr store or an arrow stream,
+# which have no data_format, and its form is --rsf-form's, which every
+# tool takes
+dd type=float on complex data says the imaginary part is dropped, at exit 0
+dd type=double on complex data says the imaginary part is dropped, at exit 0
+dd type=int on complex data says the imaginary part is dropped, at exit 0
+dd type=short on complex data says the imaginary part is dropped, at exit 0
+dd type=uchar on complex data says the imaginary part is dropped, at exit 0
+dd data_format=xdr_float on complex data says the imaginary part is dropped, at exit 0
+[control] dispersion x=x out=x --help prints the help
+# a step does not know the name of the file it reads, so the line that
+# says an axis 2 with no unit is read as the offsets says "the input"
+# where C's names the file (and spells --x)
+dispersion #372 a Receiver axis read as offsets is said in one line that names the axis and x=, and the run goes on
+[control] beamsteer recs=x out=x --help prints the help
+# eventmask's refusal of windows on axis 2 is the step's, which says "the
+# input" where C names the file, and spells transp's option --plane=23
+eventmask refuses segment's 3-d output, windows on axis 2 (#366)
+eventmask refuses segment's 3-d output from a pipe (#366)
+eventmask refuses segment's 2-d output, windows on axis 2 (#366)
+eventmask refuses segment's 2-d output from a pipe (#366)

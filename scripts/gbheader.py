@@ -69,6 +69,14 @@ INSTITUTE = 'Center for Wave Phenomena, Colorado School of Mines'
 HOLDER    = f'The {_PROJECT} authors'
 LICENSE   = 'Apache-2.0'
 
+## an author's own institution where it is not the project's: their
+## headers in the checkout name it in place of INSTITUTE, and a
+## restamp keeps it (ruled 2026-12-17). a tree of someone else's
+## (set_owner) states its own institution for every author.
+AFFILIATIONS = {
+    'Joseph Capriotti': 'Terra AI',
+}
+
 ## what the headers being written state: the project's three values
 ## above, unless a caller names others for a tree of its own
 ## (set_owner). an institution of '' is none.
@@ -305,7 +313,7 @@ def author_in(head, style):
     the name is taken to end at its first comma.'''
     lines = strip_markers(head, style)
     text  = ' '.join(lines)
-    for inst in dict.fromkeys((_institute, INSTITUTE)):
+    for inst in dict.fromkeys((_institute, INSTITUTE, *AFFILIATIONS.values())):
         if not inst:
             continue
         m = re.search(r'Written by (.+?), ' + re.escape(inst.split(', ')[0])
@@ -338,8 +346,11 @@ def body_lines(purpose, written, updated, provenance, extra=(),
     out = [purpose, '']
     ## the institution breaks after its first part, as the project's
     ## does; one of a single part ends the line, the month below it;
-    ## with none the month follows the author
-    first, _, rest = _institute.partition(', ')
+    ## with none the month follows the author. in the checkout an
+    ## author with an institution of their own names it (AFFILIATIONS)
+    inst = (AFFILIATIONS.get(author, _institute) if _institute == INSTITUTE
+            else _institute)
+    first, _, rest = inst.partition(', ')
     if not first:
         out.append(f'Written by {author}, {written}.')
     else:

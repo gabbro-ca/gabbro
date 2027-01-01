@@ -378,6 +378,21 @@ def self_test():
         ("--root alone expects the project's values, and calls it stale",
          (lambda rc, out: rc == 1 and 'scripts/own.sh: stale' in out)(*cli())),
     ]
+    ## an author with an institution of their own (AFFILIATIONS) names
+    ## it in the checkout, and a restamp keeps it and the author
+    H.AFFILIATIONS['Kim Elsewhere'] = 'Example Lab'
+    H.set_author('Kim Elsewhere')
+    path = work / 'scripts/aff.sh'
+    path.write_text('## aff: by an author from elsewhere.\n\nset -eu\n')
+    stamp(path)
+    H.set_author(None)
+    aff  = path.read_text()
+    cases += [
+        ("an author's own institution replaces the project's",
+         f'# Written by Kim Elsewhere, Example Lab,\n# {now}.\n' in aff),
+        ('a restamp leaves it as it is', stamp(path, check=True) is None),
+    ]
+    del H.AFFILIATIONS['Kim Elsewhere']
     os.environ['GIT_AUTHOR_NAME'] = 'Sam Envname'
     (work / 'scripts/env.sh').write_text('## env: named by git.\n\nset -eu\n')
     stamp(work / 'scripts/env.sh')

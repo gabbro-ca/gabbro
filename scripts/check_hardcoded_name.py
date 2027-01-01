@@ -68,6 +68,7 @@ allow_files = {
     '.github/workflows/ci.yml',
     '.github/workflows/release-gate.yml',
     '.github/workflows/nightly.yml',
+    '.github/workflows/rust.yml',       # names the crates in its cargo and maturin commands
     ## the issue chooser links the repository's Discussions and its
     ## private vulnerability form, which take absolute URLs.
     '.github/ISSUE_TEMPLATE/config.yml',
@@ -91,6 +92,10 @@ allow_dirs = {
     'tests',                   # tests import the package by name
     'examples',                # so do the example flows (a sibling's, ADR 0014)
     'packaging',               # the conda-forge recipe names the distribution, as pyproject.toml does
+    ## the rust crates are named for the project, as the python package
+    ## is, and their store attribute and stream metadata key match the
+    ## python store's, so the name is stated by construction there too.
+    'rust',
 }
 
 skip_dirs = {'.git', '.claude', '.ruff_cache', '.hypothesis', '.venv', 'venv', '__pycache__',
