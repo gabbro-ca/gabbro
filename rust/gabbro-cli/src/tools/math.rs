@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use clap::ArgMatches;
 use gabbro_core::io::Source;
 use gabbro_core::kernels::spike::Spike;
-use gabbro_core::pipeline::steps::{self, MathArgs};
+use gabbro_core::pipeline::steps::{self, Bind, MathArgs};
 use gabbro_core::pipeline::{Pipeline, Step};
 use gabbro_core::{Dtype, Positive, Result, bail};
 
@@ -141,7 +141,11 @@ impl Args {
     fn args(&self) -> Result<MathArgs> {
         Ok(MathArgs {
             expr: self.expression()?.to_string(),
-            bind: self.bind.clone(),
+            bind: self
+                .bind
+                .iter()
+                .map(|(n, p)| (n.clone(), Bind::File(p.clone())))
+                .collect(),
         })
     }
 

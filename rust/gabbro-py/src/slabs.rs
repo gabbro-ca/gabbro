@@ -140,8 +140,20 @@ pub(crate) fn source_of(
     storage: &Bound<'_, PyAny>,
     counts: &[usize],
 ) -> PyResult<Samples> {
+    source_as(py, storage, counts, None)
+}
+
+/// [`source_of`], the samples converted to the numpy dtype `convert` a
+/// slab at a time when it is given (an int array a cube's operator reads
+/// as float), in which case a store is read through python too.
+pub(crate) fn source_as(
+    py: Python<'_>,
+    storage: &Bound<'_, PyAny>,
+    counts: &[usize],
+    convert: Option<&Bound<'_, PyAny>>,
+) -> PyResult<Samples> {
     let store = local_store(storage);
-    if let Some(dir) = &store {
+    if let Some(dir) = store.as_ref().filter(|_| convert.is_none()) {
         match py.detach(|| ZarrIn::open(dir)) {
             // the cube's counts are the store's (the cube's own axes may
             // differ in anything else)
@@ -163,9 +175,11 @@ pub(crate) fn source_of(
     }
     // read in slabs, the store (if any) still guarded from being written over
     let np = py.import("numpy")?;
-    let dt = np
-        .call_method1("dtype", (storage.getattr("dtype")?,))?
-        .call_method1("newbyteorder", ("=",))?;
+    let dt = match convert {
+        Some(c) => np.call_method1("dtype", (c,))?,
+        None => np.call_method1("dtype", (storage.getattr("dtype")?,))?,
+    }
+    .call_method1("newbyteorder", ("=",))?;
     let dtype = dtype_from(dt.cast::<PyArrayDescr>()?)?;
     Ok(Samples {
         source: Box::new(Slabs::new(storage, &dt, dtype.size())?),

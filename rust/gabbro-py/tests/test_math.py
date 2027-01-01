@@ -69,3 +69,124 @@ def test_a_bad_expression_is_refused_before_anything_runs():
         g.math(np.ones(4, np.complex64), result="floor(input)")
     with pytest.raises(ValueError, match="missing '\\)'"):
         g.math(np.ones(4, np.float32), result="(input")
+
+
+## the single-cube methods: Cube.abs() is math --result=abs(input)
+NUMPY = {"abs": np.abs, "re": np.real, "im": np.imag, "arg": np.angle, "conj": np.conj,
+         "sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10,
+         "sin": np.sin, "cos": np.cos, "tan": np.tan, "asin": np.arcsin, "acos": np.arccos,
+         "atan": np.arctan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh}
+REAL_OF_COMPLEX = {"abs", "re", "im", "arg"}
+
+
+def a_cube(dt):
+    rng = np.random.default_rng(8)
+    x = rng.uniform(0.1, 0.9, (3, 10))
+    if np.dtype(dt).kind == "c":
+        x = x + 1j * rng.uniform(-0.9, 0.9, (3, 10))
+    return g.Cube(x.astype(dt), axes=[g.Axis(10, 0.004, 0.0, "Time", "s"), g.Axis(3, 50.0, 100.0)])
+
+
+@pytest.mark.parametrize("name", sorted(NUMPY))
+@pytest.mark.parametrize("dt", [np.float32, np.float64, np.complex64, np.complex128])
+def test_each_method_is_numpys_function_in_double_rounded_once(name, dt):
+    c = a_cube(dt)
+    got = getattr(c, name)()
+    x = np.asarray(c).astype(np.complex128 if np.dtype(dt).kind == "c" else np.float64)
+    want = NUMPY[name](x)
+    if np.dtype(dt).kind == "c" and name in REAL_OF_COMPLEX:
+        assert got.dtype == (np.float32 if dt == np.complex64 else np.float64)
+    else:
+        assert got.dtype == dt
+    assert isinstance(got, g.Cube) and got.axes == c.axes
+    np.testing.assert_allclose(np.asarray(got), want.astype(got.dtype), rtol=1e-6 if np.dtype(dt).itemsize <= 8 else 1e-13)
+
+
+def test_floor_and_ceil_take_a_real_cube_and_refuse_a_complex_one():
+    c = g.Cube(np.array([[-1.5, 0.5, 2.0]], np.float32))
+    np.testing.assert_array_equal(np.asarray(c.floor()), [[-2.0, 0.0, 2.0]])
+    np.testing.assert_array_equal(np.asarray(c.ceil()), [[-1.0, 1.0, 2.0]])
+    with pytest.raises(ValueError, match=r"floor\(\) takes a real value"):
+        a_cube(np.complex64).floor()
+
+
+def test_abs_and_negation_are_the_operators():
+    c = a_cube(np.complex64)
+    np.testing.assert_array_equal(np.asarray(abs(c)), np.asarray(c.abs()))
+    np.testing.assert_array_equal(np.asarray(-c), -np.asarray(c))
+    assert "math" in (-c).history[-1] and "result:-input" in (-c).history[-1]
+
+
+## the operators: every operand is a cube over the cube's axes, taken lazily
+def f64(x):
+    return np.asarray(x).astype(np.complex128 if np.iscomplexobj(x) else np.float64)
+
+
+def test_a_cube_with_a_cube_is_numpys_arithmetic_in_double_rounded_once():
+    a, b = a_cube(np.float32), g.Cube(np.asarray(a_cube(np.float32))[::-1].copy(), axes=a_cube(np.float32).axes)
+    for got, want in [(a + b, f64(a) + f64(b)), (a - b, f64(a) - f64(b)), (a * b, f64(a) * f64(b)),
+                      (a / b, f64(a) / f64(b)), (a ** b, f64(a) ** f64(b))]:
+        assert isinstance(got, g.Cube) and got.dtype == np.float32 and got.axes == a.axes
+        np.testing.assert_array_equal(np.asarray(got), want.astype(np.float32))
+
+
+def test_an_array_on_either_side_gives_a_cube_with_the_cubes_header():
+    c = a_cube(np.float32)
+    x = np.random.default_rng(9).standard_normal(c.shape)
+    for got, want in [(c + x, f64(c) + x), (x + c, x + f64(c)), (c - x, f64(c) - x), (x - c, x - f64(c)),
+                      (x / c, x / f64(c)), (np.abs(x) ** c, np.abs(x) ** f64(c))]:
+        assert isinstance(got, g.Cube) and got.dtype == np.float64 and got.axes == c.axes
+        np.testing.assert_array_equal(np.asarray(got), want)
+    assert "math" in (x - c).history[-1] and "result:b-input" in (x - c).history[-1]
+
+
+def test_a_number_is_written_into_the_expression():
+    c = a_cube(np.float32)
+    for got, want in [(c * 2, f64(c) * 2), (2 - c, 2 - f64(c)), (c / 0.1, f64(c) / 0.1), (c ** 2, f64(c) ** 2),
+                      (2 ** c, 2 ** f64(c)), (c + 1e-300, f64(c) + 1e-300), (-1.5 * c, -1.5 * f64(c))]:
+        assert got.dtype == np.float32
+        np.testing.assert_array_equal(np.asarray(got), want.astype(np.float32))
+    assert "result:input*(2.0)" in (c * 2).history[-1]
+
+
+def test_a_complex_operand_makes_the_cube_complex():
+    c = a_cube(np.float32)
+    got = c * 1j
+    assert got.dtype == np.complex64
+    np.testing.assert_array_equal(np.asarray(got), (f64(c) * 1j).astype(np.complex64))
+    assert (c + float("inf")).dtype == np.float32
+    z = a_cube(np.complex64)
+    got = z * np.asarray(c)
+    assert got.dtype == np.complex64
+    np.testing.assert_allclose(np.asarray(got), f64(z) * f64(c), rtol=1e-6)
+
+
+def test_a_numpy_array_broadcasts_and_an_int_one_is_read_as_the_cubes_float():
+    c = a_cube(np.float32)
+    taper = np.hanning(c.shape[-1])
+    np.testing.assert_array_equal(np.asarray(c * taper), f64(c) * taper)
+    mask = (np.arange(c.shape[-1]) % 2).astype(np.int64)
+    got = c * mask
+    assert got.dtype == np.float32
+    np.testing.assert_array_equal(np.asarray(got), (f64(c) * mask).astype(np.float32))
+    with pytest.raises(ValueError):
+        c + np.ones(7)
+
+
+def test_what_is_no_array_of_numbers_is_pythons_type_error():
+    with pytest.raises(TypeError):
+        a_cube(np.float32) + "abc"
+    with pytest.raises(TypeError):
+        a_cube(np.float32) * None
+
+
+def test_a_zarr_array_is_streamed_not_loaded(tmp_path):
+    zarr = pytest.importorskip("zarr")
+    c = a_cube(np.float64)
+    z = zarr.create_array(tmp_path / "b.zarr", shape=c.shape, dtype="f8", chunks=(1, 10))
+    x = np.random.default_rng(10).standard_normal(c.shape)
+    z[:] = x
+    got = c * z
+    np.testing.assert_array_equal(np.asarray(got), f64(c) * x)
+    got = z - c
+    np.testing.assert_array_equal(np.asarray(got), x - f64(c))
