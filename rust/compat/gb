@@ -19,7 +19,7 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope', 'filter', 'mutter', 'slant', 'nmo', 'inmo', 'velan', 'pwd', 'pwsmooth', 'winselect', 'psd', 'fft3', 'dd', 'dispersion', 'beamsteer', 'eventmask', 'deburst', 'detrend', 'correlate', 'convolve', 'timeshift', 'matchfilter', 'firstmotion', 'zerocross'}
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope', 'filter', 'mutter', 'slant', 'nmo', 'inmo', 'velan', 'pwd', 'pwsmooth', 'winselect', 'psd', 'fft3', 'dd', 'dispersion', 'beamsteer', 'eventmask', 'deburst', 'detrend', 'correlate', 'convolve', 'timeshift', 'matchfilter', 'firstmotion', 'zerocross', 'math'}
 ## C bools that are flags in the rust cli: (tool, key) -> flag when true,
 ## or None for a bool on by default, whose flag is --no-<key> when false
 FLAGS = {
@@ -68,11 +68,22 @@ AXIS_KEYS = {'window': re.compile(r'^(n|f|j|min|max)([1-9])$'), 'smooth': re.com
              'pad': re.compile(r'^(beg(?=[1-9]$)|end(?=[1-9]$)|n(?=[1-9]out$))([1-9])(?:out)?$'),
              'rotate': re.compile(r'^(rot)([1-9])$'),
              'taper': re.compile(r'^(len)([1-9])$'), 'agc': re.compile(r'^(rect)([1-9])$'),
-             'spike': re.compile(r'^(n|d|o|label|unit|k)([1-9])$')}
+             'spike': re.compile(r'^(n|d|o|label|unit|k)([1-9])$'),
+             'math': re.compile(r'^(n|d|o|label|unit)([1-9])$')}
+## the tools whose other keys name files (C's open params): the keys they
+## declare, and any other key=file is --bind=key=file in rust
+BINDS = {'math': {'result', 'expr'}}
 
 
 def translate(tool, args):
     out = []
+    ## the names an expression uses, for a tool of BINDS
+    names = set()
+    if tool in BINDS:
+        for a in args:
+            m = KEY.match(a)
+            if m and m.group(1) in BINDS[tool]:
+                names |= set(re.findall(r'[A-Za-z_][A-Za-z0-9_]*', m.group(2)))
     for a in args:
         m = KEY.match(a)
         if not m:
@@ -101,6 +112,12 @@ def translate(tool, args):
         elif tool in AXIS_KEYS and AXIS_KEYS[tool].match(key):
             name, ax = AXIS_KEYS[tool].match(key).groups()
             out.append(f'--{name}={ax}={val}')
+            ## C binds any name of the expression to the key's value, one
+            ## it declares too: label1=y.rsf with result=input+label1
+            if tool in BINDS and key in names:
+                out.append(f'--bind={key}={val}')
+        elif tool in BINDS and key not in BINDS[tool]:
+            out.append(f'--bind={key}={val}')
         else:
             out.append(f'--{key}={val}')
     return out

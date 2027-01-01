@@ -34,6 +34,7 @@ pub mod histogram;
 pub mod r#in;
 pub mod mask;
 pub mod matchfilter;
+pub mod math;
 pub mod mutter;
 pub mod nmo;
 pub mod noise;

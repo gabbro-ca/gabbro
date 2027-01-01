@@ -19,6 +19,7 @@
 
 pub mod axis;
 pub mod error;
+pub mod expr;
 pub mod io;
 pub mod kernels;
 pub mod lanes;

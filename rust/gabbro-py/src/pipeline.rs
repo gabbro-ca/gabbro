@@ -301,6 +301,9 @@ fn tool_words(name: &str, options: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<S
         let per_axis = arg
             .get_value_names()
             .is_some_and(|n| n.iter().any(|s| s.as_str().starts_with("AXIS=")));
+        let per_name = arg
+            .get_value_names()
+            .is_some_and(|n| n.iter().any(|s| s.as_str().starts_with("NAME=")));
         if matches!(arg.get_action(), ArgAction::SetTrue) {
             let on: bool = v
                 .extract()
@@ -311,6 +314,17 @@ fn tool_words(name: &str, options: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<S
         } else if per_axis {
             for (ax, x) in axis_items(&key, &v)? {
                 w.push(format!("{long}={ax}={}", word(&key, &x)?));
+            }
+        } else if per_name {
+            // math's bind={"y": "y.rsf"}: a file for each name
+            let dict = v.cast::<PyDict>().map_err(|_| {
+                PyTypeError::new_err(format!("{key} takes a dict of names to files"))
+            })?;
+            for (k, x) in dict.iter() {
+                let name: String = k
+                    .extract()
+                    .map_err(|_| PyTypeError::new_err(format!("{key} takes names as keys")))?;
+                w.push(format!("{long}={name}={}", word(&key, &x)?));
             }
         } else if !v.is_instance_of::<PyString>()
             && !v.is_instance_of::<PyBytes>()
