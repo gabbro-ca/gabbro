@@ -206,6 +206,12 @@ impl Dip {
     /// pass, and rounded to `T` once at the end.
     fn panel<T: Real>(&self, x: &[T], s: &mut [T], wk: &mut Work) {
         let (n1, w) = (self.n1, self.n2 - 1);
+        assert_eq!(x.len(), n1 * self.n2, "a partial panel");
+        assert_eq!(
+            s.len(),
+            x.len(),
+            "a slope field of another length than its panel"
+        );
         let len = n1 * w;
         for v in [&mut wk.num, &mut wk.den, &mut wk.nfb, &mut wk.dfb] {
             v.clear();
@@ -299,9 +305,10 @@ impl Dip {
     /// The slope field of every panel of `x`, of the same type.
     pub fn field<T: Real>(&self, x: &[T]) -> Vec<T> {
         let size = self.n1 * self.n2;
+        assert!(x.len().is_multiple_of(size), "a partial panel");
         let mut s = vec![T::zero(); x.len()];
-        s.par_chunks_mut(size)
-            .zip(x.par_chunks(size))
+        s.par_chunks_exact_mut(size)
+            .zip(x.par_chunks_exact(size))
             .for_each_init(Work::default, |wk, (s, x)| self.panel(x, s, wk));
         s
     }
@@ -405,7 +412,8 @@ mod tests {
         // before its traces were walked as slices (#698), taken on macOS
         // arm64 and held on every ci leg: the least panel the tool takes
         // (3 samples by 2 traces) and a volume of three panels, float and
-        // double. a nan's bits are the cpu's, so no output may hold one.
+        // double. a nan the kernel makes has the cpu's bits (the one NaN is
+        // the output stage's, not the kernel's), so no output may hold one.
         // the boxes: of one sample, which step on the ends' own residuals,
         // the least along a trace of three, and wider ones; a start off zero
         let mut got = Vec::new();

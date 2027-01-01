@@ -64,9 +64,9 @@ pub struct Args {
     /// choice)
     #[arg(id = "no-shift", long = "no-shift")]
     pub no_shift: bool,
-    /// gigabytes the transform may hold: the slabs along a slower axis, and each thread's line and
-    /// scratch (a line too long for every thread's runs on fewer) [default: 70 percent of the tightest of
-    /// the cgroup, SLURM, and node limits]
+    /// gigabytes the transform may hold: the slabs along a slower axis, and each thread's line and scratch (a
+    /// line too long for every thread's runs on fewer); a read of a compressed zarr input, a row of chunks,
+    /// is held to it too [default: 70 percent of the tightest of the cgroup, SLURM, and node limits]
     #[arg(long)]
     pub mem: Option<f64>,
     #[command(flatten)]

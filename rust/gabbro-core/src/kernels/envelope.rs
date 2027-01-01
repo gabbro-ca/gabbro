@@ -74,7 +74,7 @@ impl EnvelopePlan {
                 data.len()
             );
         }
-        data.par_chunks_mut(n1)
+        data.par_chunks_exact_mut(n1)
             .for_each_init(|| self.fft.scratch(), |w, t| self.trace(t, w));
         Ok(())
     }
@@ -86,6 +86,7 @@ impl EnvelopePlan {
 /// zeroed. `fft` is of the trace's length.
 fn analytic<T: Real>(fft: &ComplexFft, w: &mut ComplexScratch, t: &[T]) {
     let n = fft.len();
+    assert_eq!(t.len(), n, "a trace of another length than its fft");
     for (c, &x) in w.data.iter_mut().zip(t) {
         *c = Complex::new(x.as_(), 0.0);
     }
@@ -97,7 +98,16 @@ fn analytic<T: Real>(fft: &ComplexFft, w: &mut ComplexScratch, t: &[T]) {
 
 /// The envelope of the trace `t` into `env`, in double: the modulus of
 /// its analytic signal.
+///
+/// # Panics
+///
+/// If `t` is not of the fft's length, or `env` not of the trace's.
 pub fn envelope_into<T: Real>(fft: &ComplexFft, w: &mut ComplexScratch, t: &[T], env: &mut [f64]) {
+    assert_eq!(
+        env.len(),
+        t.len(),
+        "an envelope of another length than its trace"
+    );
     analytic(fft, w, t);
     let s = 1.0 / fft.len() as f64;
     for (e, c) in env.iter_mut().zip(&w.data) {
@@ -185,5 +195,14 @@ mod tests {
                 .all(|v| v.is_finite() && (v / 1e300 - 1.0).abs() < 1e-12),
             "{e:?}"
         );
+    }
+
+    #[test]
+    #[should_panic(expected = "its fft")]
+    fn a_trace_shorter_than_its_fft_is_a_bug() {
+        let fft = ComplexFft::new(8);
+        let mut w = fft.scratch();
+        let mut env = vec![0.0; 7];
+        envelope_into(&fft, &mut w, &[1.0f64; 7], &mut env);
     }
 }

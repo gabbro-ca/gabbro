@@ -72,6 +72,10 @@ fn crossing(q: f64) -> (usize, f64) {
 /// each offset of `x`, and `out` (a trace for each slope of `p`, written
 /// over) takes at sample i of slope k the sum over the traces of each one
 /// read at i + p_k x_j / d1 samples.
+///
+/// # Panics
+///
+/// If `d` is not a trace for each offset, or `out` a trace for each slope.
 #[multiversion(targets = "simd")]
 pub fn forward<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: Positive, out: &mut [T]) {
     forward_plain(d, x, p, n1, d1, out)
@@ -81,6 +85,16 @@ pub fn forward<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: Positive, 
 /// compiled for the baseline target, with no FMA on x86-64.
 #[inline(always)]
 fn forward_plain<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: Positive, out: &mut [T]) {
+    assert_eq!(
+        d.len(),
+        x.len() * n1,
+        "a gather of another count of traces than offsets"
+    );
+    assert_eq!(
+        out.len(),
+        p.len() * n1,
+        "a panel of another count of traces than slopes"
+    );
     let d1 = d1.get();
     let w = n1 + 2;
     // each trace in double with a zero at each end
@@ -112,7 +126,21 @@ fn forward_plain<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: Positive
 /// each slope of `p`, and `out` gets a trace for each offset of `x`,
 /// each panel value spread back along its line to the two samples
 /// around it by the weights the stack reads with.
+///
+/// # Panics
+///
+/// If `m` is not a trace for each slope, or `out` a trace for each offset.
 pub fn adjoint<T: Real>(m: &[T], p: &[f64], x: &[f64], n1: usize, d1: Positive, out: &mut [T]) {
+    assert_eq!(
+        m.len(),
+        p.len() * n1,
+        "a panel of another count of traces than slopes"
+    );
+    assert_eq!(
+        out.len(),
+        x.len() * n1,
+        "a gather of another count of traces than offsets"
+    );
     let d1 = d1.get();
     let w = n1 + 2;
     // each output trace in double with a sample beyond each end, dropped

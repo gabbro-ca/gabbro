@@ -11,7 +11,7 @@ Two rules bind here that a coding agent breaks unless it is told:
 
 ## Output bytes
 
-On one machine and one build a tool writes the same bytes from the same inputs, whatever the thread count: the rebuild model and `gb repro` hold it to that (ADR 0018, and ADR 0083 on `main`). On another machine `gb repro` is to hold a tool to the comparison it declares (`exact`, a tolerance, or one of its own): ADR 0083 rules it so, and neither the declaration nor the comparison is in `gb repro` yet. The FFT tools already differ in their last bits between CPUs. The kernels with fixed-order sums are still held to the same bytes on every CPU: their tests pin digests on every CI leg, as those of `dip`, `pwd` and `pwsmooth` do. So a change that moves a last bit is a change in behavior.
+On one machine and one build a tool writes the same bytes from the same inputs, whatever the thread count: the rebuild model and `gb repro` hold it to that (ADR 0018, and ADR 0083 on `main`). On another machine `gb repro` is to hold a tool to the comparison it declares (`exact`, a tolerance, or one of its own): ADR 0083 rules it so, and neither the declaration nor the comparison is in `gb repro` yet. The FFT tools already differ in their last bits between CPUs. The kernels with fixed-order sums are still held to the same bytes on every CPU: their tests pin digests on every CI leg, as those of `dip`, `pwd` and `pwsmooth` do. So a change that moves a last bit is a change in behavior. A NaN's sign and payload are the CPU's, so every output writes a NaN as the one pattern (`io::one_nan`) unless each step of the run only moves samples: a new step that copies, selects or reorders samples without arithmetic says so with `StepSpec::moves`, and a tool that writes its output itself and only moves samples calls `nans(Nans::Kept)` on its writer.
 
 - Don't reorder a floating-point sum, and don't swap `mul_add` for a separate multiply and add (or back), unless that is the point of the change and the PR says so. `iter().sum()` on floats is a left fold today, from `-0.0`: an empty sum, or one of `-0.0` alone, is `-0.0` from `sum()` and `0.0` from a loop that starts at `0.0`. A parallel reduce is no left fold at all.
 - A long sum that should vectorize goes through the fixed-order lanes in `gabbro-core/src/lanes.rs`, not the compiler's choice of order.
@@ -26,7 +26,7 @@ Walk slices instead of indexing a whole buffer with offsets. The bounds checks d
 - Pass a helper the trace it works on (`&x[at..][..n1]`), not the buffer with an offset and a length. Cut a row once before the loop rather than adding `at + i` per sample.
 - Neighbors: `windows(2)`, or carry the previous value through the loop instead of reading `a[i - 1]`. Disjoint borrows: `split_at_mut`, `split_first_mut`, `split_last_mut`.
 - Element loops that copy or fill are `copy_from_slice`, `fill` and `copy_within`.
-- `zip` stops at the shorter side, where an index would have panicked. Slice both sides to the exact range first, or use `zip_eq`, where a length mismatch should still be loud.
+- `zip` stops at the shorter side, where an index would have panicked. Slice both sides to the exact range first, or assert the lengths up front (see "Types and checks").
 - Keep `enumerate` where the index is a number in its own right: a coordinate (`o + i as f64 * d`), a message, a time.
 - Time the hot kernels before and after. A carried value written through a slice and read back cost about 8% in `plane::move_trace`, where computing into locals first was faster than the old loop.
 
@@ -34,6 +34,7 @@ Walk slices instead of indexing a whole buffer with offsets. The bounds checks d
 
 - A value that has been checked carries the check in its type: `Positive` for a finite interval above zero (from `Axis::interval` or `cli::positive`), `NonZeroUsize` for a count. A kernel takes the type, not a raw `f64` it must check again.
 - An option is checked by its clap value parser, so Python and `gb chain`, which build their steps through the same commands, get the same check.
+- Where two slices should be the same length (an input and its output, two traces a sum pairs up), assert it with `assert_eq!(a.len(), b.len())` rather than cutting to the shorter with `min` or letting `zip` stop early. A silent cut turns an off-by-one in a caller's bounds into a slightly wrong answer, and the assert is one compare per call. A buffer of whole traces, panels or slabs is checked the same way (`assert!(v.len().is_multiple_of(n1))`) rather than dropping a partial one with `/ n1` or `chunks`. A mismatch between our own slices is a bug, so it panics rather than returns an error.
 - Take `&[T]` or `&mut [T]`, not `&Vec<T>`, unless the function resizes.
 - RSF-only rules (header keys, its limits and names) live in `gabbro-core/src/io/rsf.rs` and nowhere else.
 

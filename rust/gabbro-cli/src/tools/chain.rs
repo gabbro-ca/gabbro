@@ -28,8 +28,8 @@ use crate::tools::find;
                   adds its history line; the files are the chain's, not the steps'."
 )]
 pub struct Args {
-    /// gigabytes a step that needs the whole cube may hold [default: 70 percent of the tightest of the
-    /// cgroup, SLURM, and node limits]
+    /// gigabytes a step that needs the whole cube may hold; a read of a compressed zarr input, a row of
+    /// chunks, is held to it too [default: 70 percent of the tightest of the cgroup, SLURM, and node limits]
     #[arg(long)]
     pub mem: Option<f64>,
     #[command(flatten)]

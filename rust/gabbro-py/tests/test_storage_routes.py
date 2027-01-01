@@ -153,6 +153,21 @@ def test_a_store_the_core_cannot_decode_goes_by_slabs(tmp_path):
     same(g.smooth(Cube(z), rect={1: 3}), g.smooth(Cube(A[0, :3, :64].copy()), rect={1: 3}))
 
 
+def test_a_compressed_store_no_read_of_fits_is_refused_as_gb_refuses_it(tmp_path):
+    zarr = pytest.importorskip("zarr")
+    # a row of chunks of 8e14 bytes, with nothing stored: the core refuses
+    # it against its default budget, and that is not taken for a store it
+    # cannot decode and read through zarr-python, a row of chunks decoded
+    # again for every slab. python has no budget to give, so the message
+    # says to rewrite the store and names no --mem
+    path = tmp_path / "huge.zarr"
+    z = zarr.create_array(path, shape=(8, 10_000_000, 10_000_000), chunks=(2, 5_000_000, 5_000_000), dtype="f4")
+    for src in (z, Cube(z), path, str(path)):
+        with pytest.raises(MemoryError, match="rewrite the store with a shorter chunk along axis 3") as e:
+            g.window(src, n={1: 3})
+        assert "the array is compressed" in str(e.value) and "--mem" not in str(e.value)
+
+
 class NotNumpyDtype:
     """Shape, dtype and indexing, but a dtype numpy can't read (a torch tensor's)."""
 

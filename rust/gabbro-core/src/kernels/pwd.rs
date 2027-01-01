@@ -25,10 +25,19 @@ impl Pwd {
     /// trace of each panel has no right neighbour and is zero. The sums are
     /// double for either type, and a float output takes each value
     /// narrowed once.
+    ///
+    /// # Panics
+    ///
+    /// If `x` holds a partial panel, or `out` is not of its length.
     pub fn apply<T: Real, U: Real>(&self, x: &[T], out: &mut [U]) {
         let (n1, n2) = (self.n1, self.n2);
-        debug_assert_eq!(x.len() % (n1 * n2), 0, "whole panels");
-        out.par_chunks_mut(n1).enumerate().for_each(|(t, o)| {
+        assert!(x.len().is_multiple_of(n1 * n2), "a partial panel");
+        assert_eq!(
+            out.len(),
+            x.len(),
+            "an output of another length than the input"
+        );
+        out.par_chunks_exact_mut(n1).enumerate().for_each(|(t, o)| {
             if t % n2 == n2 - 1 {
                 o.fill(U::zero());
                 return;
@@ -101,7 +110,8 @@ mod tests {
         // before its traces were walked as slices (#698), taken on macOS
         // arm64 and held on every ci leg: the least panel the tool takes
         // (3 samples by 2 traces) and a volume of three panels, float and
-        // double. a nan's bits are the cpu's, so no output may hold one.
+        // double. a nan the kernel makes has the cpu's bits (the one NaN is
+        // the output stage's, not the kernel's), so no output may hold one.
         // the slopes: one inside a sample, one that puts every tap off the
         // trace, and a field
         let mut got = Vec::new();

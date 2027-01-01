@@ -61,6 +61,7 @@ impl Cut {
         if n1 == 0 {
             return;
         }
+        assert!(v.len().is_multiple_of(n1), "a partial trace");
         for (t, trace) in v.chunks_exact_mut(n1).enumerate() {
             if self.hits(first + t) {
                 for x in trace[w.f..].iter_mut().step_by(w.j).take(w.n) {

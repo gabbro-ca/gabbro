@@ -10,9 +10,12 @@
 ## directory on C:, so the drive-letter branch of the datapath mirror is
 ## the one exercised.
 ##
-## a second job runs tests/tools/test_reference.py against the mixed
-## build (the ported tools through rust/compat/gb, every other tool
-## the C one), on the three platforms the C tools build on.
+## on the three platforms the C tools build on, the same job then runs
+## tests/tools/test_reference.py against the mixed build (the ported
+## tools through rust/compat/gb, every other tool the C one). it is one
+## job rather than two so a run asks for one macos runner, not two, in
+## a pool that is short of them (macos-rerun.yml), and the suite takes
+## the release build the tests made.
 ## rust/compat/check_reference.py holds its failures to the departures
 ## listed in rust/compat/departures.txt: a new failure fails the job, and
 ## so does a listed one that starts passing. the same job runs the
@@ -27,6 +30,13 @@
 ##
 ## the toolchain is the workspace's rust-version, so this also says the
 ## declared minimum still builds.
+##
+## a push runs it only on the rust branch, as ci.yml's push runs only on
+## main: a pull request's branch lives in this repository, so a push to
+## it would otherwise run the workflow twice, once for the push and once
+## for the pull request (the two refs differ, so the concurrency group
+## cancels neither), and every macos leg twice in a pool that is short
+## of them (macos-rerun.yml).
 
 name: rust
 
@@ -39,6 +49,7 @@ concurrency:
 
 on:
   push:
+    branches: [rust]
     paths:
       - 'rust/**'
       - 'tests/tools/test_reference.py'
@@ -65,7 +76,17 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+        ## the legs the C tools build on also run the reference suite
+        include:
+          - os: ubuntu-latest
+            reference: true
+          - os: ubuntu-24.04-arm
+            reference: true
+          - os: macos-latest
+            reference: true
     runs-on: ${{ matrix.os }}
+    ## a healthy leg takes about 25 minutes with the suite
+    timeout-minutes: 75
     defaults:
       run:
         shell: bash
@@ -111,6 +132,67 @@ jobs:
           "$py" -m pip install --quiet --no-index --find-links wheels gabbro-rs
           "$py" -m pytest -q -rs gabbro-py/tests
 
+      ## the reference suite, from here on: the rust gb is the release
+      ## build above
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
+        if: matrix.reference
+        with:
+          python-version: '3.12'
+
+      - name: the C tools
+        if: matrix.reference
+        working-directory: .
+        run: |
+          jobs=$(getconf _NPROCESSORS_ONLN)
+          make -j"$jobs" all
+
+      ## the suite's own needs; the tests that want scipy, disba or
+      ## seislib skip without them, as they do on the machines the
+      ## departures were listed on
+      - name: a venv for the suite
+        if: matrix.reference
+        working-directory: .
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet \
+            numpy==2.5.5 zarr==3.4.2 numcodecs==0.17.1 pyarrow==26.0.1
+
+      ## every tool name the C build links, pointed at the shim
+      - name: the mixed build
+        id: mixed
+        if: matrix.reference
+        working-directory: .
+        run: |
+          mixed="$RUNNER_TEMP/mixed"
+          mkdir -p "$mixed"
+          for f in build-make/gb*; do ln -sf "$PWD/rust/compat/gb" "$mixed/$(basename "$f")"; done
+          echo "MIXED=$mixed" >> "$GITHUB_ENV"
+
+      - name: test_reference.py, held to the departures
+        if: matrix.reference
+        working-directory: .
+        env:
+          GB_C: ${{ github.workspace }}/build-make/gb
+        run: |
+          export PATH="$RUNNER_TEMP/venv/bin:$PATH"
+          python rust/compat/check_reference.py --build "$MIXED"
+
+      ## these two run after a reference failure too, as long as the
+      ## mixed build is there
+      - name: the ported tools' examples, held to their departures
+        if: ${{ !cancelled() && matrix.reference && steps.mixed.outcome == 'success' }}
+        working-directory: .
+        env:
+          GB_C: ${{ github.workspace }}/build-make/gb
+        run: |
+          export PATH="$RUNNER_TEMP/venv/bin:$PATH"
+          python rust/compat/check_examples.py --build "$MIXED"
+
+      - name: the ported tools' options against their tool.toml params
+        if: ${{ !cancelled() && matrix.reference && steps.mixed.outcome == 'success' }}
+        working-directory: .
+        run: python rust/compat/check_params.py
+
   ## the sums of lanes.rs at another lane count: the workspace built and
   ## tested with 32 lanes, where the digests skip and the version says
   ## +lanes32. the other path, a cpu without FMA, is the tests of each
@@ -139,73 +221,6 @@ jobs:
         run: |
           cargo test --release --locked
           ./target/release/gb --version | grep -q '+lanes32$'
-
-  reference:
-    name: reference suite (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: the toolchain
-        run: |
-          rustup toolchain install "$RUST_VERSION" --profile minimal
-          rustup default "$RUST_VERSION"
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
-        with:
-          python-version: '3.12'
-
-      - name: the C tools and the rust gb
-        run: |
-          jobs=$(getconf _NPROCESSORS_ONLN)
-          make -j"$jobs" all
-          (cd rust && cargo build --release --locked)
-
-      ## the suite's own needs; the tests that want scipy, disba or
-      ## seislib skip without them, as they do on the machines the
-      ## departures were listed on
-      - name: a venv for the suite
-        run: |
-          python -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet \
-            numpy==2.5.5 zarr==3.4.2 numcodecs==0.17.1 pyarrow==26.0.1
-
-      ## every tool name the C build links, pointed at the shim
-      - name: the mixed build
-        run: |
-          mixed="$RUNNER_TEMP/mixed"
-          mkdir -p "$mixed"
-          for f in build-make/gb*; do ln -sf "$PWD/rust/compat/gb" "$mixed/$(basename "$f")"; done
-          echo "MIXED=$mixed" >> "$GITHUB_ENV"
-
-      - name: test_reference.py, held to the departures
-        env:
-          GB_C: ${{ github.workspace }}/build-make/gb
-        run: |
-          export PATH="$RUNNER_TEMP/venv/bin:$PATH"
-          python rust/compat/check_reference.py --build "$MIXED"
-
-      - name: the ported tools' examples, held to their departures
-        if: ${{ !cancelled() }}
-        env:
-          GB_C: ${{ github.workspace }}/build-make/gb
-        run: |
-          export PATH="$RUNNER_TEMP/venv/bin:$PATH"
-          python rust/compat/check_examples.py --build "$MIXED"
-
-      - name: the ported tools' options against their tool.toml params
-        if: ${{ !cancelled() }}
-        run: python rust/compat/check_params.py
 
   deny:
     name: cargo deny

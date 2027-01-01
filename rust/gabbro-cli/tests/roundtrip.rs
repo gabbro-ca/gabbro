@@ -658,6 +658,31 @@ fn a_side_output_is_not_the_redirected_stdout() {
         String::from_utf8_lossy(&o.stderr)
             .contains("--rmsout='s.arrows' is also an input or the output")
     );
+    // nor standard output by its own name, redirected or piped
+    #[cfg(unix)]
+    for to in [
+        Stdio::from(File::create(dir.join("t.rsf")).unwrap()),
+        Stdio::piped(),
+    ] {
+        let o = gb(
+            &dir,
+            &[
+                "winselect",
+                "in.rsf",
+                "--format=rsf",
+                "--keepout=/dev/stdout",
+            ],
+        )
+        .stdout(to)
+        .output()
+        .unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(
+            !o.status.success()
+                && err.contains("--keepout='/dev/stdout' is also an input or the output"),
+            "{err}"
+        );
+    }
 }
 
 /// A side output whose samples are not float has no xdr or ascii form:
@@ -1105,6 +1130,270 @@ fn a_failure_onto_a_redirected_stdout_keeps_what_the_file_held() {
         } else {
             assert_eq!(fs::read(dir.join(name)).unwrap(), before);
         }
+    }
+}
+
+/// An output named as one of gb's own descriptors (`-o /dev/stdout`,
+/// `-o /dev/fd/3`) is written through that descriptor and its name is
+/// never opened, so nothing the file held is emptied, in any format: a
+/// run that fails and one that does not leave what the same run leaves
+/// on standard output itself.
+#[cfg(unix)]
+#[test]
+fn an_output_named_as_a_descriptor_is_written_through_it_and_empties_nothing() {
+    let dir = workdir("descriptor-out");
+    // 3000 traces of 1000 samples are more than one block of a pipeline:
+    // cut at nine tenths the run fails after it wrote traces, and cut at a
+    // hundredth before it wrote any
+    ok(gb(
+        &dir,
+        &[
+            "spike",
+            "--n=1=1000",
+            "--n=2=3000",
+            "--format=arrow",
+            "-o",
+            "good.arrows",
+        ],
+    )
+    .output()
+    .unwrap());
+    let good = fs::read(dir.join("good.arrows")).unwrap();
+    fs::write(dir.join("late.arrows"), &good[..good.len() / 10 * 9]).unwrap();
+    fs::write(dir.join("early.arrows"), &good[..good.len() / 100]).unwrap();
+    std::os::unix::fs::symlink("/dev/stdout", dir.join("link")).unwrap();
+    let held = b"precious\n";
+    // whether `gb cp input` ran, and what app.log holds after it, appended
+    // to `precious`: through standard output itself (no name), a name for
+    // it, or descriptor 3
+    let after = |name: &str, format: &str, input: &str| -> (bool, Vec<u8>) {
+        let log = dir.join("app.log");
+        fs::write(&log, held).unwrap();
+        let mut args = vec!["cp", input];
+        args.extend((!format.is_empty()).then_some(format));
+        let o = if name == "/dev/fd/3" {
+            let sh = ["-c", "exec \"$0\" \"$@\" 3>> app.log", GB];
+            gb_as("sh", &dir, &[&sh[..], &args, &["-o", name]].concat())
+                .output()
+                .unwrap()
+        } else {
+            let to = fs::OpenOptions::new().append(true).open(&log).unwrap();
+            args.extend(
+                (!name.is_empty())
+                    .then_some(["-o", name])
+                    .into_iter()
+                    .flatten(),
+            );
+            gb(&dir, &args).stdout(to).output().unwrap()
+        };
+        (o.status.success(), fs::read(&log).unwrap())
+    };
+    let same = |a: &(bool, Vec<u8>), b: &(bool, Vec<u8>), what: &str| {
+        assert!(
+            a == b,
+            "{what}: ran {} and left {} bytes, where standard output ran {} and left {}",
+            a.0,
+            a.1.len(),
+            b.0,
+            b.1.len()
+        );
+    };
+    let mut names = vec!["/dev/stdout", "/dev/fd/1", "link", "/dev/fd/3"];
+    if cfg!(target_os = "linux") {
+        names.push("/proc/self/fd/1");
+    }
+    // macOS reads leading zeros in the number (Linux has no such name)
+    if cfg!(target_os = "macos") {
+        names.push("/dev/fd/01");
+    }
+    for format in ["--format=rsf", "--format=arrow"] {
+        // standard output itself, which the names are held to
+        let (early, late, whole) = (
+            after("", format, "early.arrows"),
+            after("", format, "late.arrows"),
+            after("", format, "good.arrows"),
+        );
+        assert!(!early.0 && !late.0 && whole.0, "{format}");
+        assert_eq!(
+            early.1, held,
+            "{format}: a run that fails before it writes leaves the file as it was"
+        );
+        assert!(
+            whole.1.starts_with(held) && whole.1.len() > 12_000_000,
+            "{format}: {} bytes",
+            whole.1.len()
+        );
+        if format == "--format=rsf" {
+            assert_eq!(
+                late.1, held,
+                "an RSF run that fails part way cuts the file back to what it held"
+            );
+        } else {
+            assert!(
+                late.1.starts_with(held) && late.1.len() > 8_000_000,
+                "an arrow run that fails part way: {} bytes",
+                late.1.len()
+            );
+        }
+        for name in &names {
+            same(
+                &after(name, format, "early.arrows"),
+                &early,
+                &format!("{format} -o {name}, failing early"),
+            );
+            same(
+                &after(name, format, "late.arrows"),
+                &late,
+                &format!("{format} -o {name}, failing late"),
+            );
+            same(
+                &after(name, format, "good.arrows"),
+                &whole,
+                &format!("{format} -o {name}"),
+            );
+        }
+    }
+    // with no format an existing name that is no directory is RSF
+    assert_eq!(after("/dev/stdout", "", "late.arrows").1, held);
+    assert_eq!(after("/dev/fd/3", "", "late.arrows").1, held);
+}
+
+/// gb `args` in `dir` with descriptor 3 as the shell's `redirect` gives
+/// it (`3>> log`, `3< file`, or `3>&-` for none).
+#[cfg(unix)]
+fn with_descriptor_3(dir: &Path, redirect: &str, args: &[&str]) -> Output {
+    let line = format!("exec \"$0\" \"$@\" {redirect}");
+    gb_as("sh", dir, &[&["-c", line.as_str(), GB][..], args].concat())
+        .output()
+        .unwrap()
+}
+
+/// A descriptor is an output only when the caller passed it in for
+/// writing. A number nothing was redirected to is a file gb opened itself
+/// (or none), and one passed for reading cannot be written: both are
+/// refused as the output is made, in one line, and no file is damaged,
+/// removed or emptied.
+#[cfg(unix)]
+#[test]
+fn a_descriptor_not_passed_in_for_writing_is_refused_as_the_output_is_made() {
+    let dir = workdir("descriptor-refused");
+    ok(gb(
+        &dir,
+        &[
+            "spike",
+            "--n=1=200",
+            "--n=2=50",
+            "--format=rsf",
+            "-o",
+            "d.rsf",
+        ],
+    )
+    .output()
+    .unwrap());
+    // no `3>` on the line: the trend is not written into the output,
+    // which descriptor 3 happened to be
+    let o = with_descriptor_3(
+        &dir,
+        "3>&-",
+        &[
+            "detrend",
+            "--knot=0.2",
+            "d.rsf",
+            "dout.rsf",
+            "--trendout=/dev/fd/3",
+        ],
+    );
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(
+        !o.status.success() && err.contains("cannot create '/dev/fd/3': descriptor 3 is not"),
+        "{err}"
+    );
+    assert!(
+        !dir.join("dout.rsf").exists(),
+        "no output with the trend in it"
+    );
+    // nor is a file gb reads taken for one (an arrow stream is read
+    // through the descriptor gb opened it on). on linux /dev/fd/3 is a
+    // link to that file, so the same-file check refuses it first
+    ok(gb(&dir, &["cp", "d.rsf", "d.arrows"]).output().unwrap());
+    let held = fs::read(dir.join("d.arrows")).unwrap();
+    let o = with_descriptor_3(
+        &dir,
+        "3>&-",
+        &["cp", "d.arrows", "--format=rsf", "-o", "/dev/fd/3"],
+    );
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(
+        !o.status.success()
+            && ((err.contains("descriptor 3 is not one the caller passed in")
+                && err.contains("3>file"))
+                || err.contains("output '/dev/fd/3' is also an input")),
+        "{err}"
+    );
+    assert_eq!(
+        fs::read(dir.join("d.arrows")).unwrap(),
+        held,
+        "the input is as it was"
+    );
+    // passed for reading: refused before anything is read or written,
+    // and the file left as it was, an empty one too
+    fs::write(dir.join("empty.txt"), b"").unwrap();
+    fs::write(dir.join("full.txt"), b"keep\n").unwrap();
+    for (file, format) in [
+        ("empty.txt", "--format=rsf"),
+        ("empty.txt", "--format=arrow"),
+        ("full.txt", "--format=rsf"),
+    ] {
+        let held = fs::read(dir.join(file)).unwrap();
+        let o = with_descriptor_3(
+            &dir,
+            &format!("3< {file}"),
+            &["cp", "d.rsf", format, "-o", "/dev/fd/3"],
+        );
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success(), "{file} {format}");
+        assert_eq!(
+            err.trim_end(),
+            "cp: cannot create '/dev/fd/3': descriptor 3 is not open for writing; pass it with 3>file or 3>>file",
+            "{file} {format}"
+        );
+        assert_eq!(fs::read(dir.join(file)).unwrap(), held, "{file} {format}");
+    }
+    // passed for reading and writing, it is written
+    ok(with_descriptor_3(
+        &dir,
+        "3<> rw.rsf",
+        &["cp", "d.rsf", "--format=rsf", "-o", "/dev/fd/3"],
+    ));
+    assert_eq!(read_rsf(&dir.join("rw.rsf")).2.len(), 200 * 50);
+}
+
+/// A report (attr, disfil, in) named as a descriptor is written through
+/// it as any output is: after what the file held, with nothing emptied.
+#[cfg(unix)]
+#[test]
+fn a_report_named_as_a_descriptor_is_written_through_it() {
+    let dir = workdir("descriptor-report");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    let log = dir.join("app.log");
+    for tool in ["attr", "disfil", "in"] {
+        let plain = ok(gb(&dir, &[tool, "in.rsf"]).output().unwrap()).stdout;
+        assert!(!plain.is_empty(), "{tool}");
+        let whole = [&b"precious\n"[..], &plain].concat();
+        fs::write(&log, b"precious\n").unwrap();
+        let to = fs::OpenOptions::new().append(true).open(&log).unwrap();
+        ok(gb(&dir, &[tool, "in.rsf", "-o", "/dev/stdout"])
+            .stdout(to)
+            .output()
+            .unwrap());
+        assert_eq!(fs::read(&log).unwrap(), whole, "{tool} -o /dev/stdout");
+        fs::write(&log, b"precious\n").unwrap();
+        ok(with_descriptor_3(
+            &dir,
+            "3>> app.log",
+            &[tool, "in.rsf", "-o", "/dev/fd/3"],
+        ));
+        assert_eq!(fs::read(&log).unwrap(), whole, "{tool} -o /dev/fd/3");
     }
 }
 
@@ -2130,6 +2419,155 @@ fn a_store_of_zeros_keeps_every_chunk() {
     assert_eq!(store_samples(&dir, "z.zarr"), vec![0.0; N1 * N2]);
 }
 
+/// A store of float32 zstd chunks as zarr-python writes its metadata,
+/// with no chunk stored (they read as zeros): `shape` in `chunk`s,
+/// slowest axis first.
+fn zstd_store(dir: &Path, name: &str, shape: [u64; 3], chunk: [u64; 3]) {
+    fs::create_dir(dir.join(name)).unwrap();
+    let json = format!(
+        r#"{{"zarr_format": 3, "node_type": "array", "shape": {shape:?}, "data_type": "float32",
+            "chunk_grid": {{"name": "regular", "configuration": {{"chunk_shape": {chunk:?}}}}},
+            "chunk_key_encoding": {{"name": "default", "configuration": {{"separator": "/"}}}},
+            "fill_value": 0.0,
+            "codecs": [{{"name": "bytes", "configuration": {{"endian": "little"}}}},
+                       {{"name": "zstd", "configuration": {{"level": 0, "checksum": false}}}}],
+            "attributes": {{}}}}"#
+    );
+    fs::write(dir.join(name).join("zarr.json"), json).unwrap();
+}
+
+/// A compressed store is decoded a whole chunk at a time, so a read of
+/// it takes a row of chunks at the least, and a store whose row of
+/// chunks is past --mem is refused as it opens, before any output.
+#[test]
+fn a_compressed_store_whose_row_of_chunks_is_past_mem_is_refused_before_any_output() {
+    // 8 x 6 x 5 floats in chunks of 2 x 3 x 5: a row of chunks is
+    // 2 x 6 x 5 floats, 240 bytes, and --mem=2e-7 is 214
+    let dir = workdir("store_row_of_chunks");
+    zstd_store(&dir, "z.zarr", [8, 6, 5], [2, 3, 5]);
+    fs::write(dir.join("out.rsf"), b"keep me").unwrap();
+    // refused, an existing output left as it was, and --mem named where
+    // one was given
+    let refused = |o: Output, what: &str, mem: bool| {
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(1), "{what}: {err}");
+        assert!(err.contains("the array is compressed, so a read decodes whole chunks, a row of them at the least"), "{what}: {err}");
+        let advice = if mem {
+            "GB budget; give a larger --mem (gigabytes), or rewrite the store"
+        } else {
+            "GB budget, the default (70 percent of the tightest memory limit); rewrite the store"
+        };
+        assert!(
+            err.contains(advice) && err.contains("--mem") == mem,
+            "{what}: {err}"
+        );
+        assert_eq!(fs::read(dir.join("out.rsf")).unwrap(), b"keep me", "{what}");
+    };
+    // every tool that takes --mem, however it opens its input
+    for tool in [
+        &["smooth", "--rect=1=2"][..],
+        &["transp"],
+        &["detrend", "--knot=2", "--trendout=t.rsf"],
+        &["winselect", "--keep=0.5"],
+    ] {
+        let o = gb(&dir, &[tool, &["--mem=2e-7", "z.zarr", "out.rsf"]].concat())
+            .output()
+            .unwrap();
+        assert!(
+            String::from_utf8_lossy(&o.stderr).contains("(2 samples along axis 3, the slowest,"),
+            "{tool:?}"
+        );
+        refused(o, tool[0], true);
+    }
+    assert!(!dir.join("t.rsf").exists());
+    // a chain's --mem also holds the stores its steps read beside the
+    // input, a block at a time: matchfilter's --green and the plane-wave
+    // tools' --dip
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    for step in [
+        &["matchfilter", "--green=z.zarr"][..],
+        &["pwd", "--dip=z.zarr"],
+        &["pwsmooth", "--dip=z.zarr"],
+    ] {
+        let o = gb(
+            &dir,
+            &[
+                &["chain", "--mem=2e-7", "in.rsf", "out.rsf", "--"][..],
+                step,
+            ]
+            .concat(),
+        )
+        .output()
+        .unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(
+            err.contains(&format!("chain: {}: z.zarr:", step[0]))
+                && err.contains("more than the 0.000000199 GB budget"),
+            "{step:?}: {err}"
+        );
+        refused(o, step[0], true);
+    }
+    // winselect opens a store a second time, for the windows it keeps
+    ok(gb(
+        &dir,
+        &["winselect", "--keep=0.5", "--mem=1", "z.zarr", "w.rsf"],
+    )
+    .output()
+    .unwrap());
+    let kept = read_rsf(&dir.join("w.rsf")).2;
+    assert!(
+        !kept.is_empty() && kept.len().is_multiple_of(6 * 5) && kept.iter().all(|&x| x == 0.0),
+        "{} samples",
+        kept.len()
+    );
+    // enough --mem reads it, and a tool with none reads it on its default budget
+    ok(gb(&dir, &["transp", "--mem=1", "z.zarr", "t.rsf"])
+        .output()
+        .unwrap());
+    ok(gb(&dir, &["cp", "z.zarr", "c.rsf"]).output().unwrap());
+    assert_eq!(read_rsf(&dir.join("c.rsf")).2, vec![0.0; 8 * 6 * 5]);
+    // a row of chunks no machine holds (8e14 bytes) is past that budget
+    // too, which no option of cp raises, nor a tool's that was given none
+    zstd_store(
+        &dir,
+        "huge.zarr",
+        [8, 10_000_000, 10_000_000],
+        [2, 5_000_000, 5_000_000],
+    );
+    refused(
+        gb(&dir, &["cp", "huge.zarr", "out.rsf"]).output().unwrap(),
+        "cp",
+        false,
+    );
+    refused(
+        gb(&dir, &["transp", "huge.zarr", "out.rsf"])
+            .output()
+            .unwrap(),
+        "transp with no --mem",
+        false,
+    );
+    // gb in reads no sample, and says what any store is, however large
+    let o = ok(gb(&dir, &["in", "huge.zarr"]).output().unwrap());
+    assert!(
+        String::from_utf8_lossy(&o.stdout).contains("n3=8"),
+        "{}",
+        String::from_utf8_lossy(&o.stdout)
+    );
+    // (one chunk of 9.6e18 bytes, past what a program can address)
+    zstd_store(
+        &dir,
+        "past.zarr",
+        [2, 2_000_000_000, 600_000_000],
+        [2, 2_000_000_000, 600_000_000],
+    );
+    let o = ok(gb(&dir, &["in", "past.zarr"]).output().unwrap());
+    assert!(
+        String::from_utf8_lossy(&o.stdout).contains("n3=2"),
+        "{}",
+        String::from_utf8_lossy(&o.stdout)
+    );
+}
+
 #[test]
 fn a_store_missing_a_chunk_its_writer_stored_is_read_with_a_note() {
     // a chunk never written holds the fill value, as zarr has it, but gb
@@ -2950,6 +3388,28 @@ fn format_rsf_to_a_terminal_is_refused() {
     );
 }
 
+/// Standard output named as a file (`-o /dev/stdout`) is standard output:
+/// refused on a terminal, in words for someone who did name an output.
+#[cfg(unix)]
+#[test]
+fn standard_output_by_its_name_is_refused_on_a_terminal() {
+    let dir = workdir("tty-named");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    for format in ["--format=rsf", "--format=arrow"] {
+        let (ok, shown) = on_a_terminal(&dir, &["transp", format, "in.rsf", "-o", "/dev/stdout"]);
+        let shown_text = String::from_utf8_lossy(&shown);
+        assert!(!ok, "gb should refuse a terminal:\n{shown_text}");
+        assert!(
+            shown_text.contains("'/dev/stdout' is standard output, which is a terminal"),
+            "{format}:\n{shown_text}"
+        );
+        assert!(
+            !shown_text.contains("name the output") && !shown_text.contains("n1="),
+            "{format}:\n{shown_text}"
+        );
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn arrow_to_a_terminal_is_refused() {
@@ -3000,6 +3460,68 @@ fn in_describes_a_store_and_an_arrow_file_from_their_header() {
         j.contains("\"in\":null") && j.contains("\"keys\":{\"shot\":\"7\"}"),
         "{j}"
     );
+}
+
+/// gb in reads a pipe on its standard input to its end, so the program
+/// writing a binary far past a pipe's buffer finishes (issue #583): 8 MB
+/// after the header, where gb in was done after its first 64 KiB.
+#[test]
+fn in_reads_a_pipe_to_its_end_so_its_writer_finishes() {
+    let dir = workdir("in_pipe");
+    let n = 2_000_000;
+    let mut bytes =
+        format!("n1={n}\nesize=4\ndata_format=\"native_float\"\nin=\"stdin\"\n\n").into_bytes();
+    bytes.extend_from_slice(SEP);
+    bytes.resize(bytes.len() + 4 * n, 0);
+    let mut child = gb(&dir, &["in"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let wrote = stdin.write_all(&bytes);
+    drop(stdin);
+    let o = child.wait_with_output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(wrote.is_ok(), "{wrote:?}: {err}");
+    assert!(o.status.success(), "{err}");
+    assert!(
+        String::from_utf8_lossy(&o.stdout).contains("n1=2000000"),
+        "{err}"
+    );
+}
+
+/// An arrow stream on gb in's standard input is refused by name at any
+/// length: one past 1 MiB was refused as a header over the cap, before
+/// its marker was looked at.
+#[test]
+fn in_names_an_arrow_stream_on_its_standard_input_at_any_length() {
+    let dir = workdir("in_arrow_stdin");
+    for n in ["100", "400000"] {
+        let arrow = ok(gb(&dir, &["spike", &format!("--n=1={n}")])
+            .output()
+            .unwrap())
+        .stdout;
+        assert_eq!(&arrow[..4], &[0xff; 4]);
+        let mut child = gb(&dir, &["in"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        // gb in stops reading once it refuses, so the write may break
+        let _ = stdin.write_all(&arrow);
+        drop(stdin);
+        let o = child.wait_with_output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success(), "{n} samples: {err}");
+        assert!(
+            err.contains("'stdin' is an arrow stream"),
+            "{n} samples: {err}"
+        );
+    }
 }
 
 #[test]

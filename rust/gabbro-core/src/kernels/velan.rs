@@ -8,6 +8,7 @@
 
 use std::num::NonZeroUsize;
 
+use itertools::izip;
 use multiversion::multiversion;
 use rayon::prelude::*;
 
@@ -69,6 +70,7 @@ impl Scan {
         // a window past the axis is clipped to the whole axis, as one that
         // reaches just to its ends is
         let rect = self.v.rect.get().min(n1);
+        assert!(data.len().is_multiple_of(n1 * n2), "a partial gather");
         let mut out = vec![T::zero(); data.len() / (n1 * n2) * nv * n1];
         // the gathers in parallel, each one's panel as on one thread
         out.par_chunks_exact_mut(nv * n1)
@@ -101,6 +103,11 @@ fn moveout<T: Real>(scan: &Scan, gather: &[T], v: f64, scale: f64, w: &mut Work)
 #[inline(always)]
 fn moveout_plain<T: Real>(scan: &Scan, gather: &[T], v: f64, scale: f64, w: &mut Work) {
     let (n1, o1, d1) = (scan.n1, scan.o1, scan.d1.get());
+    assert_eq!(
+        gather.len(),
+        n1 * scan.offsets.len(),
+        "a gather of another count of traces than offsets"
+    );
     w.stk.fill(0.0);
     w.nrg.fill(0.0);
     for (trace, &x) in gather.chunks_exact(n1).zip(&scan.offsets) {
@@ -199,24 +206,33 @@ impl Work {
     /// forward from each block's start, back from its end, the axis end
     /// closing the last block.
     fn block_sums(&mut self) {
-        let (n1, len) = (self.stk.len(), self.len);
-        let (stk, nrg) = (&self.stk, &self.nrg);
-        let mut b = 0;
-        while b < n1 {
-            let e = (b + len).min(n1);
-            self.hx[b] = stk[b] * stk[b];
-            self.hy[b] = nrg[b];
-            for i in b + 1..e {
-                self.hx[i] = self.hx[i - 1] + stk[i] * stk[i];
-                self.hy[i] = self.hy[i - 1] + nrg[i];
+        let len = self.len;
+        let blocks = izip!(
+            self.hx.chunks_mut(len),
+            self.hy.chunks_mut(len),
+            self.tx.chunks_mut(len),
+            self.ty.chunks_mut(len),
+            self.stk.chunks(len),
+            self.nrg.chunks(len)
+        );
+        for (hx, hy, tx, ty, stk, nrg) in blocks {
+            // each sum starts from its first term, not from 0.0, which
+            // would turn a -0.0 into 0.0
+            let (mut x, mut y) = (stk[0] * stk[0], nrg[0]);
+            (hx[0], hy[0]) = (x, y);
+            for (h, g, &s, &n) in izip!(&mut hx[1..], &mut hy[1..], &stk[1..], &nrg[1..]) {
+                x += s * s;
+                y += n;
+                (*h, *g) = (x, y);
             }
-            self.tx[e - 1] = stk[e - 1] * stk[e - 1];
-            self.ty[e - 1] = nrg[e - 1];
-            for i in (b..e - 1).rev() {
-                self.tx[i] = self.tx[i + 1] + stk[i] * stk[i];
-                self.ty[i] = self.ty[i + 1] + nrg[i];
+            let e = stk.len() - 1;
+            (x, y) = (stk[e] * stk[e], nrg[e]);
+            (tx[e], ty[e]) = (x, y);
+            for (t, u, &s, &n) in izip!(&mut tx[..e], &mut ty[..e], &stk[..e], &nrg[..e]).rev() {
+                x += s * s;
+                y += n;
+                (*t, *u) = (x, y);
             }
-            b = e;
         }
     }
 

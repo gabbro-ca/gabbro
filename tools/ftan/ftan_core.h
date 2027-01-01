@@ -91,6 +91,17 @@ static inline void ftan_fft(ftan_cpx *x, int n, int sign)
     }
 }
 
+/* the sample index v, truncated as a cast truncates, held to lo..hi
+ * while it is a double: nan takes lo, and no value past int is
+ * converted (C11 6.3.1.4). a lag of a far station, a slow vmin= or a
+ * fine d1 is past every sample, and is read as the end it passes */
+static inline int ftan_index(double v, int lo, int hi)
+{
+    if (!(v > (double)lo)) return lo;
+    if (!(v < (double)hi)) return hi;
+    return (int)v;
+}
+
 static inline int ftan_next_pow2(int n)
 {
     int p = 1;
@@ -193,7 +204,7 @@ static inline ftan_meas ftan_measure_win(const ftan_cpx *band, int n, double dt,
     }
     if (tb < 0) return m;
 
-    gap = (int)(2.0 / dt);
+    gap = ftan_index(2.0 / dt, 0, n);
     if (!after)
         for (t = 0; t < tlo - gap; t++) { rms += band[t].r * band[t].r; nn++; }
     for (t = thi + gap; t < n; t++)  { rms += band[t].r * band[t].r; nn++; }
@@ -228,8 +239,8 @@ static inline ftan_meas ftan_measure(const ftan_cpx *band, int n, double dt, dou
                                      double fk, double vmin, double vmax, double snrmin,
                                      double phi0, double tref, int after)
 {
-    ftan_meas m = ftan_measure_win(band, n, dt, (int)(r / vmax / dt), (int)(r / vmin / dt),
-                                   fk, snrmin, phi0, tref, after);
+    ftan_meas m = ftan_measure_win(band, n, dt, ftan_index(r / vmax / dt, 0, n),
+                                   ftan_index(r / vmin / dt, 0, n), fk, snrmin, phi0, tref, after);
 
     if (m.tg >= 0.0 && m.tp <= 0.0) m.tg = m.tp = -1.0;
     return m;
@@ -403,8 +414,8 @@ static inline void ftan_src_band(ftan_src *s, ftan_work *w, int rcv, double dt,
         s->use[rcv] = 1;
         return;
     }
-    tlo = (int)(r / vmax / dt);
-    thi = (int)(r / vmin / dt);
+    tlo = ftan_index(r / vmax / dt, 0, n);
+    thi = ftan_index(r / vmin / dt, 0, n);
     if (thi >= n) thi = n - 1;
     ftan_band_from(w, s->sp + (size_t)rcv * (size_t)s->nfft, dt, fk, bw);
     memcpy(bp, w->band, (size_t)n * sizeof *bp);
@@ -451,7 +462,7 @@ static inline int ftan_src_stack(const ftan_src *s, int i, const int *nb, int nn
         if (s->use[j] < 0 || rr[j] < rmin_nb) continue;
         if (q >= 0 && hypot(sx[j] - sx[i], sy[j] - sy[i]) > R) continue;
         del = tm[j] - tm[i];
-        ns  = (int)floor(del / dt + 0.5);
+        ns  = ftan_index(floor(del / dt + 0.5), -n, n);
         ph  = 2.0 * FTAN_PI * fk * (del - ns * dt);
         cr  = cos(ph);
         si  = sin(ph);

@@ -372,6 +372,10 @@ impl Transform {
     /// gather, which loses none). Each panel is its gather's alone, so
     /// the bytes do not depend on the thread count.
     pub fn panels<T: Real>(&self, data: &[T]) -> (Vec<T>, usize) {
+        assert!(
+            data.len().is_multiple_of(self.n1 * self.n2),
+            "a partial gather"
+        );
         let ng = data.len() / (self.n1 * self.n2);
         let mut out = vec![T::zero(); ng * self.panel()];
         let fewest = data
@@ -391,6 +395,8 @@ impl Transform {
     fn one<T: Real>(&self, gather: &[T], row: &Row, out: &mut [T]) -> usize {
         let Band { kmin, nk, df, .. } = self.band;
         let nkeep = row.keep.len();
+        assert_eq!(gather.len(), self.n1 * self.n2, "a partial gather");
+        assert_eq!(out.len(), self.panel(), "a panel of another size");
         let traces: Vec<&[T]> = gather.chunks_exact(self.n1).collect();
         // the band spectra frequency by frequency, the kept traces along
         // each, so a frequency's sum reads one row

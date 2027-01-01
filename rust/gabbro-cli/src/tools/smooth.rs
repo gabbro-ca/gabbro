@@ -29,8 +29,9 @@ pub struct Args {
     /// apply the whole smoothing this many times [default: 1]
     #[arg(long, value_parser = cli::count)]
     pub repeat: Option<NonZeroUsize>,
-    /// gigabytes to hold when smoothing along a slower axis needs the whole input [default: 70 percent of the
-    /// tightest of the cgroup, SLURM, and node limits]
+    /// gigabytes to hold when smoothing along a slower axis needs the whole input; a read of a compressed
+    /// zarr input, a row of chunks, is held to it too [default: 70 percent of the tightest of the cgroup,
+    /// SLURM, and node limits]
     #[arg(long)]
     pub mem: Option<f64>,
     #[command(flatten)]

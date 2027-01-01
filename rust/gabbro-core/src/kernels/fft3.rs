@@ -306,8 +306,18 @@ impl Planned {
 
     /// Whole slabs `input` to their transforms in `out` (`slab_out` a
     /// slab), every line in parallel.
+    ///
+    /// # Panics
+    ///
+    /// If `input` holds a partial slab, or `out` is not a slab out for each in.
     pub fn slabs<T: Real>(&self, plan: &ComplexFft, input: &[Complex<T>], out: &mut [Complex<T>]) {
         let (below, nin, nfft) = (self.below, self.nin, self.nfft);
+        assert!(input.len().is_multiple_of(self.slab_in()), "a partial slab");
+        assert_eq!(
+            out.len(),
+            input.len() / self.slab_in() * self.slab_out(),
+            "an output of another count of slabs than the input"
+        );
         let narrow = |c: Complex<f64>| Complex::new(T::of_f64(c.re), T::of_f64(c.im));
         // lines in order, one after another: axis 1's are already
         let mut gathered = if below > 1 {
@@ -347,10 +357,10 @@ impl Planned {
             // slab s holds sample j of the slab's every line
             out.par_chunks_mut(below).enumerate().for_each(|(r, row)| {
                 let (s, j) = (r / nfft, r % nfft);
-                let g = &gathered[s * below * nfft..];
+                let g = &gathered[s * below * nfft..][..below * nfft];
                 row.iter_mut()
-                    .enumerate()
-                    .for_each(|(b, o)| *o = g[b * nfft + j]);
+                    .zip(g.chunks_exact(nfft))
+                    .for_each(|(o, line)| *o = line[j]);
             });
         }
     }

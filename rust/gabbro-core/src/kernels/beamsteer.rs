@@ -249,6 +249,7 @@ impl Steer {
     /// The panel of each window of `data` (windows one after another),
     /// each rounded once to the data's type.
     pub fn panels<T: Real>(&self, data: &[T]) -> Vec<T> {
+        assert!(data.len().is_multiple_of(self.window()), "a partial window");
         let mut out = Vec::with_capacity(data.len() / self.window() * self.panel());
         let mut p = vec![0.0; self.panel()];
         let mut spec = vec![Complex::new(0.0, 0.0); self.rel.len() * self.nk];
@@ -263,6 +264,7 @@ impl Steer {
     /// The panels of every window of `data` summed into one, in double,
     /// and rounded once to the data's type.
     pub fn stacked<T: Real>(&self, data: &[T]) -> Vec<T> {
+        assert!(data.len().is_multiple_of(self.window()), "a partial window");
         let mut p = vec![0.0; self.panel()];
         let mut spec = vec![Complex::new(0.0, 0.0); self.rel.len() * self.nk];
         for win in data.chunks_exact(self.window()) {

@@ -53,7 +53,7 @@ int gb_tool_histogram(int argc, char **argv)
     int32_t  *cnt  = NULL;
     gb_axis   oax;
     char      b1[GB_NUM_MAX], b2[GB_NUM_MAX];
-    double    lo, hi, width;
+    double    lo, hi, width, q;
     int64_t   total, i, dropped, nnan;
     int       nbin, k, dbl;
     ssize_t   got;
@@ -167,6 +167,16 @@ int gb_tool_histogram(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    /* a range of a few denormals over many bins gives a width of 0,
+     * and every value then a bin of inf or nan */
+    if (!(width > 0.0)) {
+        fprintf(stderr, "histogram: the range %s to %s is too narrow for "
+                "n1=%d bins: their width is 0 in a double; give min= and "
+                "max= further apart, or fewer bins\n", num(b1, lo),
+                num(b2, hi), nbin);
+        rc = 1;
+        goto done;
+    }
 
     dropped = 0;
     for (i = 0; i < total; i++) {
@@ -177,8 +187,9 @@ int gb_tool_histogram(int argc, char **argv)
             dropped++;
             continue;
         }
-        k = (int)((v - lo) / width);
-        if (k >= nbin) k = nbin - 1;    /* the top bin is closed */
+        /* the top bin is closed; the bin is cut there while a double */
+        q = (v - lo) / width;
+        k = q < (double)nbin ? (int)q : nbin - 1;
         if (cnt[k] == INT32_MAX) {
             fprintf(stderr, "histogram: bin %d holds more than %ld values, "
                     "more than its int32 count holds; give more bins or "

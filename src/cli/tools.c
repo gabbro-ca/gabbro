@@ -2569,6 +2569,10 @@ static const char desc_fbpick[] =
     "running median holds its ends, and a trace of no pick takes its\n"
     "side's medians interpolated by trace.\n"
     "\n"
+    "The times pre=, post=, rpre=, rpost=, cpre=, cpost=, maxlag=,\n"
+    "snrwin= and gap= are each from 0 to the trace's length, n1 d1, and\n"
+    "t0= is finite.\n"
+    "\n"
     "The output is a table of n1 = 3 (time, the correlation, the SNR;\n"
     "fbpick_columns) per trace, zero where no pick is kept, the axes\n"
     "beyond 1 the input's. A weak arrival is picked better on a stack of\n"
@@ -2799,8 +2803,10 @@ static const char desc_filter[] =
     "A piecewise-linear response has no exponential decay, since each\n"
     "break leaves a tail falling as 1/t^2 on the time scale 1/df of the\n"
     "narrowest interval, so L is 16/df and never less than n, and the\n"
-    "result is the linear convolution to a residue under a thousandth\n"
-    "of the output's rms. A trace that starts or ends away from zero still has an\n"
+    "result is the linear convolution to a residue of about a thousandth\n"
+    "of the output's rms for a response that falls off below Nyquist,\n"
+    "and up to about a hundredth for one that is large near Nyquist,\n"
+    "whose tail is the slowest to decay. A trace that starts or ends away from zero still has an\n"
     "edge transient from its truncation; detrend or taper first for\n"
     "that. pad=n, the default, keeps the circular product. The whole\n"
     "input is held in memory. Float or double data; run dd first for\n"
@@ -3761,7 +3767,10 @@ static const char desc_in[] =
     "the free keys under \"keys\" and the history lines under \"history\".\n"
     "Describing a store needs a python3 with numpy and zarr on PATH;\n"
     "rsf files need nothing. Only the header is read; the binary is\n"
-    "measured, never loaded. Every file named is reported on, in\n"
+    "measured, never loaded. A header on a pipe is followed by reading\n"
+    "the rest of the pipe, dropped, before the exit, so the program\n"
+    "writing it finishes instead of being stopped by SIGPIPE, and a\n"
+    "pipeline under pipefail keeps its status of 0. Every file named is reported on, in\n"
     "order, the one -i (input=) names first when it is given beside\n"
     "others, as text on the standard output, or in the file output=\n"
     "(out=, -o) names.\n";
@@ -5299,7 +5308,8 @@ static const gb_param params_pickclean[] = {
       "magnitude is dropped (0: none)", NULL, NULL },
     { "span",     "float", "8 bins",
       "the band in frequency of the slope's line and of the running "
-      "median", NULL, NULL },
+      "median, a positive number or inf for the whole curve (the "
+      "manual's Frequency and span says how to choose it)", NULL, NULL },
     { "airmin",   "float", NULL,
       "the lowest velocity of the air wave's band; given with "
       "airmax=", NULL, NULL },
@@ -5373,7 +5383,25 @@ static const char desc_pickclean[] =
     "came from is the check on them. Frequency is in the units of axis 1,\n"
     "velocity in the curve's, and dx= and aperture= in the velocity's unit\n"
     "of length. Float or double data; the output keeps the type. One curve\n"
-    "is held at a time.\n";
+    "is held at a time.\n"
+    "\n"
+    "## Frequency and span\n"
+    "\n"
+    "Axis 1 must be finite: o1, d1 and the last bin, o1 + (n1 - 1) d1,\n"
+    "finite and d1 above 0, or the curve is refused, since its picks would\n"
+    "have no frequency. span= is a band of that frequency, in the units of\n"
+    "axis 1, a positive number or inf for the whole curve (0, a negative\n"
+    "value and nan are refused). It sets how local the rules are: the\n"
+    "slope of 2 is the line through the picks within span=/2 of a pick,\n"
+    "the running median of 4 takes span= over the median step as its\n"
+    "count of picks, and nlo= and nhi= default to one and three spans. A\n"
+    "few bins, as the default of 8, follow a curve's bends; a span wider\n"
+    "than a bend averages the slope across it. A span of twice the curve's\n"
+    "width or more, inf among them, takes all of it: the slope is one line\n"
+    "through every pick, nlo= and nhi= by default find no pick above, and\n"
+    "a window of 2n - 1 picks or more, for a curve of n, holds both ends\n"
+    "at every pick, so its median is that of 2n - 1, and the window is cut\n"
+    "there however wide the span.\n";
 static const char *const usage_pickclean[] = {
     "" GB_CLI_PREFIX "pickclean [fmin=... fmax=...] [dx=... alias=1] [aperture=... lfac=1] [fturn=... rise=0.05] [flat=...] [airmin=... airmax=... airfmin=... airfmax=...] [normal=y ntol=0.03 nlo=... nhi=...] [dev=...] [jump=...] [span=...] [nmin=1] curve.rsf clean.rsf",
     "" GB_CLI_PREFIX "pickpanel method=ridge < panel.rsf | " GB_CLI_PREFIX "pickclean dx=10 aperture=290 jump=0.12 > clean.rsf",
@@ -5878,7 +5906,9 @@ static const gb_param params_pickpanel[] = {
       "the highest velocity searched, in axis-2 units", NULL, NULL },
     { "qout",   "string", NULL,
       "where to write the panel value at every pick: the panel's "
-      "type, the curve's axes", NULL, "out" },
+      "type, the curve's axes; under method=ridge a bridged bin off "
+      "the path takes the nearest finite sample to its velocity, "
+      "and nan when the bin holds none", NULL, "out" },
     { "refout", "string", NULL,
       "where to write the curve as (frequency, velocity) pairs, the "
       "ref= of pickdisp, ftan and eikonal: the panel's type, n1 = "
@@ -5927,7 +5957,9 @@ static const gb_param params_pickpanel[] = {
     { "hwout",  "string", NULL,
       "method=ridge: where to write the half-width at half height "
       "at every pick, in axis-2 units, the panel's resolution and "
-      "not an error; the curve's layout", NULL, "out" },
+      "not an error; the curve's layout; a bridged bin off the path "
+      "takes it about the nearest finite sample to its velocity, "
+      "and nan when the bin holds none", NULL, "out" },
     { "gapout", "string", NULL,
       "method=ridge: where to write 1 at a bridged bin and 0 "
       "elsewhere; float, the curve's layout", NULL, "out" },
@@ -5985,6 +6017,14 @@ static const char desc_pickpanel[] =
     "first. hwout= writes the half-width at half height at every pick,\n"
     "the panel's resolution there and not an error; gapout= is 1 at a\n"
     "bridged bin.\n"
+    "\n"
+    "A panel sample that is not finite (nan or inf) is left out: it is\n"
+    "never a bin's maximum, under method=ridge never a state or the seed,\n"
+    "and it is left out of the bin's median and passed over where a state\n"
+    "is compared with its neighbours (docs/specs/panel-ridge-v1.md sect.\n"
+    "3 item 7). stderr counts such samples and names the first in file\n"
+    "order: \"pickpanel: 1 panel sample is not finite and was left out (bin\n"
+    "2, velocity index 40, of panel 0)\".\n"
     "\n"
     "Neither picker claims optimality, and they have not been compared\n"
     "with each other (ADR 0055 note 1): read the curve against the panel\n"
@@ -7510,7 +7550,9 @@ static const gb_param params_spray[] = {
 static const char desc_spray[] =
     "Every value is copied n times along the new axis. The axes\n"
     "from axis= up move up by one, and epoch<i>, coord<i>, and the\n"
-    "axis coord_<name>_axis names move with them. Along axis 1\n"
+    "axis coord_<name>_axis names move with them; one naming an\n"
+    "axis past the last moves up too, so it names no axis of the\n"
+    "output either (issue #653). Along axis 1\n"
     "the rows of a header table move to axis 2, each repeated n\n"
     "times, so their names key1=, key2=, ... are dropped, and one\n"
     "line on stderr says so (issue #483). Works on any element\n"
@@ -8129,16 +8171,22 @@ static const gb_param params_ttfield[] = {
       "change of velocity lies that close to a station", NULL, NULL },
     { "fine",     "float",  "0",
       "the near-field box's spacing in metres; 0 starts on the cube "
-      "alone", NULL, NULL },
+      "alone; a station whose box doubles cannot hold, its spacing "
+      "rounding to 0 at the station's coordinates or a node past "
+      "the largest double, is refused and named; the box's (2 boxh "
+      "+ 1)^2 (boxup + boxdown + 1) nodes are at most 2147483647, "
+      "the heap the cube's are held to, and must fit mem=", NULL, NULL },
     { "boxh",     "int",    "50",
-      "with fine=, the box's half width in fine spacings", NULL, NULL },
+      "with fine=, the box's half width in fine spacings; 2 boxh + "
+      "1 nodes across, at most 2147483647", NULL, NULL },
     { "boxup",    "int",    "10",
       "with fine=, the box's extent above the station in fine "
       "spacings; ground above the box brings the coarse march's "
-      "start in, so let it reach the air", NULL, NULL },
+      "start in, so let it reach the air; boxup + boxdown + 1 nodes "
+      "down, at most 2147483647", NULL, NULL },
     { "boxdown",  "int",    "60",
       "with fine=, the box's extent below the station in fine "
-      "spacings", NULL, NULL },
+      "spacings; boxup + boxdown + 1 nodes down, at most 2147483647", NULL, NULL },
     { "r0f",      "float",  "3",
       "with fine=, the box's straight-ray start in fine spacings, "
       "raised as r0= is", NULL, NULL },
@@ -8163,7 +8211,7 @@ static const char desc_ttfield[] =
     "The first step of locating earthquakes in a 3D model\n"
     "(docs/specs/earthquake-location-v1.md). The input is a velocity cube\n"
     "in m/s: depth on axis 1, increasing down, x on axis 2 and y on axis 3,\n"
-    "in metres, every spacing positive. A node is air when its velocity is\n"
+    "in metres, every spacing positive and finite. A node is air when its velocity is\n"
     "not finite or at most air= (default 0), and the rest is ground: the\n"
     "topography is the shallowest ground node of each column. stations= is\n"
     "float or double, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =\n"
@@ -8916,7 +8964,15 @@ static const char desc_winselect[] =
     "one more window after than before for an even one. A window is\n"
     "thus judged against its own hour rather than the whole input: the\n"
     "level then applies to that ratio, and a quiet hour keeps every\n"
-    "window while a noisy one may keep none. rmsout= writes the\n"
+    "window while a noisy one may keep none. A window holding a sample\n"
+    "that is not finite (nan or inf) has a nan statistic under either\n"
+    "stat (nan in rmsout=): it is never kept, it is left out of the level\n"
+    "and of its neighbours' long-term averages, and stderr counts such\n"
+    "windows. The squares of a double window past the range of double\n"
+    "are summed again scaled by its largest magnitude, and so is a\n"
+    "long-term average whose sum passes it, scaled by the largest rms of\n"
+    "its windows: only a sample that is not finite leaves a window out,\n"
+    "and a window of finite rms never ranks 0. rmsout= writes the\n"
     "statistic the selection used, rms or ratio, one per window in\n"
     "input order, before any refusal, so the diagnostic outlives a run\n"
     "that keeps nothing; keeping nothing is refused. An axis beyond 3 with\n"
@@ -8976,7 +9032,10 @@ static const char *const refs_winselect[] = {
 static const gb_param params_zerocross[] = {
     { "recs",      "string", NULL,
       "station coordinates: float or double, n1 = 2 (x, y in "
-      "metres), n2 = receivers; must be given", NULL, "in" },
+      "metres), n2 = receivers; must be given; a pair whose "
+      "distance r, 2 pi fmax= r or r over d1 passes half the "
+      "largest float, about 1.7e38, is refused unless dmax= leaves "
+      "it out", NULL, "in" },
     { "block",     "string", "ZZ where the list names it, the only block of a volume of one block, else 0",
       "the block, by its name in xcorr_blocks= or by index; a "
       "volume of several blocks, none of them ZZ, needs block= and "
@@ -9098,8 +9157,9 @@ static const char desc_zerocross[] =
     "type=float and zerocross, to the byte. recs= is float or double, read\n"
     "in its own type: the distances are double either way, and pairout=\n"
     "holds the coordinates as float. Run dd first for anything else.\n"
-    "Changed 2026-12-14 15:23 MST (issue #489): a double recs= was\n"
-    "refused.\n";
+    "The lag interval d1 is a normal binary32 number, 2^-126 to below\n"
+    "2^128 s. Changed 2026-12-14 15:23 MST (issue #489): a double recs=\n"
+    "was refused.\n";
 static const char *const usage_zerocross[] = {
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf [block=ZZ] [kernel=...] [fold=...] [fmin=0.05] [fmax=2] [dmin=0] [dmax=...] [ncross=58] [nbranch=40] [smin=2] [kmin=0] [kmax=0] [curvesout=...] [pairout=...] c.rsf dots.rsf",
     "" GB_CLI_PREFIX "zerocross recs=recs.rsf fmin=0.7 fmax=1.2 dmin=1223 dmax=4892 nbranch=60 kmin=-5 kmax=5 vmin=10 v0min=400 pad=2048 t0half=y t0mute=2 curvesout=curves.rsf pairout=pairs.rsf out=dots.rsf < c.rsf",

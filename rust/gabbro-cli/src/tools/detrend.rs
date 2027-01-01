@@ -72,8 +72,8 @@ pub struct Args {
     #[arg(long, value_name = "FILE")]
     pub trendout: Option<PathBuf>,
     /// gigabytes the tool may hold at once, which sets how many traces it detrends in parallel (each thread holds
-    /// a scratch set of a few trace copies) [default: 70 percent of the tightest of the cgroup, SLURM, and node
-    /// limits]
+    /// a scratch set of a few trace copies); a read of a compressed zarr input, a row of chunks, is held to it
+    /// too [default: 70 percent of the tightest of the cgroup, SLURM, and node limits]
     #[arg(long)]
     pub mem: Option<f64>,
     #[command(flatten)]
@@ -153,7 +153,7 @@ impl ToolArgs for Args {
         params.check()?;
         let budget = self.budget()?;
         let (inputs, output) = self.common.files(1)?;
-        let mut inp = Reader::open(inputs[0].as_deref())?;
+        let mut inp = Reader::open_within(inputs[0].as_deref(), Some(budget))?;
         for note in inp.notes() {
             eprintln!("detrend: {note}");
         }
