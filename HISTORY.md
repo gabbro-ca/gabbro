@@ -131,9 +131,18 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `982845ca` (2027-01-01) Merge main into hdf5-reader: main at 00fb6ccf (#752); HISTORY keeps both sides
+- `4e1d97ab` (2026-12-30) Merge fix-five-followups: pickpanel, winselect, ttfield and zerocross: four places where a sample that is not finite or a number near its type's top gave a wrong number or an overflow, and the guided picker's spec (#752)
 - `7d2c807d7` (2026-12-30) The level 5 MAT-file spec is read against MathWorks' MAT-File Format document: no layout differs
 - `417b7aa8f` (2026-12-30) gabbro.io.mat5 reads MATLAB level 5 MAT-files from python: numbers, logicals, text, cell arrays and structs
 - `eacee2de6` (2026-12-30) convert reads HDF5 of the first file layout, MATLAB 7.3 MAT-files among them, with a reader of gabbro's own
+- `0a637c9c4` (2026-12-29) ttfield: a near-field box of more nodes than the marcher's heap indexes is refused, and the memory line names the box where it is the cause
+- `c4acf7c54` (2026-12-29) zerocross: a pair whose distance, 2 pi fmax= r or r over d1 passes half the largest float is refused, so no velocity of it is inf
+- `75ac5fdf9` (2026-12-29) pickpanel: the guided maximum's spec says what a sample that is not finite does, as the code does it
+- `e7513492b` (2026-12-29) zerocross: a station pair farther apart than the largest float is refused unless dmax= leaves it out
+- `6ef2552a6` (2026-12-29) ttfield: a near-field box past 2147483647 nodes on an axis is refused, and its bytes are held to mem= in double
+- `9a0b847a2` (2026-12-29) winselect: a long-term average past the range of double is summed again scaled, so a window of finite rms never ranks 0
+- `8361ff208` (2026-12-29) pickpanel: a bin bridged off the ridge reads qout= and hwout= at its nearest finite sample, and writes nan to both when it holds none
 - `0bfd2578` (2026-12-29) Merge fix-conversions: Ten C tools hold a user's number to its range before they convert it to a count or an index (#746)
 - `2359d8e1` (2026-12-29) Merge macos-own-workflow: ci: the mac's leg is a workflow of its own, not a check main requires, and its rerun keeps going for six hours (#747)
 - `0978f7c2` (2026-12-29) Merge fix-nonfinite-rank: pickpanel and winselect: an inf is left out as a nan is, by every comparison of either picker and under either stat (#744)

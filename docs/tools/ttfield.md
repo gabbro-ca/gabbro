@@ -86,10 +86,10 @@ Float or double data.
 | `stations=` | string, file in | `-` | the station coordinates: float or double, n1 = 3 (x, y, depth in metres, positive down), n2 = stations; must be given; vertical=depth in its header says the third column is depth (put vertical=depth sets it), a table that says vertical=elevation is refused, and one that says neither is taken for depth, with one line on stderr |
 | `air=` | float | 0 | a node whose velocity is at most this, or not finite, is air, m/s |
 | `r0=` | float | 10 | the radius of the straight-ray start in node spacings, raised to the station's height above its ground plus a spacing; one level only; give less where relief or a sharp change of velocity lies that close to a station |
-| `fine=` | float | 0 | the near-field box's spacing in metres; 0 starts on the cube alone; a station whose box doubles cannot hold, its spacing rounding to 0 at the station's coordinates or a node past the largest double, is refused and named |
-| `boxh=` | int | 50 | with fine=, the box's half width in fine spacings |
-| `boxup=` | int | 10 | with fine=, the box's extent above the station in fine spacings; ground above the box brings the coarse march's start in, so let it reach the air |
-| `boxdown=` | int | 60 | with fine=, the box's extent below the station in fine spacings |
+| `fine=` | float | 0 | the near-field box's spacing in metres; 0 starts on the cube alone; a station whose box doubles cannot hold, its spacing rounding to 0 at the station's coordinates or a node past the largest double, is refused and named; the box's (2 boxh + 1)^2 (boxup + boxdown + 1) nodes are at most 2147483647, the heap the cube's are held to, and must fit mem= |
+| `boxh=` | int | 50 | with fine=, the box's half width in fine spacings; 2 boxh + 1 nodes across, at most 2147483647 |
+| `boxup=` | int | 10 | with fine=, the box's extent above the station in fine spacings; ground above the box brings the coarse march's start in, so let it reach the air; boxup + boxdown + 1 nodes down, at most 2147483647 |
+| `boxdown=` | int | 60 | with fine=, the box's extent below the station in fine spacings; boxup + boxdown + 1 nodes down, at most 2147483647 |
 | `r0f=` | float | 3 | with fine=, the box's straight-ray start in fine spacings, raised as r0= is |
 | `frac=` | float | 0.8 | with fine=, the isochron the coarse march starts from, as a fraction of the earliest time on the box's sides and bottom |
 | `order=` | int | 2 | the marcher's upwind stencil: 2, second order where the nodes allow it, or 1 |

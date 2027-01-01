@@ -9835,6 +9835,75 @@ def test_winselect_nonfinite(build, work):
               f'{read_output(rout)} vs {want}, {read_output(kout)} vs {idx}, {p.stderr!r}')
 
 
+def ws_ratio_seq(rms, lta):
+    '''the stalta ratio as the tool sums it (docs/specs/qc-chain-v1.md
+    sect. 4): each box's finite rms summed in window order and divided
+    by their count m, or, where that sum is inf, big (s / m) for big the
+    box's largest finite rms and s the sum in window order of each rms
+    over big; nan where the rms is not finite'''
+    nw    = len(rms)
+    ratio = np.full(nw, np.nan)
+    for w in range(nw):
+        if not np.isfinite(rms[w]):
+            continue
+        box = [float(r) for r in rms[max(0, w - (lta - 1) // 2):min(nw, w + lta // 2 + 1)]
+               if np.isfinite(r)]
+        avg = 0.0
+        for r in box:
+            avg += r
+        if np.isinf(avg):
+            big, s = max(box), 0.0
+            for r in box:
+                s += r / big
+            avg = big * (s / len(box))
+        else:
+            avg /= len(box)
+        ratio[w] = rms[w] / avg if avg > 0.0 else 0.0
+    return ratio
+
+
+def test_winselect_stalta_overflow(build, work):
+    '''
+    Under stat=stalta the long-term average is the mean of the finite
+    rms of the box. A double window's rms can be finite and near the
+    largest double (its squares are summed again scaled), and the box's
+    sum then passed the range of double: the mean was inf and the ratio
+    rms/inf = 0, so a window of finite rms ranked quietest and was kept.
+    That sum is now taken again scaled by the box's largest rms; a box
+    whose sum does not pass the range keeps its bytes.
+    '''
+    nw, lta = 12, 5
+    axes = [rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None),
+            rsf.Axis(nw, 1.0, 0.0, None, None)]
+    src  = work / 'wsov_in.rsf'
+    out, kout, rout = (work / f'wsov_{k}.rsf' for k in ('out', 'idx', 'stat'))
+    for tag, amp in (('near 1e308', 1e307 * (6.0 + (5 * np.arange(nw)) % nw)),
+                     ('of 1 to 6.5 [control]', 1.0 + 0.5 * ((5 * np.arange(nw)) % nw))):
+        ## each window [a, -a, a, -a], whose rms is a to the bit
+        arr = np.stack([[[a, -a, a, -a]] for a in amp]).astype('=f8')
+        write_double(src, arr, axes)
+        ratio = ws_ratio_seq(amp, lta)
+        idx   = np.nonzero(ratio <= np.percentile(ratio, 50))[0]
+        with np.errstate(over='ignore'):
+            sums = [np.sum(amp[max(0, w - (lta - 1) // 2):min(nw, w + lta // 2 + 1)]) for w in range(nw)]
+        if tag.startswith('near'):
+            check('winselect stalta overflow [control] every box of the windows near 1e308 sums '
+                  'past the range of double, each rms finite',
+                  np.all(np.isfinite(amp)) and np.all(np.isinf(sums)), str(sums))
+        else:
+            check('winselect stalta overflow [control] no box of the windows of 1 to 6.5 sums past '
+                  'the range of double', np.all(np.isfinite(sums)), str(sums))
+        p = run(build, 'winselect', 'stat=stalta', f'lta={lta}', 'keep=50', f'keepout={kout}',
+                f'rmsout={rout}', src, out=out)
+        got = read_output(rout) if p.returncode == 0 else None
+        check(f'winselect stat=stalta on double windows of rms {tag}: rmsout= is the ratio numpy '
+              'sums in window order, to the bit, none of it 0, the windows kept by it, and nothing '
+              'is said', got is not None and p.stderr == '' and np.array_equal(got, ratio) and
+              np.all(got > 0) and np.array_equal(read_output(kout), idx),
+              f'exit {p.returncode}: {p.stderr!r}' if got is None else
+              f'{got} vs {ratio}, {read_output(kout)} vs {idx}, {p.stderr!r}')
+
+
 def test_winselect(build, work):
     rng = np.random.default_rng(20260916)
     n1, n2 = 50, 4
@@ -15216,6 +15285,74 @@ def test_ttfield_conversions(build, work):
           f'exit {p.returncode}: {p.stderr}')
 
 
+def test_ttfield_box_range(build, work):
+    ## the near-field box's lengths, 2 boxh + 1 across and boxup + boxdown + 1 down, were computed in int, an
+    ## overflow past about 1e9, and its bytes in int64. each axis is held to 2147483647 nodes and the whole box to
+    ## the marcher's heap before the cube is read, and the bytes to mem= in double
+    out = work / 'eqb_out.rsf'
+    sta = work / 'eqb_sta.rsf'
+    with rsf.create(sta, axes=[rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None)],
+                    data_format='native_double', keys={'vertical': 'depth'}) as wr:
+        wr.array[:] = np.array([[1000.0, 1000.0, 0.0]], dtype='=f8')
+    cube, _ = eq_cube(work, 'eqb', lambda h: 3000.0 + 0.0 * h)
+
+    def go(*args):
+        out.unlink(missing_ok=True)
+        return run(build, 'ttfield', f'stations={sta}', 'fine=10', *args, cube, out=out)
+
+    for args in (['boxh=1100000000'], ['boxup=2000000000', 'boxdown=2000000000']):
+        b = {'boxh': 50, 'boxup': 10, 'boxdown': 60, **{a.split('=')[0]: int(a.split('=')[1]) for a in args}}
+        say = (f'ttfield: boxh={b["boxh"]}, boxup={b["boxup"]} and boxdown={b["boxdown"]} make a near-field box '
+               f'of {2 * b["boxh"] + 1} nodes across and {b["boxup"] + b["boxdown"] + 1} down: the box is boxh= '
+               'fine= spacings to each side, boxup= above and boxdown= below, each axis must hold at most '
+               '2147483647 nodes, and the whole box must fit mem= (fine= in the manual)\n')
+        p = go(*args)
+        check(f'ttfield {" ".join(args)}: a near-field box past 2147483647 nodes on an axis is refused in one '
+              'line, nothing written', p.returncode == 1 and p.stderr == say and not out.exists(),
+              f'exit {p.returncode}: {p.stderr!r}')
+
+    ## the box's nodes, as the cube's, are held to the marcher's int32 heap: 6001 by 6001 by 71 nodes, and
+    ## 2000000001 by 2000000001 by 71, within an int on each axis, are refused in one line before the cube is read
+    for bh in (3000, 1000000000):
+        p = go(f'boxh={bh}', 'mem=1')
+        check(f'ttfield boxh={bh}: a near-field box of more nodes than the marcher\'s heap indexes is refused in one '
+              'line, nothing written',
+              p.returncode == 1 and not out.exists() and
+              p.stderr == f'ttfield: boxh={bh}, boxup=10 and boxdown=60 make a near-field box of {2 * bh + 1} by '
+              f'{2 * bh + 1} by 71 nodes, more than the marcher\'s heap indexes (2^31): the box is boxh= fine= '
+              'spacings to each side, boxup= above and boxdown= below; give a smaller box (fine= in the manual)\n',
+              f'exit {p.returncode}: {p.stderr!r}')
+
+    ## the memory line names the box where it is what passes mem= (the cube alone fits) or half or more of the
+    ## need: 2001 by 2001 by 71 nodes of 50 bytes under mem=1, and 21 by 21 by 68 under mem=0.004, where the
+    ## cube's 3.7 MB fit and the box's 1.5 MB do not
+    boxline = (r'ttfield: the cube and its near-field box need about ([0-9.]+) GB, the box ([0-9.]+) GB of it, more '
+               r'than the ([0-9.]+) GB budget; raise mem=, or give a smaller box \(boxh=, boxup=, boxdown=\) or a '
+               r'coarser cube \(fine= in the manual\)\n')
+    cubeline = (r'ttfield: the cube needs about ([0-9.]+) GB, more than the ([0-9.]+) GB budget; raise mem= or use a '
+                r'coarser cube\n')
+    for args, gb_box, gb_mem, why in ((['boxh=1000', 'mem=1'], 71 * 2001.0 ** 2 * 50 / 1e9, '1.1',
+                                       'the box half or more of the need'),
+                                      (['boxh=10', 'boxup=10', 'boxdown=57', 'mem=0.004'], 0.0, '0.0',
+                                       'the cube alone within mem= and the box past it')):
+        p = go(*args)
+        m = re.fullmatch(boxline, p.stderr)
+        check(f'ttfield {" ".join(args)}: the memory line names the near-field box, {why}, nothing written',
+              p.returncode == 1 and m is not None and not out.exists() and m.group(3) == gb_mem and
+              abs(float(m.group(2)) - gb_box) <= 0.05 and float(m.group(1)) >= float(m.group(2)),
+              f'exit {p.returncode}: {p.stderr!r}')
+    for args in ([], ['fine=10', 'boxh=2', 'boxup=1', 'boxdown=2']):
+        out.unlink(missing_ok=True)
+        p = run(build, 'ttfield', f'stations={sta}', *args, 'mem=0.001', cube, out=out)
+        check(f'[control] ttfield {" ".join(args) or "without fine="} mem=0.001: the cube past mem= is refused by '
+              'the memory line as it was, which names no box', p.returncode == 1 and not out.exists() and
+              re.fullmatch(cubeline, p.stderr) is not None, f'exit {p.returncode}: {p.stderr!r}')
+    p = go('boxh=50', 'boxup=10', 'boxdown=60', 'mem=1')
+    check('[control] ttfield fine=10 with the default box runs within mem=1',
+          p.returncode == 0 and out.exists(),
+          f'exit {p.returncode}: {p.stderr!r}')
+
+
 def eq_located_setup(build, work):
     """eight stations round a 1 km cube of 3000 m/s, the P fields and
     the S as vpvs; picks read from the fields at nodes, so that a node
@@ -19330,6 +19467,23 @@ def rg_half_width(row, i, cax):
     return 0.5 * abs(cax[lo] - cax[hi])
 
 
+def rg_nearest_finite(row, cax, c):
+    '''the index of the finite sample of row nearest the velocity c, the
+    lowest on a tie; None when the row holds none (spec sect. 3 items 5
+    and 7)'''
+    fin = np.nonzero(np.isfinite(row))[0]
+    if len(fin) == 0:
+        return None
+    return int(fin[np.argmin(np.abs(cax[fin] - c))])
+
+
+def rg_half_width_finite(row, i, cax):
+    '''rg_half_width over the finite samples of row alone, so each step
+    passes over a sample that is not finite (spec sect. 3 item 7)'''
+    fin = np.nonzero(np.isfinite(row))[0]
+    return rg_half_width(row[fin], int(np.searchsorted(fin, i)), cax[fin])
+
+
 def rg_states(row, cax, P, lo, hi):
     '''the states of one bin, ascending (spec sect. 3 item 1)'''
     bg = np.median(row)
@@ -19432,10 +19586,13 @@ def rg_reference(B, cax, P, lo=0, hi=None, excl=None, kseed=None):
             out['gap'][k] = 0.0 if B[k, i] >= thr[k] else 1.0
         else:
             out['c'][k] = np.exp(np.interp(k, kp, np.log(cp)))
-            i = int(np.argmin(np.abs(cax - out['c'][k])))
+            i = rg_nearest_finite(B[k], cax, out['c'][k])
             out['gap'][k] = 1.0
+        if i is None:
+            out['b'][k] = out['hw'][k] = np.nan
+            continue
         out['b'][k] = B[k, i]
-        out['hw'][k] = rg_half_width(B[k], i, cax)
+        out['hw'][k] = rg_half_width_finite(B[k], i, cax)
     out['ok'] = ok
     return out
 
@@ -20065,6 +20222,164 @@ def test_pickpanel_nonfinite(build, work):
           'left out (the first at bin 0, velocity index 0, of panel 0)\n', repr(p.stderr))
 
 
+def test_pickpanel_bridged_nonfinite(build, work):
+    '''
+    A bin bridged off the ridge's path reads qout= and hwout= at the
+    nearest finite sample to its interpolated velocity, and writes nan
+    to both when it holds none (docs/specs/panel-ridge-v1.md sect. 3
+    items 5 and 7). It read the nearest sample whatever that held: a nan
+    or an inf there went to qout=, and a lone one gave hwout= 0.
+    '''
+    ## a ridge at velocity index 14 + 2 k in bins 0 to 6, strongest in bin
+    ## 5, the seed; bin 3 a ramp, which has no state, so the path links
+    ## bin 2 to bin 4 and bin 3 is bridged off it (sect. 3 item 4) at
+    ## sqrt(280 * 320) m/s, nearest index 20 (300 m/s), then 19 (290 m/s)
+    nk, nv = 7, 41
+    f = 1.0 + 0.1 * np.arange(nk)
+    c = 100.0 + 10.0 * np.arange(nv)
+    B = np.full((nk, nv), 0.01)
+    for k in range(nk):
+        if k != 3:
+            B[k] += (1.2 if k == 5 else 1.0) * np.exp(-((c - c[14 + 2 * k]) / 20.0) ** 2)
+    B[3] = 0.005 * (1.0 + np.arange(nv))
+    B = B.astype('=f4')
+    want = rg_reference(B.astype('=f8'), c, dict(RG_DEF))
+    p, clean = rg_run(build, work, 'brg_clean', f, c, B, 'method=ridge')
+    check('pickpanel bridged [control] bin 3 is bridged off the path, its velocity between two '
+          'samples, and the clean panel is the reference\'s',
+          want is not None and clean is not None and want['ok'].all() and want['gap'][3] == 1
+          and np.min(np.abs(c - want['c'][3])) > 0.5 and clean['gap'][3] == 1 and
+          np.allclose(clean['c'], want['c'], atol=1e-3) and
+          np.array_equal(clean['q'], want['b'].astype('=f4')) and
+          np.allclose(clean['hw'], want['hw'], atol=1e-3),
+          p.stderr if clean is None else f'{clean} vs {want}')
+    if clean is None or want is None:
+        return
+
+    def nanbits(v):
+        return np.isnan(v) and np.float32(v).view('=u4') == 0x7FC00000
+
+    for tag, put, say in (
+            ('nan', {20: np.nan}, 'pickpanel: 1 panel sample is not finite and was left out '
+             '(bin 3, velocity index 20, of panel 0)\n'),
+            ('inf', {20: np.inf}, 'pickpanel: 1 panel sample is not finite and was left out '
+             '(bin 3, velocity index 20, of panel 0)\n'),
+            ('none', {**{i: np.nan for i in range(nv)}, 0: -np.inf, 20: np.inf},
+             f'pickpanel: {nv} panel samples are not finite and were left out '
+             '(the first at bin 3, velocity index 0, of panel 0)\n')):
+        Bn = B.copy()
+        for i, v in put.items():
+            Bn[3, i] = v
+        p, got = rg_run(build, work, f'brg_{tag}', f, c, Bn, 'method=ridge')
+        if got is None:
+            check(f'pickpanel bridged bin with {tag} at its nearest sample runs', False, p.stderr)
+            continue
+        i = rg_nearest_finite(Bn[3].astype('=f8'), c, want['c'][3])
+        if i is None:
+            q3 = h3 = np.nan
+            ok3 = nanbits(got['q'][3]) and nanbits(got['hw'][3])
+        else:
+            q3 = Bn[3, i]
+            h3 = np.float32(rg_half_width_finite(Bn[3].astype('=f8'), i, c))
+            ok3 = got['q'][3] == q3 and got['hw'][3] == h3
+        rest = np.arange(nk) != 3
+        name = {'nan': 'whose nearest sample is a nan takes qout= and hwout= at the nearest finite '
+                       'sample, numpy\'s',
+                'inf': 'whose nearest sample is an inf takes qout= and hwout= at the nearest finite '
+                       'sample, numpy\'s',
+                'none': 'with no finite sample writes the one nan pattern to qout= and hwout='}[tag]
+        check(f'pickpanel a bridged bin {name}; its velocity and gapout= and every other bin are '
+              'the clean panel\'s, and stderr counts the samples',
+              ok3 and got['c'][3] == clean['c'][3] and got['gap'][3] == 1 and
+              all(np.array_equal(got[k][rest], clean[k][rest]) for k in got) and p.stderr == say,
+              f'q {got["q"][3]} vs {q3}, hw {got["hw"][3]} vs {h3}, c {got["c"][3]} vs '
+              f'{clean["c"][3]}, gap {got["gap"][3]}; {p.stderr!r}')
+
+
+def test_pickpanel_guided_nonfinite(build, work):
+    '''
+    method=guided passes over a sample that is not finite
+    (docs/specs/surface-wave-v1.md sect. 3): a corridor with no finite
+    sample ends the curve on that side, as a maximum below the floor
+    does; a seed bin with none gives the panel no curve; and qout= is
+    never a value that is not finite. That such a sample is never a
+    bin's maximum or the panel's, and the one stderr line, are held by
+    test_pickpanel_nonfinite.
+    '''
+    nk, nv = 30, 201
+    f = 0.5 + 0.05 * np.arange(nk)
+    c = 200.0 + 10.0 * np.arange(nv)
+    B = (np.exp(-((c[None, :] - 1000.0) / 120.0) ** 2) +
+         0.02 * np.random.default_rng(7).random((nk, nv))).astype('=f4')
+    axes = [rsf.Axis(nk, float(f[1] - f[0]), float(f[0]), None, None),
+            rsf.Axis(nv, float(c[1] - c[0]), float(c[0]), None, None)]
+
+    def go(tag, panel, *args):
+        pin, cur, qo = (work / f'ppgn_{tag}_{k}.rsf' for k in ('panel', 'c', 'q'))
+        write_input(pin, panel.T, axes)
+        p = run(build, 'pickpanel', *args, f'qout={qo}', pin, out=cur)
+        return p, (read_output(cur).ravel(), read_output(qo).ravel()) if p.returncode == 0 else None
+
+    p, clean = go('clean', B, 'qmin=0.3')
+    check('pickpanel guided nonfinite [control] the clean panel is picked at every bin',
+          clean is not None and np.all(clean[0] > 0), p.stderr)
+    if clean is None:
+        return
+
+    ## the corridor of bin kb, about the pick of the bin before it on the
+    ## walk up from the seed, all nan; then all below the floor of qmin=
+    kg = int(np.argmax(B.max(axis=1)))
+    kb = kg + 4 if kg + 4 < nk else kg - 4
+    up = 1 if kb > kg else -1
+    pv = float(clean[0][kb - up])
+    lo = int(np.ceil((pv * (1.0 - 0.2) - c[0]) / (c[1] - c[0]) - 1e-9))
+    hi = int(np.floor((pv * (1.0 + 0.2) - c[0]) / (c[1] - c[0]) + 1e-9))
+    Bn, Bl = B.copy(), B.copy()
+    Bn[kb, lo:hi + 1] = np.nan
+    Bl[kb, lo:hi + 1] = 0.0
+    p, gn = go('corr_nan', Bn, 'qmin=0.3')
+    pl, gl = go('corr_low', Bl, 'qmin=0.3')
+    side = np.arange(nk) * up >= kb * up
+    check('pickpanel method=guided: a corridor with no finite sample ends the curve on that side as a '
+          'corridor whose maximum is below qmin= does, the curve and qout= the same',
+          gn is not None and gl is not None and np.all(gn[0][side] == 0) and
+          np.all(gn[0][~side] == clean[0][~side]) and
+          all(np.array_equal(gn[k], gl[k]) for k in (0, 1)) and pl.stderr == '' and
+          p.stderr == f'pickpanel: {hi - lo + 1} panel samples are not finite and were left out '
+          f'(the first at bin {kb}, velocity index {lo}, of panel 0)\n',
+          f'seed {kg}, bin {kb}, corridor {lo}..{hi}: {p.stderr!r} {pl.stderr!r}' if gn is None or gl is None
+          else f'seed {kg}, bin {kb}: {gn[0]} vs {gl[0]}')
+
+    ## the seed bin of f0=1, bin 10, with no finite sample within vmin= to
+    ## vmax=, finite samples outside them
+    band = ['vmin=500', 'vmax=1500', 'f0=1']
+    Bs = B.copy()
+    Bs[10, 30:131] = np.nan
+    p0, g0 = go('seed_clean', B, *band)
+    p, gs = go('seed_nan', Bs, *band)
+    check('pickpanel method=guided: a seed bin with no finite sample within vmin= to vmax= gives the panel '
+          'no curve, zero in the output and qout=, and stderr counts the samples',
+          g0 is not None and np.all(g0[0] > 0) and gs is not None and
+          not gs[0].any() and not gs[1].any() and
+          p.stderr == 'pickpanel: 101 panel samples are not finite and were left out '
+          '(the first at bin 10, velocity index 30, of panel 0)\n',
+          f'{p0.stderr!r} {p.stderr!r}' if g0 is None or gs is None else f'{gs[0]} {p.stderr!r}')
+
+    ## a nan, an inf or a -inf in one sample of every five: qout= is the
+    ## panel at each pick, a finite value
+    Br  = B.copy()
+    rng = np.random.default_rng(29)
+    hit = rng.random((nk, nv)) < 0.2
+    Br[hit] = rng.choice(np.array([np.nan, np.inf, -np.inf], '=f4'), int(hit.sum()))
+    p, gr = go('scatter', Br, 'qmin=0.1')
+    on = gr[0] > 0 if gr is not None else None
+    check('pickpanel method=guided never writes a value that is not finite to qout=, with one sample in five '
+          'not finite: each pick\'s qout= is the panel there',
+          gr is not None and np.any(on) and np.all(np.isfinite(gr[1])) and np.all(np.isfinite(gr[0])) and
+          np.array_equal(gr[1][on], Br[np.nonzero(on)[0], np.rint((gr[0][on] - c[0]) / 10.0).astype(int)]),
+          p.stderr if gr is None else str(gr[1]))
+
+
 ## ---- zerocross ------------------------------------------------------
 ## the zero-crossing candidates of the Kilauea chain (docs/specs/
 ## crossing-heatmap-v1.md sect. 9). A correlation volume built in numpy
@@ -20243,6 +20558,64 @@ def test_zerocross_conversions(build, work):
     check('zerocross at d1=1e-9 keeps no crossing of a pair whose ratio window starts past int samples, stderr its one line',
           g is not None and p.stderr.count('\n') == 1 and p.stderr.endswith(', 0 kept, the rest below smin=\n')
           and not g['dots'].any() and not g['gvel'].any(), p.stderr)
+
+
+def test_zerocross_far_pair(build, work):
+    ## a pair's separation and its velocities are floats in the crossings: from a double recs= one past the
+    ## largest float, or a hypot past the largest double, was inf there, and one under it whose omega r or r / d1
+    ## passed it gave inf velocities (1e38 m apart, every dot). r, 2 pi fmax r and r / d1 are held below half the
+    ## largest float: such a pair is refused in one line, nothing written, unless dmax= leaves it out
+    A   = rsf.Axis
+    rng = np.random.default_rng(29)
+    vol = work / 'zcf_vol.rsf'
+    write_input(vol, rng.standard_normal((3, 3, 401)).astype('=f4'),
+                [A(401, 0.05, -10.0, 'Lag', 's'), A(3, 1.0, 0.0, 'Receiver', None), A(3, 1.0, 0.0, 'Master', None)])
+    vfine = work / 'zcf_vol_fine.rsf'
+    write_input(vfine, rng.standard_normal((3, 3, 401)).astype('=f4'),
+                [A(401, 1e-30, -200e-30, 'Lag', 's'), A(3, 1.0, 0.0, 'Receiver', None),
+                 A(3, 1.0, 0.0, 'Master', None)])
+
+    def recs(tag, xy):
+        path = work / f'zcf_{tag}_recs.rsf'
+        write_double(path, np.array(xy, '=f8'), [A(2, 1.0, 0.0, None, None), A(len(xy), 1.0, 0.0, 'Receiver', None)])
+        return path
+
+    out  = work / 'zcf_dots.rsf'
+    base = ['fmin=0.5', 'fmax=2', 'smin=0']
+    far  = recs('far', [[0.0, 0.0], [800.0, 0.0], [1e39, 0.0]])
+    e38  = recs('e38', [[0.0, 0.0], [800.0, 0.0], [1e38, 0.0]])
+    over = recs('over', [[-1.7e308, 0.0], [1.7e308, 0.0], [0.0, 800.0]])
+    gig  = recs('gig', [[0.0, 0.0], [800.0, 0.0], [1e9, 0.0]])
+    near = recs('near', [[0.0, 0.0], [800.0, 0.0], [5000.0, 0.0]])
+    half = 0.5 * float(np.finfo(np.float32).max)
+    line = ('zerocross: stations {} and {} of recs= are too far apart for velocities in float: their distance r must '
+            'keep r, 2 pi fmax= r and r over d1 below half the largest float, about 1.7e38, or a velocity of the pair '
+            'is inf; recs= holds x and y in metres, and dmax= leaves out longer pairs (recs= in the manual)\n')
+    check('zerocross far pair [control] 1e9 m at fmax=2e27 keeps r and 2 pi fmax r below half the largest float, '
+          'and r over d1=1e-30 passes it', 1e9 <= half and 2.0 * np.pi * 2e27 * 1e9 <= half and 1e9 / 1e-30 > half)
+    for r, v, args, i2, i3, why in (
+            (far, vol, base, 0, 2, 'two stations 1e39 m apart'),
+            (over, vol, base, 0, 1, 'two stations whose hypot passes the largest double'),
+            (e38, vol, ['fmin=0.5', 'smin=0'], 0, 2, 'two stations 1e38 m apart at the default fmax=2, whose 2 pi '
+             'fmax r passes half the largest float'),
+            (gig, vfine, ['fmin=1e27', 'fmax=2e27', 'smin=0'], 0, 2, 'two stations 1e9 m apart at d1=1e-30, whose '
+             'r over d1 alone passes half the largest float')):
+        out.unlink(missing_ok=True)
+        p = run(build, 'zerocross', f'recs={r}', *args, v, out=out)
+        check(f'zerocross refuses a double recs= of {why} in one line, nothing written',
+              p.returncode == 1 and p.stderr == line.format(i2, i3) and not out.exists(),
+              f'exit {p.returncode}: {p.stderr!r}')
+    p1, g1 = zc_run(build, work, 'zcf1', {'recs': far, 'vol': vol}, *base, 'dmax=1e3')
+    p2, g2 = zc_run(build, work, 'zcf2', {'recs': near, 'vol': vol}, *base, 'dmax=1e3')
+    check('zerocross dmax=1e3 leaves out the pairs of the station 1e39 m away and runs: every output and stderr are '
+          'those of the same pair beside a station 5 km away, and finite',
+          g1 is not None and g2 is not None and p1.stderr == p2.stderr and g1['pairs'].shape[0] == 1 and
+          all(np.array_equal(g1[k], g2[k]) and np.all(np.isfinite(g1[k])) for k in g1),
+          p1.stderr + p2.stderr)
+    p3, g3 = zc_run(build, work, 'zcf3', {'recs': e38, 'vol': vol}, 'fmin=0.5', 'smin=0', 'dmax=1e3')
+    check('zerocross dmax=1e3 leaves out the pairs of the station 1e38 m away and runs, the same outputs again',
+          g3 is not None and g2 is not None and p3.stderr == p2.stderr and
+          all(np.array_equal(g3[k], g2[k]) for k in g3), p3.stderr)
 
 
 def test_zerocross(build, work):
@@ -24071,6 +24444,7 @@ def main():
         test_winselect_nan(build, work)
         test_winselect_stalta_nan(build, work)
         test_winselect_nonfinite(build, work)
+        test_winselect_stalta_overflow(build, work)
         test_deburst(build, work)
         test_psd(build, work)
         test_dispersion(build, work)
@@ -24117,10 +24491,13 @@ def main():
         test_pickpanel_double(build, work)
         test_pickpanel_nan(build, work)
         test_pickpanel_nonfinite(build, work)
+        test_pickpanel_bridged_nonfinite(build, work)
+        test_pickpanel_guided_nonfinite(build, work)
         test_zerocross(build, work)
         test_zerocross_nonfinite(build, work)
         test_zerocross_lag_and_window(build, work)
         test_zerocross_conversions(build, work)
+        test_zerocross_far_pair(build, work)
         test_noisesrc(build, work)
         test_membrane(build, work)
         test_noisecorr(build, work)
@@ -24140,6 +24517,7 @@ def main():
         test_offgather_hand(build, work)
         test_ttfield(build, work)
         test_ttfield_conversions(build, work)
+        test_ttfield_box_range(build, work)
         test_hypoloc(build, work)
         test_ddreloc(build, work)
         test_ddreloc_clusters(build, work)
