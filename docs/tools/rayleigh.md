@@ -31,6 +31,11 @@ that ellipticity on ne= log-spaced frequencies from fmin= to fmax=,
 refined by a parabola in log frequency through the log magnitudes of
 the three samples about the largest (the largest sample itself at
 either end of the grid), which is the H/V datum of the inversion.
+Both describe one wave. A measured H/V also holds higher modes, Love
+and body waves, so do not compare its height with this curve's, which
+is unbounded where the vertical motion vanishes, and trust the peak's
+frequency only where the fastest Vs is about six times the top
+layer's or more (docs/specs/joint-vs-v1.md sect. 2).
 
 solver=fe computes the fundamental mode's phase or group velocity by
 finite elements instead, an independent check of the method below
