@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c8b596ab` (2027-01-01) Merge rust into rust-zarr-arrow-guards: rust at f33b169d; any.rs writes through Writer::new(Out::...) as rust's NaN pattern has it, HISTORY keeps both sides
 - `ea3be2c7` (2026-12-31) Merge ci-rust-prs-skip-macos: ci: a pull request into the rust branch skips the macos workflow (#743)
 - `f8312c74` (2026-12-31) Merge rust-nan-followups: rust: one_nan is a select, and the NaN tests cover more (#756)
 - `492399f4` (2026-12-31) Merge rust-in-arrow: rust: gb in names an arrow stream on its standard input at any length, and reads a pipe to its end on windows too (#757)
