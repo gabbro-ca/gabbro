@@ -1,7 +1,8 @@
 # ADR 0084: first-arrival tomography goes in `gabbro-active` as two tools, `gbfbtime` and `gbfbtomo`, by fast marching or shortest paths, with a model that says where it can be trusted
 
-**Status:** proposed (waiting for the maintainer's ruling)
-**Date:** 2026-12-27, revised 2026-12-30
+**Status:** accepted
+**Date:** 2026-12-27, revised 2026-12-30, accepted 2027-01-01 (the
+maintainer's ruling)
 **Deciders:** aaronjgirard
 **Related:** ADR 0062 (`raytomo`), ADR 0080 and ADR 0082 (what goes in
 `gabbro-active`), issue #520 (refraction statics), issue #595 (the
