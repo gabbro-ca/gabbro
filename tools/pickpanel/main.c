@@ -428,7 +428,8 @@ static int rg_ridge(const double *B, int nk, int nv, const double *cax, const do
     }
     /* the velocities: the path's; a row bridged off the path takes the
      * velocity interpolated in ln c between its neighbouring path rows,
-     * and the panel there */
+     * and the panel at the nearest finite sample there, nan in a row
+     * with none */
     for (k = 0; k < nk; k++) {
         const double *row = B + (size_t)k * (size_t)nv;
         int           iv;
@@ -449,17 +450,17 @@ static int rg_ridge(const double *B, int nk, int nv, const double *cax, const do
             else if (kb < 0) c = cax[path[ka]];
             else c = exp(lc[path[ka]] + (double)(k - ka) / (double)(kb - ka) *
                          (lc[path[kb]] - lc[path[ka]]));
-            iv = 0;
+            iv = -1;
             for (t = 0; t < nv; t++) {
                 double d = fabs(cax[t] - c);
 
-                if (d < best_d) { best_d = d; iv = t; }
+                if (isfinite(row[t]) && d < best_d) { best_d = d; iv = t; }
             }
             gap[k] = 1.0f;
         }
         pick[k] = nar(dbl, c);
-        q[k]    = nar(dbl, row[iv]);
-        hw[k]   = nar(dbl, rg_half_width(row, nv, iv, cax));
+        q[k]    = iv < 0 ? NAN : nar(dbl, row[iv]);
+        hw[k]   = iv < 0 ? NAN : nar(dbl, rg_half_width(row, nv, iv, cax));
     }
     rc = 1;
 out:

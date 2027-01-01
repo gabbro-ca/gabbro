@@ -5925,7 +5925,9 @@ static const gb_param params_pickpanel[] = {
       "the highest velocity searched, in axis-2 units", NULL, NULL },
     { "qout",   "string", NULL,
       "where to write the panel value at every pick: the panel's "
-      "type, the curve's axes", NULL, "out" },
+      "type, the curve's axes; under method=ridge a bridged bin off "
+      "the path takes the nearest finite sample to its velocity, "
+      "and nan when the bin holds none", NULL, "out" },
     { "refout", "string", NULL,
       "where to write the curve as (frequency, velocity) pairs, the "
       "ref= of pickdisp, ftan and eikonal: the panel's type, n1 = "
@@ -5974,7 +5976,9 @@ static const gb_param params_pickpanel[] = {
     { "hwout",  "string", NULL,
       "method=ridge: where to write the half-width at half height "
       "at every pick, in axis-2 units, the panel's resolution and "
-      "not an error; the curve's layout", NULL, "out" },
+      "not an error; the curve's layout; a bridged bin off the path "
+      "takes it about the nearest finite sample to its velocity, "
+      "and nan when the bin holds none", NULL, "out" },
     { "gapout", "string", NULL,
       "method=ridge: where to write 1 at a bridged bin and 0 "
       "elsewhere; float, the curve's layout", NULL, "out" },
@@ -8188,16 +8192,20 @@ static const gb_param params_ttfield[] = {
       "the near-field box's spacing in metres; 0 starts on the cube "
       "alone; a station whose box doubles cannot hold, its spacing "
       "rounding to 0 at the station's coordinates or a node past "
-      "the largest double, is refused and named", NULL, NULL },
+      "the largest double, is refused and named; the box's (2 boxh "
+      "+ 1)^2 (boxup + boxdown + 1) nodes are at most 2147483647, "
+      "the heap the cube's are held to, and must fit mem=", NULL, NULL },
     { "boxh",     "int",    "50",
-      "with fine=, the box's half width in fine spacings", NULL, NULL },
+      "with fine=, the box's half width in fine spacings; 2 boxh + "
+      "1 nodes across, at most 2147483647", NULL, NULL },
     { "boxup",    "int",    "10",
       "with fine=, the box's extent above the station in fine "
       "spacings; ground above the box brings the coarse march's "
-      "start in, so let it reach the air", NULL, NULL },
+      "start in, so let it reach the air; boxup + boxdown + 1 nodes "
+      "down, at most 2147483647", NULL, NULL },
     { "boxdown",  "int",    "60",
       "with fine=, the box's extent below the station in fine "
-      "spacings", NULL, NULL },
+      "spacings; boxup + boxdown + 1 nodes down, at most 2147483647", NULL, NULL },
     { "r0f",      "float",  "3",
       "with fine=, the box's straight-ray start in fine spacings, "
       "raised as r0= is", NULL, NULL },
@@ -8980,8 +8988,10 @@ static const char desc_winselect[] =
     "stat (nan in rmsout=): it is never kept, it is left out of the level\n"
     "and of its neighbours' long-term averages, and stderr counts such\n"
     "windows. The squares of a double window past the range of double\n"
-    "are summed again scaled by its largest magnitude, so only a sample\n"
-    "that is not finite leaves a window out. rmsout= writes the\n"
+    "are summed again scaled by its largest magnitude, and so is a\n"
+    "long-term average whose sum passes it, scaled by the largest rms of\n"
+    "its windows: only a sample that is not finite leaves a window out,\n"
+    "and a window of finite rms never ranks 0. rmsout= writes the\n"
     "statistic the selection used, rms or ratio, one per window in\n"
     "input order, before any refusal, so the diagnostic outlives a run\n"
     "that keeps nothing; keeping nothing is refused. An axis beyond 3 with\n"
@@ -9041,7 +9051,10 @@ static const char *const refs_winselect[] = {
 static const gb_param params_zerocross[] = {
     { "recs",      "string", NULL,
       "station coordinates: float or double, n1 = 2 (x, y in "
-      "metres), n2 = receivers; must be given", NULL, "in" },
+      "metres), n2 = receivers; must be given; a pair whose "
+      "distance r, 2 pi fmax= r or r over d1 passes half the "
+      "largest float, about 1.7e38, is refused unless dmax= leaves "
+      "it out", NULL, "in" },
     { "block",     "string", "ZZ where the list names it, the only block of a volume of one block, else 0",
       "the block, by its name in xcorr_blocks= or by index; a "
       "volume of several blocks, none of them ZZ, needs block= and "
