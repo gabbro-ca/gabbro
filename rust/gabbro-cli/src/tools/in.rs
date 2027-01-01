@@ -122,19 +122,35 @@ fn is_pipe(f: &File) -> bool {
     })
 }
 
-/// Whether `f` is a pipe or a socket, by kernel32's GetFileType, a
-/// system library of every windows target.
+/// What kind of object `f` is, by kernel32's GetFileType, a system
+/// library of every windows target: 1 a disk file, 2 a console or
+/// another character device, 3 a pipe or a socket.
 #[cfg(windows)]
-fn is_pipe(f: &File) -> bool {
+fn windows_type(f: &File) -> u32 {
     use std::os::windows::io::AsRawHandle;
-    const FILE_TYPE_PIPE: u32 = 3;
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn GetFileType(handle: *mut std::ffi::c_void) -> u32;
     }
     // SAFETY: the handle is f's own and open for the call; GetFileType
     // only reads what kind of object it names
-    unsafe { GetFileType(f.as_raw_handle()) == FILE_TYPE_PIPE }
+    unsafe { GetFileType(f.as_raw_handle()) }
+}
+
+/// Whether `f` is a pipe or a socket.
+#[cfg(windows)]
+fn is_pipe(f: &File) -> bool {
+    windows_type(f) == 3
+}
+
+/// Whether `f` is a regular file, whose length is the bytes it holds:
+/// windows says a pipe is a file too, so there it must be a disk file.
+fn is_regular(f: &File) -> bool {
+    #[cfg(windows)]
+    if windows_type(f) != 1 {
+        return false;
+    }
+    f.metadata().is_ok_and(|m| m.is_file())
 }
 
 /// The rest of a pipe on the standard input, read and dropped before the
@@ -180,7 +196,7 @@ fn open_text(path: Option<&Path>) -> Result<HeaderText> {
             file_len: None,
         });
     };
-    let regular = f.metadata().is_ok_and(|m| m.is_file());
+    let regular = is_regular(&f);
     let start = if regular { f.stream_position()? } else { 0 };
     let (text, packed) = read_header(&mut f)?;
     let file_len = if regular {
