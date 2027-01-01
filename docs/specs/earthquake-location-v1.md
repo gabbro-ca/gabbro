@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-28 21:53 MST
+Updated 2026-12-29 23:49 MST
 
 **Changed 2026-12-28 21:53 MST (issue #720): `ttfield` refuses a cube spacing
 that is not finite, and a station whose near-field box doubles
@@ -1039,6 +1039,33 @@ them, and is written where `hypo=` gives it.
    $\phi < 0$. A station whose box's spacing rounds to 0 at its
    coordinates, or one of whose nodes lies past the largest double, is
    refused and named before the box is read (#720).
+   *Added 2026-12-29 23:15 MST, on the maintainer's instruction of 2026-12-29
+   ("fix the five noticed issues").* The box holds $2b + 1$ nodes
+   across and `boxup=` $+$ `boxdown=` $+ 1$ down. Both were computed
+   in int, which overflowed past about $10^9$, and the box's bytes
+   (50 a node) in int64, which overflowed past about
+   $9.2 \times 10^{18}$. A box with more than 2147483647 nodes on an
+   axis is refused before the cube is read, in one line:
+
+       ttfield: boxh=1100000000, boxup=10 and boxdown=60 make a near-field box of 2200000001 nodes across and 71 down: the box is boxh= fine= spacings to each side, boxup= above and boxdown= below, each axis must hold at most 2147483647 nodes, and the whole box must fit mem= (fine= in the manual)
+
+   *Changed 2026-12-29 23:49 MST, on the same instruction.* The box's nodes,
+   $(2b + 1)^2$ (`boxup=` $+$ `boxdown=` $+ 1$), are held as the
+   cube's are to the marcher's heap indexes, at most 2147483647,
+   checked in int64 with the axis lengths before the cube is read:
+
+       ttfield: boxh=3000, boxup=10 and boxdown=60 make a near-field box of 6001 by 6001 by 71 nodes, more than the marcher's heap indexes (2^31): the box is boxh= fine= spacings to each side, boxup= above and boxdown= below; give a smaller box (fine= in the manual)
+
+   The box's bytes are computed and held to `mem=` in double. Where
+   the box is what passes the budget (the cube alone fits it), or is
+   half or more of what is needed, the memory line names it:
+
+       ttfield: the cube and its near-field box need about 14.2 GB, the box 14.2 GB of it, more than the 1.1 GB budget; raise mem=, or give a smaller box (boxh=, boxup=, boxdown=) or a coarser cube (fine= in the manual)
+
+   and elsewhere, a run without `fine=` among them, it is the line it
+   was, `ttfield: the cube needs about ... GB, more than the ... GB
+   budget; raise mem= or use a coarser cube`. Every other run is the
+   same to the byte.
 5. **The march.** Fast marching (Sethian 1996) with `order=2`'s
    second-order upwind stencil (Sethian 1999), the axes visited
    depth, y, x. The start freezes every node next to a sign change of

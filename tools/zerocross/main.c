@@ -791,6 +791,19 @@ int gb_tool_zerocross(int argc, char **argv)
 
                     if (d < dmin || d > dmax) continue;
                     if (!(d > 0.0)) { if (pass == 0) nsame++; continue; }
+                    /* the separation and the velocities from it are floats in the crossings: r,
+                     * omega r (a dot's velocity) and r / dt (the group velocity) are held below
+                     * half of FLT_MAX, a margin so the float rounding of omega, r and dt cannot
+                     * pass it. fmax= is below Nyquist and d1 in binary32's normal range by now */
+                    if (pass == 0 && !(d <= 0.5 * FLT_MAX && 2.0 * ZC_PI * fmax * d <= 0.5 * FLT_MAX &&
+                                       d / ax1.d <= 0.5 * FLT_MAX)) {
+                        fprintf(stderr, PROG ": stations %d and %d of recs= are too far apart for velocities in "
+                                "float: their distance r must keep r, 2 pi fmax= r and r over d1 below half the "
+                                "largest float, about 1.7e38, or a velocity of the pair is inf; recs= holds x and "
+                                "y in metres, and dmax= leaves out longer pairs (recs= in the manual)\n", i2, i3);
+                        rc = 1;
+                        goto done;
+                    }
                     if (pass == 1) { pm[npair] = i3; pr[npair] = i2; rr[npair] = (float)d; }
                     npair++;
                 }
