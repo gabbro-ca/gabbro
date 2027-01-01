@@ -35,3 +35,10 @@ def test_a_tool_that_computes_writes_every_nan_as_the_one_pattern():
         bits = y.view(np.uint32)
         assert (bits[np.isnan(y)] == ONE).all()
         assert np.isnan(y).sum() == np.isnan(x[:, -y.shape[1]:]).sum()
+
+
+def test_cube_write_keeps_each_nans_bits(tmp_path, monkeypatch):
+    for k in ("HOME", "XDG_CACHE_HOME", "LOCALAPPDATA"):
+        monkeypatch.setenv(k, str(tmp_path / k.lower()))
+    g.Cube(BITS.view(np.float32)).write(tmp_path / "o.rsf")
+    np.testing.assert_array_equal(np.asarray(g.open(tmp_path / "o.rsf").data).view(np.uint32), BITS)

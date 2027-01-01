@@ -64,10 +64,12 @@ fn gb(dir: &Path, args: &[&str]) {
 }
 
 /// A packed RSF file `name` in `dir`: the samples twice over, as two
-/// traces of 8, in `format` (each sample `bytes` in host order).
+/// traces (of 8 samples, or 4 complex ones), in `format` (each sample
+/// in host order).
 fn input(dir: &Path, name: &str, format: &str, bytes: &[u8]) {
+    let n1 = if format.ends_with("complex") { 4 } else { 8 };
     let mut v =
-        format!("n1=8\nn2=2\nd1=0.004\ndata_format=\"{format}\"\nin=\"stdin\"\n").into_bytes();
+        format!("n1={n1}\nn2=2\nd1=0.004\ndata_format=\"{format}\"\nin=\"stdin\"\n").into_bytes();
     v.extend_from_slice(SEP);
     v.extend_from_slice(bytes);
     v.extend_from_slice(bytes);
@@ -112,6 +114,7 @@ fn movers() -> Vec<Vec<&'static str>> {
         vec!["cut", "--f=1=6"],
         vec!["put", "--label1=x"],
         vec!["segment", "--len=4", "--hop=2"],
+        vec!["spray", "--axis=2", "--n=3"],
         vec!["sort", "--no-absolute"],
         vec![
             "chain",
@@ -227,4 +230,86 @@ fn a_tool_that_computes_writes_every_nan_as_the_one_pattern() {
         .filter(|&b| f64::from_bits(b).is_nan())
         .collect();
     assert_eq!(nans, [0x7FF8_0000_0000_0000; 10]);
+}
+
+/// The NaNs of `out` (float bits), each the one pattern, and at least one.
+fn all_one_nan32(out: &[u32], what: &str) {
+    let nans: Vec<u32> = out
+        .iter()
+        .copied()
+        .filter(|&b| f32::from_bits(b).is_nan())
+        .collect();
+    assert!(!nans.is_empty(), "{what}: no nan");
+    assert!(nans.iter().all(|&b| b == 0x7FC0_0000), "{what}: {nans:x?}");
+}
+
+#[test]
+fn a_complex_sample_keeps_its_nans_or_takes_the_one_pattern_in_both_parts() {
+    let dir = workdir("complex");
+    // the F32 samples as four complex ones: a NaN in either part, both
+    // parts NaN, a NaN beside a number
+    let c: Vec<u8> = F32.iter().flat_map(|b| b.to_ne_bytes()).collect();
+    input(&dir, "c.rsf", "native_complex", &c);
+    for cmd in [vec!["cp"], vec!["window", "--f=1=1"]] {
+        run(&dir, &cmd, "c.rsf");
+        let out = floats(&output(&dir, "o.rsf"));
+        let want: Vec<u32> = if cmd[0] == "cp" {
+            [F32, F32].concat()
+        } else {
+            // each trace less its first complex sample (two floats)
+            [&F32[2..], &F32[2..]].concat()
+        };
+        assert_eq!(out, want, "{cmd:?}");
+    }
+    run(&dir, &["fft3", "--axis=1"], "c.rsf");
+    all_one_nan32(&floats(&output(&dir, "o.rsf")), "fft3 of complex");
+}
+
+#[test]
+fn a_side_output_writes_every_nan_as_the_one_pattern() {
+    // detrend's running mean carries the NaNs' payloads into the trend
+    let dir = workdir("side");
+    let f: Vec<u8> = F32.iter().flat_map(|b| b.to_ne_bytes()).collect();
+    input(&dir, "f.rsf", "native_float", &f);
+    gb(
+        &dir,
+        &[
+            "detrend",
+            "f.rsf",
+            "-o",
+            "o.rsf",
+            "--type=gauss",
+            "--smooth=0.008",
+            "--trendout=t.rsf",
+        ],
+    );
+    all_one_nan32(&floats(&output(&dir, "t.rsf")), "detrend --trendout");
+}
+
+#[test]
+fn a_nan_the_cpu_makes_is_written_as_the_one_pattern() {
+    // no NaN in: inf * 0 is the cpu's own, 0xFFC00000 on x86-64 (arm64
+    // makes the one pattern already, so only an x86-64 leg can catch this)
+    let dir = workdir("made");
+    let f: Vec<u8> = [0x7F80_0000u32, 0x3F80_0000, 0xFF80_0000, 0]
+        .repeat(2)
+        .iter()
+        .flat_map(|b| b.to_ne_bytes())
+        .collect();
+    input(&dir, "f.rsf", "native_float", &f);
+    run(&dir, &["scale", "--dscale=0"], "f.rsf");
+    all_one_nan32(&floats(&output(&dir, "o.rsf")), "scale by 0 of inf");
+    let d: Vec<u8> = [0x7FF0_0000_0000_0000u64, 0x3FF0_0000_0000_0000]
+        .repeat(4)
+        .iter()
+        .flat_map(|b| b.to_ne_bytes())
+        .collect();
+    input(&dir, "d.rsf", "native_double", &d);
+    run(&dir, &["scale", "--dscale=0"], "d.rsf");
+    let out = doubles(&output(&dir, "o.rsf"));
+    let nans: Vec<u64> = out
+        .into_iter()
+        .filter(|&b| f64::from_bits(b).is_nan())
+        .collect();
+    assert_eq!(nans, [0x7FF8_0000_0000_0000; 8]);
 }
