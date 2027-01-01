@@ -4465,12 +4465,15 @@ impl TraceRun for MatchfilterRun {
 
 // ---- math --------------------------------------------------------------------
 
-/// What `gb math` is asked: the formula, and what each of its other
-/// names is bound to.
+/// What `gb math` is asked: the formula, what each of its other names is
+/// bound to, and whether a bound file must sample the input's points too
+/// (`grid`: the same origin and interval on every axis, as combine holds
+/// its inputs to), not only have its shape.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MathArgs {
     pub expr: String,
     pub bind: Vec<(String, Bind)>,
+    pub grid: bool,
 }
 
 /// What a name of a math formula is bound to: a file, or samples a
@@ -4491,6 +4494,8 @@ pub struct Streamed {
     pub meta: Meta,
     pub dtype: Dtype,
     pub files: Vec<PathBuf>,
+    /// What a refusal calls it: an array, unless said otherwise.
+    label: String,
     source: Arc<Mutex<Option<Box<dyn Source + Send>>>>,
 }
 
@@ -4505,8 +4510,15 @@ impl Streamed {
             meta,
             dtype,
             files,
+            label: "an array".to_string(),
             source: Arc::new(Mutex::new(Some(source))),
         }
+    }
+
+    /// The same source, called `label` in a refusal (combine's "standard input").
+    pub fn labeled(mut self, label: &str) -> Streamed {
+        self.label = label.to_string();
+        self
     }
 
     fn take(&self) -> Result<Box<dyn Source + Send>> {
@@ -4574,6 +4586,7 @@ struct MathSpec {
     expr: Expr,
     names: Vec<Name>,
     files: Vec<(String, Bind)>,
+    grid: bool,
 }
 
 /// `gb math`: the formula at every sample of the input, the input, its
@@ -4603,7 +4616,12 @@ pub fn math(a: MathArgs) -> Result<Step> {
             bail!("--bind={name}: the expression has no file named {name} to bind");
         }
     }
-    Ok(Box::new(MathSpec { expr, names, files }))
+    Ok(Box::new(MathSpec {
+        expr,
+        names,
+        files,
+        grid: a.grid,
+    }))
 }
 
 /// Whether the formula `expr` names the input: math refuses it when it
@@ -4617,7 +4635,7 @@ impl StepSpec for MathSpec {
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         if !matches!(dtype, Dtype::F32 | Dtype::F64 | Dtype::C32 | Dtype::C64) {
             bail!(
-                "math takes float, double or complex data, and this input is {}; run dd first",
+                "the input is {}, and the expression takes float, double or complex data; run dd first",
                 dtype.name()
             );
         }
@@ -4643,12 +4661,12 @@ impl StepSpec for MathSpec {
                     },
                     st.meta.clone(),
                     st.dtype,
-                    "an array".to_string(),
+                    st.label.clone(),
                 ),
             };
             if !matches!(ftype, Dtype::F32 | Dtype::F64 | Dtype::C32 | Dtype::C64) {
                 bail!(
-                    "{name} ({what}) is {}, and a bound file must be float, double or complex",
+                    "{name} ({what}) is {}, and a bound file must be float, double or complex; run dd first",
                     ftype.name()
                 );
             }
@@ -4659,6 +4677,23 @@ impl StepSpec for MathSpec {
                 );
                 if nf != ni {
                     bail!("{name} has n{}={nf}, the frame has {ni}", ax + 1);
+                }
+            }
+            if self.grid {
+                // an axis a file does not have is one sample at 0, 1 apart
+                let at = |axes: &[Axis], ax: usize| axes.get(ax).map_or((0.0, 1.0), |a| (a.o, a.d));
+                for ax in 0..nd.max(fm.axes.len()) {
+                    let ((of, df), (oi, di)) = (at(&fm.axes, ax), at(&m.axes, ax));
+                    for (key, f, i) in [('o', of, oi), ('d', df, di)] {
+                        if f != i {
+                            bail!(
+                                "{name} has {key}{}={}, the frame has {}",
+                                ax + 1,
+                                token::double(f),
+                                token::double(i)
+                            );
+                        }
+                    }
                 }
             }
             readers.push(Bound {

@@ -146,6 +146,7 @@ impl Args {
                 .iter()
                 .map(|(n, p)| (n.clone(), Bind::File(p.clone())))
                 .collect(),
+            grid: false,
         })
     }
 

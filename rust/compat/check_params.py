@@ -46,6 +46,7 @@ PORT_ONLY = {
     ('convolve', '--filter'): 'the filter, for a step of gb chain or a call from python, which name no positional',
     ('correlate', '--with'): 'the second input, for a step of gb chain or a call from python, which name no positional',
     ('math', '--bind'): 'a file bound to a name, which C takes as any key it does not declare (open params)',
+    ('add', '--with'): 'an input after the positionals, for a step of gb chain or a call from python, which name no positional',
 }
 OPTION = re.compile(r'^\s+(?:-\w, )?(--[a-z0-9][a-z0-9-]*)')
 
@@ -73,7 +74,7 @@ def main():
     bad = 0
     for tool in sorted(gbm.PORTED):
         rows = tomllib.loads((TOOLS / tool / 'tool.toml').read_text(encoding='utf-8')).get('param', [])
-        have = options(args.gb, tool)
+        have = options(args.gb, gbm.TOOL_NAMES.get(tool, tool))
         reached, before = set(), bad
         for row in rows:
             got = mapped(gbm, tool, row['name'])

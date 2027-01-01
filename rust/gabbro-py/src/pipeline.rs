@@ -333,12 +333,18 @@ fn tool_words(name: &str, options: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<S
             && v.try_iter().is_ok()
         {
             // any sequence of values, a list, a tuple or a numpy array, as
-            // one comma-separated word
+            // one comma-separated word, or a word each for an option given
+            // once per value (combine's --with)
             let items: Vec<String> = v
                 .try_iter()?
                 .map(|x| word(&key, &x?))
                 .collect::<PyResult<_>>()?;
-            w.push(format!("{long}={}", items.join(",")));
+            if matches!(arg.get_action(), ArgAction::Append) && arg.get_value_delimiter().is_none()
+            {
+                w.extend(items.iter().map(|x| format!("{long}={x}")));
+            } else {
+                w.push(format!("{long}={}", items.join(",")));
+            }
         } else {
             w.push(format!("{long}={}", word(&key, &v)?));
         }

@@ -69,3 +69,8 @@ fft3: Real data is refused, and told where to go
 # an unbound name is refused naming the port's option, --bind=z=FILE,
 # where C's message spells its open param z=file.rsf
 math: An unbound name is refused, not read from stdin
+
+# add is the port's combine, a front end of math: its refusals are
+# math's, under combine's name, and name the inputs as the expression
+# does (input2), against the frame, where C says "input 2" and "the first"
+add: Shapes that differ are refused

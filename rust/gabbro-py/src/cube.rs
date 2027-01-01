@@ -1048,6 +1048,7 @@ fn binop<'py>(
         let step = steps::math(MathArgs {
             expr: expr.clone(),
             bind: vec![("b".to_string(), Bind::Source(bound.clone()))],
+            grid: false,
         })
         .map_err(err)?;
         let mut p = Pipeline::new();

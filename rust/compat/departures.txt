@@ -380,3 +380,8 @@ math (float or double data only): a complex file is refused with the truth, neve
 math (float or double data only): a native_int file still gets "run dd first"
 math (y is not float or double data): a complex file is refused with the truth, never "run dd first"
 math (y is not float or double data): a native_int file still gets "run dd first"
+
+# add is the port's combine, whose refusal of a type is math's, under
+# combine's name, naming the input as the expression does (input2), with
+# the file or standard input in parentheses, and it takes double data too
+add (float or complex): an int file is refused with "run dd first"
