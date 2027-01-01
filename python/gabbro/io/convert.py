@@ -8,7 +8,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
-# Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md; miniSEED, see docs/specs/mseed-v1.md; SEG-D rev 1 to rev 3.1, see docs/specs/segd-v1.md
+# Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md; miniSEED, see docs/specs/mseed-v1.md; SEG-D rev 1 to rev 3.1, see docs/specs/segd-v1.md; HDF5, the first file layout, see docs/specs/hdf5-v1.md
 '''
 the converter: one tool, the format pair named explicitly.
 
@@ -20,8 +20,8 @@ table below does not name, so a format nobody wrote is an error,
 never a guess from a file extension.
 
 The conversion decisions themselves live in docs/specs/segy-v1.md
-and, for miniSEED and SEG-D, docs/specs/mseed-v1.md and
-docs/specs/segd-v1.md; this module only routes
+and, for miniSEED, SEG-D and HDF5, docs/specs/mseed-v1.md,
+docs/specs/segd-v1.md and docs/specs/hdf5-v1.md; this module only routes
 bytes between the format modules and gabbro.io.rsf and derives the
 axes the specs state.
 '''
@@ -32,7 +32,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import cliargs
-from . import mseed, rsf, segd, segy, su, zarr_store
+from . import hdf5, mseed, rsf, segd, segy, su, zarr_store
 
 PROG = 'convert'
 
@@ -65,7 +65,7 @@ def fail(msg):
 BOOL_PARAMS  = set()
 VALUE_PARAMS = {'from', 'to', 'hdr', 'text', 'xtext', 'bin', 'format',
                 'endian', 'd1', 'ns', 'chunk', 'channel', 'fill',
-                'chanset', 'f2', 'n2', 'start', 'end'}
+                'chanset', 'dataset', 'f2', 'n2', 'start', 'end'}
 ## the parameters that read part of a SEG-Y file (spec, reading part
 ## of a file): traces by number as gbwindow names them, or by time
 PART_PARAMS = ('f2', 'n2', 'start', 'end')
@@ -957,6 +957,76 @@ def segd_to_rsf(src, dst, opt):
               f'{rec.format} -> {dst} ({dtype})', file=sys.stderr)
 
 
+## ---- hdf5 to rsf -----------------------------------------------------
+
+## the sample types an rsf file holds, by numpy's kind and bytes
+HDF5_TYPES = {('f', 4): 'float32', ('f', 8): 'float64', ('i', 4): 'int32',
+              ('i', 2): 'int16', ('u', 1): 'uint8'}
+
+
+def _listing(f):
+    '''the datasets of an hdf5 file, each with its shape and type or
+    why it is not read, for a refusal.'''
+    out = []
+    for name in f.names:
+        d = f[name]
+        if d.why:
+            out.append(f'{name} (not read: {d.why})')
+        else:
+            dims = ' by '.join(str(n) for n in d.shape) or 'one value'
+            out.append(f'{name} ({dims}, {d.dtype.name})')
+    return '; '.join(out) or 'none'
+
+
+def hdf5_to_rsf(src, dst, opt):
+    with hdf5.open(src) as f:
+        for note in f.notes:
+            print(f'{PROG}: {note}', file=sys.stderr)
+        name = opt.get('dataset')
+        if name is None:
+            can = [n for n in f.names if f[n].why is None]
+            if len(can) != 1:
+                fail(f'{src} holds {len(can)} datasets that can be read, '
+                     f'so dataset= must name the one to convert; its '
+                     f'datasets are: {_listing(f)} (docs/specs/hdf5-v1.md '
+                     f'sect. 5)')
+            name = can[0]
+        d = f[name]
+        if d.why:
+            fail(d._refusal())
+        kind = HDF5_TYPES.get((d.dtype.kind, d.dtype.itemsize))
+        if kind is None:
+            fail(f'{src}: dataset {d.name} holds {d.dtype.name} samples, '
+                 f'and an rsf file holds float32, float64, int32, int16 or '
+                 f'uint8; read it in python with gabbro.io.hdf5 and write '
+                 f'the type you choose (docs/specs/hdf5-v1.md sect. 5)')
+        if d.ndim == 0 or 0 in d.shape:
+            fail(f'{src}: dataset {d.name} has shape {d.shape}, no cube to '
+                 f'write; gabbro.io.hdf5 reads its value in python')
+        if d.ndim > rsf.MAX_DIM:
+            fail(f'{src}: dataset {d.name} has {d.ndim} axes and an rsf '
+                 f'file holds {rsf.MAX_DIM} at most')
+
+        ## the dataset's last axis is its fastest, which is axis 1; the
+        ## file states no sampling, so every axis is d=1, o=0, unnamed
+        axes = tuple(rsf.Axis(n, 1.0, 0.0, None, None)
+                     for n in reversed(d.shape))
+        keys = {'hdf5_dataset': d.name}
+        if isinstance(d.attrs.get('MATLAB_class'), str):
+            keys['matlab_class'] = d.attrs['MATLAB_class']
+        line = stamp(opt, [src])
+        with _cube_sink('rsf', dst, axes, kind, keys, line, opt) as g:
+            for box in d.boxes():
+                cut = tuple(slice(None) if b is None else slice(*b)
+                            for b in box)
+                g.array[cut] = d.read(box)
+        size = ' '.join(f'n{k}={a.n}' for k, a in enumerate(axes, start=1))
+        print(f'{PROG}: {src}: dataset {d.name} ({d.dtype.name}) -> {dst} '
+              f'({size}); the file states no sampling, so every axis is '
+              f'written with d=1 and o=0 and no label: set them with put',
+              file=sys.stderr)
+
+
 ## ---- the pair table --------------------------------------------------
 
 PAIRS = {
@@ -970,9 +1040,11 @@ PAIRS = {
     ('zarr', 'segy'): zarr_to_segy,
     ('mseed', 'rsf'): mseed_to_rsf,
     ('segd', 'rsf'): segd_to_rsf,
+    ('hdf5', 'rsf'): hdf5_to_rsf,
 }
 KNOWN = ('rsf', 'segy', 'su', 'zarr')
-READ  = KNOWN + ('mseed', 'segd')  # the formats read; mseed, segd only read
+## the formats read; mseed, segd and hdf5 are only read
+READ  = KNOWN + ('mseed', 'segd', 'hdf5')
 
 
 def main(argv):
@@ -996,6 +1068,9 @@ def main(argv):
         if opt.get('chanset') is not None and frm != 'segd':
             fail(f'chanset= picks the channel sets of a SEG-D record, so '
                  f'it is read with from=segd only, not from={frm}')
+        if opt.get('dataset') is not None and frm != 'hdf5':
+            fail(f'dataset= names the dataset of an HDF5 file, so it is '
+                 f'read with from=hdf5 only, not from={frm}')
         if opt.get('ns') is not None and frm != 'segy':
             fail(f'ns= gives the samples of each trace of a SEG-Y file '
                  f'whose 16-bit counts are clipped at 65535, so it is '
@@ -1033,7 +1108,7 @@ def main(argv):
         fn(src, dst, opt)
         return 0
     except (ConvertError, segy.SegyError, rsf.RsfError,
-            mseed.MseedError, segd.SegdError) as exc:
+            mseed.MseedError, segd.SegdError, hdf5.Hdf5Error) as exc:
         print(f'{PROG}: {exc}', file=sys.stderr)
         return 1
     except OSError as exc:

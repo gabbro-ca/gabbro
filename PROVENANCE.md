@@ -608,7 +608,7 @@ have their line here too.
 - `tools/beamsteer/`: its header reads `Provenance: original work` and `Algorithm: Cole (1995), PhD thesis, Stanford University (SEP-86); Cole, Claerbout, Nichols and Zhang (1989), "Ambient seismic field in three dimensions", SEG Expanded Abstracts 395-397, doi:10.1190/1.1889709; semblance after Neidell and Taner (1971), Geophysics 36:482-497; as used in Girard (2019), UWA PhD thesis, sect. 3.4.2, doi:10.26182/5d1ad35f77f01.`; its tool.toml cites Cole (1995); Cole et al. (1989); Lacoss et al. (1969); Neidell and Taner (1971); Girard (2019).
 - `tools/cat/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/clip/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
-- `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017); Stockwell (1999); Miles et al. (2023); FDSN (2012); FDSN (2023); SEG (1994); SEG (1996); SEG (2006); SEG (2015); IERS (2016); IERS (2026).
+- `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017); Stockwell (1999); Miles et al. (2023); FDSN (2012); FDSN (2023); SEG (1994); SEG (1996); SEG (2006); SEG (2015); IERS (2016); IERS (2026); HDFGroup (2026).
 - `tools/convolve/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
 - `tools/correlate/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
 - `tools/cp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -2003,3 +2003,44 @@ have their line here too.
              which is not covered by the program's copyright
              (CLEANROOM.md sect. 2). the headers lived in a scratch
              folder and are not committed.
+
+## HDF5, the first file layout, read only (2026-12-30)
+
+### python/gabbro/io/hdf5.py, python/gabbro/io/convert.py (the hdf5 pair), tools/convert/tool.toml, tests/io/test_hdf5.py, tests/io/hdf5, docs/specs/hdf5-v1.md
+- source:    the HDF5 File Format Specification Version 3.0 (The HDF
+             Group), read at
+             support.hdfgroup.org/documentation/hdf5/latest/_f_m_t3.html:
+             sections II.A, III.A.1, III.B, III.C, III.D, IV.A.1.a,
+             the header messages 0x0001, 0x0003, 0x0004, 0x0005,
+             0x0008, 0x000B, 0x000C, 0x0010 and 0x0011 of IV.A.2, and
+             appendix A. the HDF5 library 1.14.5 through h5py 3.15.1
+             (both BSD-3-Clause) and its `h5repack`, run as black
+             boxes on the Mac and on Wendian to write files of every
+             layout read and to read files back, never imported by
+             committed code. one hour of the Kylylahti ambient
+             recordings (Fairdata,
+             doi:10.23729/48acb337-3be0-4e76-94f9-5e60779c26fe,
+             CC BY 4.0), a MATLAB 7.3 MAT-file, read as data on
+             Wendian, none of it committed.
+- consulted: 2026-12-29 and 2026-12-30
+- by:        aaronjgirard, through an agentic session
+- what:      the layouts of the superblock, the symbol table entry
+             and node, the local heap, the version 1 B-tree node and
+             its two kinds of key, the version 1 object header and
+             the messages above; from the black boxes, that the keys
+             of a chunk tree are in the order of their indices with
+             the first axis counting most, that the end of file
+             address counts from the start of the file, the header
+             block of a MATLAB 7.3 file, and the `h5repack` options
+             that write a later file in the first layout (spec sects.
+             2, 3, 6 and 7); checked by reading the library's files
+             and the whole Kylylahti hour to the same samples as the
+             library. the two fixtures of tests/io/hdf5 are the
+             library's output from arrays of the suite's own
+             (`make_fixtures.py`). no HDF5, h5py, MATLAB or other
+             reader's source was consulted.
+- copied?:   no; the headers read
+             `Provenance: implements the HDF5 file format, the first layout, see docs/specs/hdf5-v1.md`
+             (the module and the suite) and name the spec beside the
+             SEG-Y, miniSEED and SEG-D ones (the converter and the
+             tool).

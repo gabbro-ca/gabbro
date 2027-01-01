@@ -10,27 +10,28 @@ gbconvert from=segy to=rsf line.sgy line.rsf hdr=hdr.rsf
 gbconvert from=rsf to=segy line.rsf line.sgy hdr=hdr.rsf
 gbconvert from=mseed to=rsf day.mseed day.rsf
 gbconvert from=segd to=rsf rec.sgd rec.rsf hdr=hdr.rsf
+gbconvert from=hdf5 to=rsf gather.mat gather.rsf dataset=gather
 ```
 
 One converter, every pair named: from= and to= say what the
 input is and what the output becomes, and a pair nobody wrote is
-an error, never a guess from a file extension. The pairs today
-join rsf with segy, with su, and with zarr, and segy with zarr,
-and miniSEED is read into rsf; both ends are named seekable
-files (a zarr store is a directory), never pipes. The conversion
-rules, the byte-identical round trips they guarantee, and every
-refusal are stated in the SEG-Y header convention and ChunkStore
-specs, which this tool implements; SU is the same trace layout
+an error, never a guess from a file extension. The pairs join
+rsf with segy, su and zarr, and segy with zarr, and miniSEED,
+SEG-D and HDF5 are read into rsf; both ends are named seekable
+files (a zarr store is a directory), never pipes. The rules, the
+byte-identical round trips they guarantee, and every refusal are
+in the SEG-Y header convention and ChunkStore
+specs; SU is the same trace layout
 with no reel header, native endian, floats only, and a zarr
 store carries one cube with its axes, keys, and history, chunked
 (chunk=, RSF axis order) and compressed.
 
-Reading SEG-Y produces the data cube (samples on axis 1, traces
+Reading SEG-Y produces the cube (samples on axis 1, traces
 in file order on axis 2) and demands hdr=, a destination for the
 92-row trace header table, or hdr=none to state the headers are
 dropped. A trace of more than 65535 samples is stated by rev 2.0's
-32-bit count; a rev 0 or rev 1 file holds only 16 bits, which its
-writer clips at 65535, and ns= gives the length such a file cannot
+32-bit count; a rev 0 or rev 1 file holds 16 bits, clipped at
+65535 by its writer, and ns= gives the length such a file cannot
 state. f2= and n2= read only those traces; start= and end= (UTC)
 only the traces their times put in that window, joined
 into one trace from start= to before end=, epoch1 its first
@@ -46,11 +47,10 @@ from SEG-Y as IBM (format 1) or format= asks for another. Each
 row of a table given with hdr= goes to its bytes by its name
 (key<k>), whatever the order of the rows; a table with no names
 is taken in the fixed order of the specification, in one line
-that says so, and one with some names missing is refused. The
-implementation lives in the python package, so this command needs
-a python3 with numpy on PATH. The cube passes through numpy: a
-memory-mapped read where the format allows, copied where samples
-are converted.
+that says so, and one with some names missing is refused. It
+runs in the python package, so it needs a python3 with numpy on
+PATH. The cube passes through numpy: memory-mapped where the
+format allows, copied where samples are converted.
 
 Reading miniSEED (versions 2 and 3; int16, int32, float32,
 float64, Steim-1 and Steim-2, either byte order) writes one trace
@@ -58,17 +58,17 @@ per channel (NET.STA.LOC.CHA, listed in the mseed_ids key) on axis
 2, time on axis 1: d1 the sample interval, o1 0, and epoch1 the
 UTC time of the first sample. A channel's records are joined only
 where each starts within half a sample of the end of the one
-before: a gap or an overlap is refused in one sentence that names
-it, and so are a channel whose record times stray more than one
-sample from the grid of its first sample, naming the first record
-that far off, and channels that differ in interval, first sample or
+before: a gap or an overlap is refused by name, and so are a
+channel whose record times stray more than one sample from the
+grid of its first sample (the first such record named) and
+channels that differ in interval, first sample or
 length; channel= picks the ones to convert. fill= joins across a
-gap instead, its samples set to the value fill= names, so the
-channel comes out as one regular trace; the mseed_gaps key lists
+gap instead, its samples set to that value, so the
+channel is one regular trace; the mseed_gaps key lists
 each gap filled (first sample+count@channel) and mseed_fill the
 value, and an overlap is still refused. Integers stay integers
-when the value is a whole number they hold. The rules are in the
-miniSEED spec, docs/specs/mseed-v1.md.
+when the value is a whole number they hold. The rules are in
+docs/specs/mseed-v1.md.
 
 Reading SEG-D (revisions 1, 2.0, 2.1, 3.0 and 3.1; one
 demultiplexed record of format 8058, 8038 or 8036, and in revision 3
@@ -81,7 +81,11 @@ as on tape.
 hdr= is demanded as for SEG-Y: a 17-row table of the trace
 headers, the receiver line and point among them. chanset= picks
 the channel sets when they differ in length or interval. The
-rules and refusals are in docs/specs/segd-v1.md.
+rules are in docs/specs/segd-v1.md.
+
+Reading HDF5 (docs/specs/hdf5-v1.md; MATLAB 7.3 files too) writes
+the dataset dataset= names, its last axis on axis 1 and every
+axis d=1, o=0, since the file states no sampling.
 
 ## Inputs
 
@@ -96,7 +100,7 @@ rules and refusals are in docs/specs/segd-v1.md.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `from=` | enum | `-` | the input format: rsf, segy, su, zarr, mseed (miniSEED, read only, into rsf), or segd (SEG-D, read only, into rsf) |
+| `from=` | enum | `-` | the input format: rsf, segy, su, zarr, mseed (miniSEED, read only, into rsf), segd (SEG-D, read only, into rsf), or hdf5 (HDF5 of the first file layout, a MATLAB 7.3 MAT-file among them, read only, into rsf) |
 | `to=` | enum | `-` | the output format: rsf, segy, su, or zarr |
 | `hdr=` | string | `-` | the trace header table: written when reading segy, su or segd (or none to drop the headers, stated), read when writing segy or su, as its row among the inputs says |
 | `text=` | string | `-` | the 3,200-byte textual header as ascii text: written when reading segy (a dump), read when writing it, as its row among the inputs says |
@@ -114,6 +118,7 @@ rules and refusals are in docs/specs/segd-v1.md.
 | `channel=` | string | `-` | reading mseed: the channels to convert, a comma list of NET.STA.LOC.CHA ids, each may hold * and ?; unset, every channel the file holds |
 | `fill=` | float | `-` | reading mseed: the value written into the samples of a gap (nan too), so a channel with gaps comes out as one regular trace, each gap listed in the mseed_gaps key; unset, a gap is refused. an overlap is refused either way |
 | `chanset=` | string | `-` | reading segd: the channel sets to convert, a comma list of their numbers; unset, every one. traces share axis 1, so channel sets that differ in sample count, interval or first sample are converted apart |
+| `dataset=` | string | `-` | reading hdf5: the dataset to convert, by its path in the file (gather, or group/name); unset, the one dataset that can be read, and a file with more is refused with their names, shapes and types. whole numbers and IEEE floats are read, stored whole or in chunks, deflate and shuffle undone; the samples keep their type where rsf has it (float32, float64, int32, int16, uint8) |
 
 ## Examples
 
@@ -206,6 +211,19 @@ prints:
 0: 1498 1499 1000 1001
 ```
 
+**A file that is not HDF5 is refused by what it lacks**
+
+```sh
+gbspike n1=4 n2=3 pack=y > not.h5 &&
+gbconvert from=hdf5 to=rsf not.h5 out.rsf
+```
+
+refuses with:
+
+```
+convert: not.h5: no HDF5 signature at byte 0, 512, 1024 or any doubling of it: the file is not an HDF5 file (docs/specs/hdf5-v1.md sect. 2)
+```
+
 **Dropping trace headers is a choice, not an accident**
 
 ```sh
@@ -235,5 +253,6 @@ convert: reading SEG-Y drops nothing quietly: name a header table destination wi
 - SEG, 2015, SEG-D, Rev 3.1, by the SEG Field Tape Standards Committee: Society of Exploration Geophysicists.
 - IERS, 2016, Bulletin C 52: International Earth Rotation and Reference Systems Service, Paris Observatory.
 - IERS, 2026, Bulletin C 72: International Earth Rotation and Reference Systems Service, Paris Observatory.
+- HDFGroup, 2026, HDF5 File Format Specification Version 3.0, by The HDF Group: https://support.hdfgroup.org/documentation/hdf5/latest/_f_m_t3.html.
 
 Every tool also takes the universal options (`gbconvert --help` lists them); `gbconvert --describe` emits this whole reference as json, `gb doc convert` prints it.

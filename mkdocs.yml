@@ -67,6 +67,7 @@ exclude_docs: |
   specs/specfem2d-bridge-v1.md
   specs/mseed-v1.md
   specs/segd-v1.md
+  specs/hdf5-v1.md
   theme/overrides/
 
 hooks:
