@@ -2246,7 +2246,7 @@
 
 
 <h1 id="formats-what-is-read-and-written-and-bringing-in-data-of-our-own">Formats: what is read and written, and bringing in data of our own<a class="headerlink" href="#formats-what-is-read-and-written-and-bringing-in-data-of-our-own" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-18 22:27 MST</p>
+<p>Updated 2026-12-30 00:44 MST</p>
 <p>This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
 ways in: SEG-Y with its trace headers, by hand and inside a flow;
@@ -2317,6 +2317,13 @@ kilobytes.</p>
 <td><a href="../../tools/convert/"><code>gbconvert</code></a>, and <code>docs/specs/segd-v1.md</code> in the repository</td>
 </tr>
 <tr>
+<td>HDF5 of the first file layout (what the HDF5 library writes unless asked for its latest format, and MATLAB 7.3 MAT-files): datasets of whole numbers and IEEE floats, whole or in chunks, deflate and shuffle</td>
+<td>yes</td>
+<td>no</td>
+<td><code>gbconvert</code>, and <code>gabbro.io.hdf5</code></td>
+<td><a href="../../tools/convert/"><code>gbconvert</code></a>, and <code>docs/specs/hdf5-v1.md</code> in the repository</td>
+</tr>
+<tr>
 <td>full SEED volumes, with their control headers</td>
 <td>no</td>
 <td>no</td>
@@ -2324,7 +2331,7 @@ kilobytes.</p>
 <td></td>
 </tr>
 <tr>
-<td>HDF5 and netCDF, and what is built on them (ASDF, PH5)</td>
+<td>HDF5 of the later layout, netCDF, and what is built on HDF5 as more than arrays (ASDF, PH5)</td>
 <td>no</td>
 <td>no</td>
 <td></td>
@@ -2353,12 +2360,12 @@ kilobytes.</p>
 </tr>
 </tbody>
 </table>
-<p>The first seven rows are all there is. The other rows are the formats
+<p>The first eight rows are all there is. The other rows are the formats
 most often asked about, and a format this table does not name is not
 read either. For all of them the way in is a reader of our own, shown
 <a href="#a-format-gabbro-does-not-read">below</a>.</p>
 <p>The tools themselves read RSF and nothing else. SEG-Y, SU, zarr,
-miniSEED and SEG-D become RSF through <code>gbconvert</code>, which has both ends of a
+miniSEED, SEG-D and HDF5 become RSF through <code>gbconvert</code>, which has both ends of a
 conversion named (<code>from=</code>, <code>to=</code>) and never guesses from a file name. <code>gbin</code> is
 the one other tool that takes a zarr store, to describe it.</p>
 <p>To follow along, from the root of a built checkout:</p>
@@ -2902,7 +2909,7 @@ their arrays are put together as (stations, samples), the array of
 the next section. <code>help(gabbro.io.sac)</code> lists the header names, and
 the full description is <code>docs/specs/sac-v1.md</code> in the repository.</p>
 <h2 id="a-format-gabbro-does-not-read">A format gabbro does not read<a class="headerlink" href="#a-format-gabbro-does-not-read" title="Permanent link">&para;</a></h2>
-<p>For HDF5, a DAS file or anything else in the lower rows of the
+<p>For a DAS file, netCDF or anything else in the lower rows of the
 table, we read the file with a reader of our own choosing and
 hand the array to <code>rsf.create</code>. Below, a numpy array stands for what
 that reader returned: three stations of 200 samples.</p>
@@ -3015,7 +3022,7 @@ tapers or whitens a trace, so those steps come before it.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>00fb6ccfa5bc</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>b1d1a3ec28ce</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
