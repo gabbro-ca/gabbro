@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -127,10 +127,11 @@ int gb_tool_spike(int argc, char **argv)
                 rc = 1;
                 goto done;
             }
+            /* the range is tested while the position is a double: one
+             * past int, or nan, has no conversion (C11 6.3.1.4) */
             for (s = 0; s < nsp; s++) {
-                k[ax][s] = (int)kd[s];
-                if ((double)k[ax][s] != kd[s] ||
-                    k[ax][s] < 0 || k[ax][s] > n[ax]) {
+                if (!(kd[s] >= 0.0 && kd[s] <= (double)n[ax]) ||
+                    (double)(int)kd[s] != kd[s]) {
                     char num[GB_NUM_MAX];
 
                     gb_fmt_double(num, sizeof num, kd[s]);
@@ -140,6 +141,7 @@ int gb_tool_spike(int argc, char **argv)
                     rc = 1;
                     goto done;
                 }
+                k[ax][s] = (int)kd[s];
             }
         }
     }

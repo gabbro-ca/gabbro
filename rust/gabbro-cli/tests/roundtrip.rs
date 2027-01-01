@@ -3462,6 +3462,68 @@ fn in_describes_a_store_and_an_arrow_file_from_their_header() {
     );
 }
 
+/// gb in reads a pipe on its standard input to its end, so the program
+/// writing a binary far past a pipe's buffer finishes (issue #583): 8 MB
+/// after the header, where gb in was done after its first 64 KiB.
+#[test]
+fn in_reads_a_pipe_to_its_end_so_its_writer_finishes() {
+    let dir = workdir("in_pipe");
+    let n = 2_000_000;
+    let mut bytes =
+        format!("n1={n}\nesize=4\ndata_format=\"native_float\"\nin=\"stdin\"\n\n").into_bytes();
+    bytes.extend_from_slice(SEP);
+    bytes.resize(bytes.len() + 4 * n, 0);
+    let mut child = gb(&dir, &["in"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let wrote = stdin.write_all(&bytes);
+    drop(stdin);
+    let o = child.wait_with_output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(wrote.is_ok(), "{wrote:?}: {err}");
+    assert!(o.status.success(), "{err}");
+    assert!(
+        String::from_utf8_lossy(&o.stdout).contains("n1=2000000"),
+        "{err}"
+    );
+}
+
+/// An arrow stream on gb in's standard input is refused by name at any
+/// length: one past 1 MiB was refused as a header over the cap, before
+/// its marker was looked at.
+#[test]
+fn in_names_an_arrow_stream_on_its_standard_input_at_any_length() {
+    let dir = workdir("in_arrow_stdin");
+    for n in ["100", "400000"] {
+        let arrow = ok(gb(&dir, &["spike", &format!("--n=1={n}")])
+            .output()
+            .unwrap())
+        .stdout;
+        assert_eq!(&arrow[..4], &[0xff; 4]);
+        let mut child = gb(&dir, &["in"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        // gb in stops reading once it refuses, so the write may break
+        let _ = stdin.write_all(&arrow);
+        drop(stdin);
+        let o = child.wait_with_output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success(), "{n} samples: {err}");
+        assert!(
+            err.contains("'stdin' is an arrow stream"),
+            "{n} samples: {err}"
+        );
+    }
+}
+
 #[test]
 fn what_rsf_cannot_hold_or_memory_cannot_take_is_refused_before_any_output() {
     let dir = workdir("refused_first");
@@ -3546,4 +3608,90 @@ fn fft3_holds_its_lines_along_axis_1_to_mem() {
         hdr.contains("n1=1000065") && data.len() == 2 * 2 * 1000065,
         "{hdr}"
     );
+}
+
+#[test]
+fn a_refusal_of_the_parser_is_one_line_that_names_the_tool() {
+    // the line every refusal of a tool's own takes, at the same status,
+    // and the program's name where no tool is named; help still shows
+    let dir = workdir("clap-line");
+    for (bin, args, line) in [
+        (
+            GB,
+            &["firstmotion", "--before=0"][..],
+            "firstmotion: invalid value '0' for '--before=<BEFORE>': 0 is not a finite number above zero; gb firstmotion --help lists what it takes\n",
+        ),
+        (
+            GB,
+            &["resamp", "--d1", "0"][..],
+            "resamp: equal sign is needed when assigning values to '--d1=<D1>'; gb resamp --help lists what it takes\n",
+        ),
+        (
+            GB,
+            &["detrend", "--type=bogus"][..],
+            "detrend: invalid value 'bogus' for '--type=<type>' [possible values: spline, gauss]; gb detrend --help lists what it takes\n",
+        ),
+        (
+            GB,
+            &["nosie"][..],
+            "gb: unrecognized subcommand 'nosie' (a similar subcommand exists: 'noise'); gb --help lists the tools\n",
+        ),
+        (
+            GABBRO,
+            &["nosie"][..],
+            "gabbro: unrecognized subcommand 'nosie' (a similar subcommand exists: 'noise'); gabbro --help lists the tools\n",
+        ),
+        (
+            GB,
+            &["chain", "--", "resamp", "--d1=0"][..],
+            "chain: resamp: invalid value '0' for '--d1=<D1>': 0 is not a finite number above zero; gb resamp --help lists what it takes\n",
+        ),
+        (
+            GB,
+            &["firstmotion", "--before=a  b"][..],
+            "firstmotion: invalid value 'a  b' for '--before=<BEFORE>': 'a  b' is not a number; gb firstmotion --help lists what it takes\n",
+        ),
+        (
+            GB,
+            &["chain", "--", "resamp", "--help"][..],
+            "chain: resamp: a step takes no --help or --version; run gb resamp --help\n",
+        ),
+        (
+            GB,
+            &["chain", "--", "nosie"][..],
+            "chain: no tool named 'nosie'; gb --help lists the tools\n",
+        ),
+    ] {
+        let o = gb_as(bin, &dir, args)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(1), "{args:?}");
+        assert_eq!(String::from_utf8_lossy(&o.stderr), line, "{args:?}");
+        assert!(o.stdout.is_empty(), "{args:?}");
+    }
+    let o = gb(&dir, &["resamp", "--help"]).output().unwrap();
+    assert_eq!(o.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("--d1"));
+}
+
+/// spray's `--o` is the new axis's origin and `-o` names the output: the
+/// two used to share an id, so `-o` was read as the origin and refused.
+#[test]
+fn spray_takes_its_origin_and_names_its_output() {
+    let dir = workdir("spray_origin");
+    fs::write(dir.join("in.rsf"), packed(&samples())).unwrap();
+    ok(gb(
+        &dir,
+        &["spray", "--n=2", "--o=5", "in.rsf", "-o", "out.rsf"],
+    )
+    .output()
+    .unwrap());
+    let (hdr, _, data) = read_rsf(&dir.join("out.rsf"));
+    // the new axis is axis 2 by default, so each trace comes twice
+    assert!(hdr.contains("n2=2\nd2=1\no2=5\n"), "{hdr}");
+    // the history names it as typed, so the line types back
+    assert!(hdr.contains(" n:2 o:5 < "), "{hdr}");
+    let want: Vec<f32> = samples().chunks(N1).flat_map(|t| [t, t].concat()).collect();
+    assert_eq!(data, want);
 }

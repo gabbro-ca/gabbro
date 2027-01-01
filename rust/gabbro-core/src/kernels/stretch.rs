@@ -306,8 +306,18 @@ impl Stretch {
     /// its fractional indices, clamped to the trace, in double; a float
     /// sample takes the result narrowed once. A one-sample trace is its
     /// own value.
+    ///
+    /// # Panics
+    ///
+    /// If `v` holds a partial trace, or `out` is not a trace out for each in.
     pub fn apply<T: Real>(&self, v: &[T], out: &mut [T]) {
         let n = self.nin;
+        assert!(v.len().is_multiple_of(n), "a partial trace");
+        assert_eq!(
+            out.len(),
+            v.len() / n * self.at.len(),
+            "an output of another count of traces"
+        );
         for (src, dst) in v.chunks_exact(n).zip(out.chunks_exact_mut(self.at.len())) {
             if n == 1 {
                 dst.fill(src[0]);

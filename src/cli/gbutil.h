@@ -17,8 +17,10 @@
 #include "gbcli.h"
 
 /* copy the shape, the format, and every free key from one handle to
- * another. the keys that describe where the binary lives are left
- * alone, because the destination owns its own answer to that. */
+ * another, each written as the input read it, bare or quoted
+ * (gb_put_carried, issue #708). the keys that describe where the
+ * binary lives are left alone, because the destination owns its own
+ * answer to that. */
 int gb_copy_meta(const gb_file *in, gb_file *out, gb_error *err);
 
 /* 1 for a key the file's own shape and storage own (n<i>, d<i>, o<i>,
@@ -128,6 +130,26 @@ int gb_ids_differ(const char *a, const char *b, char *ia, char *ib,
 int32_t gb_sat_int32(double v);
 int16_t gb_sat_int16(double v);
 uint8_t gb_sat_uchar(double v);
+
+/* window sums from the window's own terms alone, for the tools that
+ * box a line (agc, velan): the line is cut into blocks of w samples,
+ * head[i] sums x from the start of i's block to i and tail[i] from i
+ * to the block's end, the line's end closing the last block. a window
+ * of at most w samples is then the tail of one block and the head of
+ * the next, or inside one block a head from its start or a tail to
+ * the line's end, so a nan or a loud stretch reaches only the windows
+ * that hold it, as a difference of prefix sums over the whole line
+ * did not (issues #617 and #622). */
+void gb_block_sums(const double *x, int64_t n, int64_t w, double *head,
+                   double *tail);
+
+/* the sum over [lo, hi], hi - lo < w, from gb_block_sums' two series. */
+static inline double gb_win_sum(const double *head, const double *tail,
+                                int64_t lo, int64_t hi, int64_t w)
+{
+    if (lo / w != hi / w) return tail[lo] + head[hi];
+    return lo % w == 0 ? head[hi] : tail[lo];
+}
 
 /* the bytes a tool may hold at once, for the tools that would
  * otherwise buffer an input larger than the node: mem= in gigabytes

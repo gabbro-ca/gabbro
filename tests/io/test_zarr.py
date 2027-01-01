@@ -21,8 +21,10 @@ since zarr is an optional dependency by design.
 import contextlib
 import io
 import json
+import math
 import sys
 import tempfile
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -30,10 +32,39 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent
                        / 'python'))
 
+from gabbro.header import SEPARATOR, Bare  # noqa: E402
 from gabbro.io import convert, info, rsf, segy, store, zarr_store  # noqa: E402
 
 CHECKS = 0
 FAILED = 0
+
+## free keys as an rsf header holds them, what the store holds of
+## each, and what comes back (spec, The mapping and Round trip; issue
+## #724): a bare number in the writer's spelling is a json number and
+## comes back bare, anything else is a string and comes back quoted.
+## a float that holds a whole number keeps its .0, so it stays a float
+## on every later trip.
+INT64_MAX = (1 << 63) - 1
+PAST      = str(INT64_MAX + 1)
+FREE_KEYS = [
+    ('z',    '42',                  42,                    '42'),
+    ('q',    '"42"',                '42',                  '"42"'),
+    ('neg',  '-5',                  -5,                    '-5'),
+    ('dt',   '0.004',               0.004,                 '0.004'),
+    ('tiny', '0.0000001',           1e-07,                 '0.0000001'),
+    ('gain', '2.0',                 2.0,                   '2.0'),
+    ('m',    '-0.0',                -0.0,                  '-0.0'),
+    ('big',  str(INT64_MAX),        INT64_MAX,             str(INT64_MAX)),
+    ('past', PAST,                  PAST,                  f'"{PAST}"'),
+    ('key1', '0.50',                '0.50',                '"0.50"'),
+    ('e5',   '1e5',                 '1e5',                 '"1e5"'),
+    ('id',   '007',                 '007',                 '"007"'),
+    ('plus', '+5',                  '+5',                  '"+5"'),
+    ('mz',   '-0',                  '-0',                  '"-0"'),
+    ('many', '1.00000000000000001', '1.00000000000000001', '"1.00000000000000001"'),
+    ('inf',  'inf',                 'inf',                 '"inf"'),
+    ('flag', 'y',                   'y',                   '"y"'),
+]
 
 
 def check(cond, what):
@@ -42,6 +73,14 @@ def check(cond, what):
     if not cond:
         FAILED += 1
         print(f'FAIL: {what}')
+
+
+def header_lines(path):
+    '''the key=value lines of a packed rsf file's header, as text, by
+    key, the last line of each key winning.'''
+    text = Path(path).read_bytes().split(SEPARATOR)[0].decode('utf-8')
+    return {line.split('=', 1)[0]: line for line in text.splitlines()
+            if '=' in line and not line.startswith('#')}
 
 
 def run(*argv):
@@ -105,13 +144,15 @@ def main():
               f'history wrong: {f.history}')
         check((np.asarray(f.array[:]) == vals).all(), 'values differ')
 
-        ## the attribute numbers are JSON numbers that read back
-        ## exactly (spec, store 2).
-        attr = json.loads(Path(z / 'zarr.json').read_text())['attributes']['gabbro']
+        ## a version 2 store: the axis numbers are json numbers that
+        ## read back as the same double (#724)
+        attr = json.loads((z / 'zarr.json').read_text())
+        attr = attr['attributes'][zarr_store.PKG]
+        ax = [(e['d'], e['o']) for e in attr['axes']]
         check(attr['store'] == 2
-              and any(isinstance(a['d'], float) and a['d'] == 1e-7
-                      for a in attr['axes']),
-              f'axis numbers are not JSON numbers: {attr["axes"]}')
+              and ax == [(0.0000001, -0.25), (12.5, 100.0), (1.0, 0.0)]
+              and all(type(x) is float for pair in ax for x in pair),
+              f'store {attr["store"]}, axis numbers {ax}')
 
         ## zarr -> rsf: back with nothing lost.
         back = tmp / 'back.rsf'
@@ -127,6 +168,79 @@ def main():
               and len(g.history) == 3,
               f'history lost on the way back: {g.history}')
 
+        ## a free key comes back through the store as FREE_KEYS says
+        ## (issue #724): the bare z=42 came back z="42", since the
+        ## store held every key as a string.
+        kin = tmp / 'keys.rsf'
+        with rsf.create(kin, (rsf.Axis(3),), dtype='float32', pack=True,
+                        keys={k: v[1:-1] if v[:1] == '"' else Bare(v)
+                              for k, v, _, _ in FREE_KEYS}) as w:
+            w.array[:] = 1.0
+        lines = header_lines(kin)
+        check(all(lines.get(k) == f'{k}={v}' for k, v, _, _ in FREE_KEYS),
+              f'the source header: {lines}')
+        kz, kb = tmp / 'keys.zarr', tmp / 'keys_back.rsf'
+        ok('free keys to zarr', 'from=rsf', 'to=zarr', str(kin), str(kz))
+        kept = json.loads((kz / 'zarr.json').read_text())
+        kept = kept['attributes'][zarr_store.PKG]['keys']
+        for k, _, want, _ in FREE_KEYS:
+            got = kept.get(k)
+            check(type(got) is type(want) and got == want
+                  and (not isinstance(want, float)
+                       or math.copysign(1, got) == math.copysign(1, want)),
+                  f'{k}: the store holds {got!r}, want {want!r}')
+        ok('free keys back', 'from=zarr', 'to=rsf', str(kz), str(kb),
+           'pack=y')
+        lines = header_lines(kb)
+        for k, _, _, want in FREE_KEYS:
+            check(lines.get(k) == f'{k}={want}',
+                  f'{k}: back as {lines.get(k)!r}, want {k}={want}')
+        fk = zarr_store.open(kz)
+        check(isinstance(fk.header['z'], Bare) and fk.header['z'] == '42'
+              and not isinstance(fk.header['q'], Bare)
+              and fk.header['q'] == '42',
+              f'ChunkStore.header gives z={fk.header["z"]!r}, '
+              f'q={fk.header["q"]!r}')
+        ## and a second trip gives the same store and the same header
+        kz2, kb2 = tmp / 'keys2.zarr', tmp / 'keys2_back.rsf'
+        ok('free keys to zarr again', 'from=rsf', 'to=zarr', str(kb),
+           str(kz2))
+        ok('free keys back again', 'from=zarr', 'to=rsf', str(kz2),
+           str(kb2), 'pack=y')
+        again = json.loads((kz2 / 'zarr.json').read_text())
+        again = again['attributes'][zarr_store.PKG]['keys']
+        lines2 = header_lines(kb2)
+        check(json.dumps(again) == json.dumps(kept)
+              and all(lines2.get(k) == lines.get(k)
+                      for k, _, _, _ in FREE_KEYS),
+              f'a second trip: {again} and {lines2}')
+
+        ## a float a tool set that is not finite, and such an axis
+        ## number, are the strings zarr uses; a reader takes those and
+        ## the decimal strings of version 1 (spec, The mapping)
+        nf = tmp / 'nonfinite.zarr'
+        with zarr_store.create(nf, (rsf.Axis(3, float('inf'), float('nan')),
+                                    rsf.Axis(2, 1.0, float('-inf'))),
+                               keys={'up': float('inf'), 'nn': float('nan'),
+                                     'g': 2.0, 'n': 7}) as w:
+            w.array[:] = 1.0
+        attr = json.loads((nf / 'zarr.json').read_text())
+        attr = attr['attributes'][zarr_store.PKG]
+        check(attr['axes'][0]['d'] == 'Infinity'
+              and attr['axes'][0]['o'] == 'NaN'
+              and attr['axes'][1]['o'] == '-Infinity'
+              and attr['keys'] == {'up': 'Infinity', 'nn': 'NaN', 'g': 2.0,
+                                   'n': 7},
+              f'the non-finite spellings: {attr}')
+        fn = zarr_store.open(nf)
+        check(fn.axes[0].d == math.inf and math.isnan(fn.axes[0].o)
+              and fn.axes[1].o == -math.inf
+              and fn.header == {'up': 'Infinity', 'nn': 'NaN', 'g': '2.0',
+                                'n': '7'}
+              and isinstance(fn.header['g'], Bare)
+              and not isinstance(fn.header['up'], Bare),
+              f'read back as {fn.axes} and {fn.header}')
+
         ## gbin's store report (the io.info module the C tool runs):
         ## the axes in the C report's columns, the chunk grid, and
         ## --json carrying keys and history.
@@ -139,7 +253,8 @@ def main():
               and 'esize=4 type=float' in text
               and '60 elements 240 bytes' in text,
               f'info text report wrong: {text!r}')
-        check('e-07' not in text, 'info report carries exponent form')
+        check('e-07' not in text.replace(str(tmp), ''),
+              'info report carries exponent form')
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             rc = info.main(['--json', str(z)])
@@ -237,7 +352,12 @@ def main():
         check(s6.dtype == np.float64
               and (np.asarray(s6.array[:]) == d64).all(),
               'float64 line lost precision')
-        check(s6.header.get('segy_format') == 6, 'segy_format lost')
+        check(s6.header.get('segy_format') == '6', 'segy_format lost')
+        ## a number a reader sets is a json number in the store (#724)
+        k6 = json.loads((z6 / 'zarr.json').read_text())
+        k6 = k6['attributes'][zarr_store.PKG]['keys']['segy_format']
+        check(type(k6) is int and k6 == 6,
+              f'the store holds segy_format as {k6!r}, not the number 6')
         t6 = zarr_store.open(h6)
         check(t6.rsf_shape == (92, 2)
               and t6.header.get('key12') == 'offset',
@@ -267,6 +387,14 @@ def main():
                 'from=rsf', 'to=zarr', str(cube), str(plain))
         check((plain / 'keep.txt').read_text() == 'mine\n',
               'the refusal did not leave the directory alone')
+        ## nor is a zarr group, which may hold other arrays.
+        held = tmp / 'held.zarr'
+        zarr.create_group(str(held), overwrite=True).create_array(
+            'vx', shape=(2,), dtype='f4')[:] = 1.0
+        refuses('a zarr group as the output', 'zarr group',
+                'from=rsf', 'to=zarr', str(cube), str(held))
+        check((held / 'vx' / 'zarr.json').exists(),
+              'the refusal did not leave the group alone')
 
         ## the full exit chain in miniature: segy -> rsf -> zarr ->
         ## rsf -> segy, byte-identical at the end.
@@ -291,19 +419,98 @@ def main():
         check(end.read_bytes() == line.read_bytes(),
               'the four-leg chain is not byte-identical')
 
-        ## a chunk missing from the store is refused by name, never
-        ## read as zeros (the 2026-09-26 review, F7); a group, and an
-        ## attribute value that is not a string, are refusals by name
-        ## rather than tracebacks (F8).
+        ## a chunk never written reads as the fill value, as zarr has
+        ## it: zarr-python leaves out a chunk of zeros and keeps one of
+        ## negative zeros, and the store converts back bit for bit
+        ## (spec, 2026-12-23; the reader refused it before, the
+        ## 2026-09-26 review's F7). a group, and an attribute value
+        ## that is not a string, are refusals by name rather than
+        ## tracebacks (F8).
+        sparse = tmp / 'sparse.rsf'
+        svals = vals.copy()
+        svals[0:2, 0:2, 0:2] = 0.0
+        svals[0:2, 2:4, 0:2] = -0.0
+        with rsf.create(sparse, axes, dtype='float32', pack=True) as w:
+            w.array[:] = svals
         part = tmp / 'part.zarr'
         ok('rsf to zarr, chunked', 'from=rsf', 'to=zarr', 'chunk=2,2,2',
-           str(cube), str(part))
+           str(sparse), str(part))
+        pz = zarr.open_array(str(part), mode='r')
+        check(pz.nchunks_initialized == pz.nchunks - 1,
+              f'{pz.nchunks_initialized} of {pz.nchunks} chunks stored; '
+              f'one, of zeros, should be left out')
+        pr = tmp / 'part.rsf'
+        ok('a chunk never written', 'from=zarr', 'to=rsf', str(part),
+           str(pr), 'pack=y')
+        check(pr.exists() and np.asarray(rsf.open(pr).array[:]).tobytes()
+              == svals.tobytes(),
+              'a store with a chunk left out did not come back bit for bit')
+
+        ## a chunk lost after the store was finished (a partial copy, an
+        ## object store's loss) is said on stderr against the count its
+        ## writer stored, never read as zeros without a word (F7, the
+        ## ultrareview of 2026-12-24); a chunk left out because it was
+        ## all zeros is not. a warning, not a refusal: zarr-python drops
+        ## a chunk another writer fills with zeros, and the count cannot
+        ## tell the two apart.
         chunks = sorted(q for q in part.glob('c/**/*') if q.is_file())
-        check(len(chunks) > 1, f'expected several chunk files, got {len(chunks)}')
         chunks[len(chunks) // 2].unlink()
-        refuses('a missing chunk', 'chunks are missing',
-                'from=zarr', 'to=rsf', str(part), str(tmp / 'part.rsf'),
-                'pack=y')
+        rc, err = run('from=zarr', 'to=rsf', str(part), str(tmp / 'lost.rsf'),
+                      'pack=y')
+        check(rc == 0 and f'1 of the {len(chunks)} chunks its writer stored '
+              f'are not there, and read as zeros' in err,
+              f'a chunk lost since: rc={rc}, stderr={err.strip()!r}')
+        muted = tmp / 'muted.zarr'
+        with zarr_store.create(muted, axes, dtype='float32',
+                               chunks=(2, 2, 2)) as w:
+            w.array[:] = vals
+        za = zarr.open_array(str(muted), mode='r+')
+        za[0:2, 0:2, 0:2] = 0.0
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter('always')
+            fm = zarr_store.open(muted)
+            mv = np.asarray(fm.array[:])
+        want = vals.copy()
+        want[0:2, 0:2, 0:2] = 0.0
+        check(mv.tobytes() == want.tobytes() and len(said) == 1
+              and 'filled them with zeros' in str(said[0].message),
+              f'a store another writer zeroed a chunk of: {[str(x.message) for x in said]}')
+
+        ## a store whose writer never closed (a run killed part way)
+        ## keeps finished: false and is refused; so is one whose write
+        ## raised. written whole, it reads. the state is not in the
+        ## history, so a last line that ends in ' (unfinished)' is
+        ## only a line (the ultrareview of 2026-12-24).
+        died = tmp / 'died.zarr'
+        w = zarr_store.create(died, axes, dtype='float32',
+                              history='# spike 1.2 n1:5', chunks=(2, 2, 2))
+        w.array[0:1] = vals[0:1]
+        refuses('a run that died', f"didn't finish (its {zarr_store.PKG} "
+                "attribute says finished: false), so samples it had not "
+                "written yet would read as zeros", 'from=zarr', 'to=rsf', str(died),
+                str(tmp / 'died.rsf'), 'pack=y')
+        bare = tmp / 'bare.zarr'
+        try:
+            with zarr_store.create(bare, axes, dtype='float32'):
+                raise RuntimeError('a write that fails')
+        except RuntimeError:
+            pass
+        refuses('a write that raised', "didn't finish", 'from=zarr',
+                'to=rsf', str(bare), str(tmp / 'bare.rsf'), 'pack=y')
+        with zarr_store.create(bare, axes, dtype='float32') as w:
+            w.array[:] = vals
+        fb = zarr_store.open(bare)
+        check(fb.history == [] and (np.asarray(fb.array[:]) == vals).all(),
+              f'a store written whole after a failed write: {fb.history}')
+        named = tmp / 'named.zarr'
+        line = '# convert from=rsf to=zarr < shots (unfinished)'
+        with zarr_store.create(named, axes, dtype='float32',
+                               history=[line]) as w:
+            w.array[:] = vals
+        fn = zarr_store.open(named)
+        check(fn.history == [line] and (np.asarray(fn.array[:]) == vals).all(),
+              f'a finished store whose last line ends in (unfinished): '
+              f'{fn.history}')
         grp = tmp / 'grp.zarr'
         zarr.create_group(str(grp), overwrite=True)
         refuses('a zarr group', 'not a zarr array',
@@ -317,7 +524,57 @@ def main():
                                     'axes': [{'d': '0.5', 'o': '0'}],
                                     'keys': {'tags': ['a', 'b']},
                                     'history': []}
-        refuses('a list-valued key', 'not a number or a string',
+        refuses('a list-valued key', 'not a string or a number',
+                'from=zarr', 'to=rsf', str(lst), str(tmp / 'lst.rsf'),
+                'pack=y')
+
+        ## a version 1 store, as the old writer made it, holds its axis
+        ## numbers as decimal strings and every key as a string, so each
+        ## comes back quoted: it never recorded which were bare. a
+        ## version 2 store as the rust spec's examples write one reads,
+        ## a key that is a number bare. an integer past a signed 64-bit
+        ## one is refused by name.
+        time = {'label': 'Time', 'unit': 's'}
+        made = [('old', {'store': 1, 'axes': [{'d': '0.004', 'o': '0', **time}],
+                         'keys': {'z': '42', 'q': '42'}, 'history': []},
+                 {'z': 'z="42"', 'q': 'q="42"'}),
+                ('rust', {'store': 2, 'axes': [{'d': 0.004, 'o': 0, **time}],
+                          'keys': {'fft1_n': 500, 'segy_lino': '41',
+                                   'line': 7, 'scale': 2.0,
+                                   'survey': '41'}, 'history': []},
+                 {'fft1_n': 'fft1_n=500', 'segy_lino': 'segy_lino="41"',
+                  'line': 'line=7', 'scale': 'scale=2.0',
+                  'survey': 'survey="41"'})]
+        for name, attr, want in made:
+            zo, ro = tmp / f'{name}.zarr', tmp / f'{name}.rsf'
+            za = zarr.create_array(store=str(zo), shape=(3, 4), dtype='f4',
+                                   overwrite=True)
+            za[:] = 1.0
+            za.attrs[zarr_store.PKG] = attr
+            ok(f'a store the {name} writer made', 'from=zarr', 'to=rsf',
+               str(zo), str(ro), 'pack=y')
+            lines = header_lines(ro) if ro.exists() else {}
+            a1 = rsf.open(ro).axes[0] if ro.exists() else None
+            check(all(lines.get(k) == v for k, v in want.items())
+                  and a1 is not None and (a1.d, a1.o, a1.label, a1.unit)
+                  == (0.004, 0.0, 'Time', 's'),
+                  f'a store the {name} writer made: back as {lines}, {a1}')
+        old = tmp / 'old_inf.zarr'
+        za = zarr.create_array(store=str(old), shape=(3, 4), dtype='f4',
+                               overwrite=True)
+        za[:] = 1.0
+        za.attrs[zarr_store.PKG] = {'store': 1,
+                                    'axes': [{'d': 'inf', 'o': 'nan'},
+                                             {'d': '1', 'o': '-inf'}]}
+        fo = zarr_store.open(old)
+        check(fo.axes[0].d == math.inf and math.isnan(fo.axes[0].o)
+              and fo.axes[1].o == -math.inf,
+              f'a version 1 store with inf and nan: {fo.axes}')
+        za = zarr.create_array(store=str(lst), shape=(3, 4), dtype='f4',
+                               overwrite=True)
+        za[:] = 1.0
+        za.attrs[zarr_store.PKG] = {'store': 1, 'keys': {'n': INT64_MAX + 1}}
+        refuses('an integer past int64', 'past a signed 64-bit one',
                 'from=zarr', 'to=rsf', str(lst), str(tmp / 'lst.rsf'),
                 'pack=y')
 

@@ -112,17 +112,23 @@ static void extend_ends(const double *v, int n, int h, double *ext)
 
 /* the gaussian-weighted mean of v around sample c with standard
  * deviation sig samples, truncated at three, normalized over the
- * samples present */
+ * samples present. with no width, the trace at c, linear between the
+ * samples on either side (the sample itself at a whole c): the
+ * nearest sample left a line's slope times the distance to it in the
+ * residual when knot= is no multiple of d1 (issue #616). */
 static double gauss_mean_at(const double *v, int n, double c, double sig)
 {
     int    lo, hi, i;
     double ws = 0.0, vs = 0.0;
 
     if (sig <= 0.0) {
-        i = sat_int(floor(c + 0.5));
+        double f;
+
+        i = sat_int(floor(c));
         if (i < 0) i = 0;
         if (i > n - 1) i = n - 1;
-        return v[i];
+        f = c - (double)i;
+        return f > 0.0 && i + 1 < n ? v[i] + f * (v[i + 1] - v[i]) : v[i];
     }
     lo = sat_int(floor(c - 3.0 * sig));
     hi = sat_int(ceil (c + 3.0 * sig));

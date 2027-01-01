@@ -10,6 +10,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -182,6 +183,12 @@ int gb_tool_deco(int argc, char **argv)
     }
     if (gap < 1) {
         fprintf(stderr, "deco: gap=%d must be at least 1\n", gap);
+        rc = 1;
+        goto done;
+    }
+    if (!isfinite(eps)) {
+        fprintf(stderr, "deco: eps=%s is not finite\n",
+                gbcli_str(&a, "eps", ""));
         rc = 1;
         goto done;
     }

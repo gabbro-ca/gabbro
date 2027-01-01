@@ -168,7 +168,18 @@ impl Shifter {
     }
 
     /// `out` = the trace `x` shifted by trace `j`'s shift.
+    ///
+    /// # Panics
+    ///
+    /// If `x` is not of the trace length the shifts were made for, or
+    /// `out` not of its length.
     pub fn trace<T: Real>(&self, j: usize, x: &[T], work: &mut Work, out: &mut [T]) {
+        assert_eq!(x.len(), self.n, "a trace of another length than its shifts");
+        assert_eq!(
+            out.len(),
+            x.len(),
+            "an output of another length than the trace"
+        );
         let (m, f) = self.shifts.0[j];
         match (f, &self.method, work.0.as_mut()) {
             (None, _, _) => {

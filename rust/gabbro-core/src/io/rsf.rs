@@ -776,8 +776,9 @@ impl Header {
         for k in &self.keys {
             // text in quotes; a number, and a token kept as it was read
             // or typed, bare. a reader makes a Bare of a token it took as
-            // one, and gb put of a sign and digits, so the guard on it
-            // should never fire
+            // one, and gb put of an integer or a decimal number as typed
+            // (a sign, digits, a point, an e and its power: no blank and
+            // no quote), so the guard on it should never fire
             let quoted = match &k.val {
                 Value::Str(_) => true,
                 Value::Bare(s) => !bare_ok(s),
@@ -2406,8 +2407,9 @@ mod tests {
 
     #[test]
     fn a_bare_value_that_is_no_bare_token_is_written_quoted() {
-        // a reader makes a Bare of a whole bare token, and gb put of a
-        // sign and digits, so none of these comes from either
+        // a reader makes a Bare of a whole bare token, and gb put of an
+        // integer or a decimal number as typed, so none of these comes
+        // from either
         for v in ["a b", "", "\"x", "'x", "a\tb", "a\x0bb"] {
             let mut m = Meta::of_shape(&[2]);
             m.keys.push(Kv {

@@ -1135,17 +1135,54 @@ def _missing_binaries(args):
 
 ## ---- entry --------------------------------------------------------------
 
+HANDBACK = 0.05      # [s] wait before an interrupt python dropped is sent again
+
 def main(argv=None):
     '''the verbs. an interrupt at any moment of them, the start
     included, ends in a line and the status of an interrupt, never in
     a traceback (issue #427). the launcher holds one that comes while
     python starts and the modules load (run_flow_verb of
-    src/cli/main.c), and it is let in here, where it can be said.'''
+    src/cli/main.c), and it is let in here, where it can be said; one
+    that python would drop is handed back first (_keep_interrupt).'''
+    sys.unraisablehook = _keep_interrupt
     try:
         signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
         return _main(argv)
     except KeyboardInterrupt as exc:
         return _interrupted(exc, None)
+
+
+def _keep_interrupt(unraisable):
+    '''
+    What python does with an exception it cannot raise, kept for every
+    one but an interrupt.
+
+    An interrupt that reaches the main thread while it runs a weakref's
+    callback, a __del__ or the collector is raised there, and python
+    prints it as "Exception ignored in" and goes on: inside the
+    callback of the import system's module locks, which runs at nearly
+    every import, gb plan then ran to its end at exit 0, the interrupt
+    lost and its traceback printed (issue #427, seen on ci on
+    2026-12-19 and 2026-12-28). The interrupt is sent to the main
+    thread again, a moment later and from another thread, since one
+    raised here would be raised inside this hook and dropped too. It
+    wakes the main thread from a wait as a Ctrl-C does, and one that
+    falls into such a callback once more comes back here.
+
+    Args:
+        unraisable: what sys.unraisablehook is handed
+    '''
+    if isinstance(unraisable.exc_value, KeyboardInterrupt):
+        again = threading.Timer(HANDBACK, signal.pthread_kill,
+                                (threading.main_thread().ident, signal.SIGINT))
+        again.daemon = True
+        try:
+            again.start()
+            return
+        except RuntimeError:
+            ## no thread can start while the interpreter ends
+            pass
+    sys.__unraisablehook__(unraisable)
 
 
 def _unknown(ap, p, extra):

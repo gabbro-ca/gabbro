@@ -105,14 +105,27 @@ static double window_rms(const float *win, int64_t per)
     return sqrt(ss / (double)per);
 }
 
-/* the same of a double input's window */
+/* the same of a double input's window. squares past the range of
+ * double with every sample finite (samples past about 1e154) are
+ * summed again scaled by the largest magnitude, so only a sample that
+ * is not finite gives an rms that is not; a float's square cannot
+ * overflow. any other window gives the bytes it always did */
 static double window_rms_d(const double *win, int64_t per)
 {
-    double  ss = 0.0;
+    double  ss = 0.0, big = 0.0;
     int64_t i;
 
     for (i = 0; i < per; i++) ss += win[i] * win[i];
-    return sqrt(ss / (double)per);
+    if (!isinf(ss)) return sqrt(ss / (double)per);
+    for (i = 0; i < per; i++) if (fabs(win[i]) > big) big = fabs(win[i]);
+    if (isinf(big)) return ss;
+    ss = 0.0;
+    for (i = 0; i < per; i++) {
+        const double y = win[i] / big;
+
+        ss += y * y;
+    }
+    return big * sqrt(ss / (double)per);
 }
 
 static int cmp_double(const void *pa, const void *pb)
@@ -156,7 +169,7 @@ int gb_tool_winselect(int argc, char **argv)
     double     *stt   = NULL;
     double      keep, level;
     int         nd, ax, nwin, kept, w, lta, stalta, whole, stream;
-    int         nthr, nblk, dbl;
+    int         nthr, nblk, dbl, nnan = 0, fnan = -1;
     int64_t     total, per, budget, esz;
     ssize_t     got;
     int         rc = 0;
@@ -363,21 +376,38 @@ int gb_tool_winselect(int argc, char **argv)
     }
 
     /* the statistic ranked: the rms itself, or the rms over the mean
-     * rms of the lta windows centred on it, clipped at the ends */
+     * rms of the lta windows centred on it, clipped at the ends. a
+     * window holding a sample that is not finite has an rms that is
+     * not finite, nan or inf; its statistic is nan under either stat,
+     * and under stalta it is left out of its neighbours' means, so it
+     * reaches no other window (issue #718) */
     for (w = 0; w < nwin; w++) {
-        if (stalta) {
+        if (!isfinite(rms[w])) {
+            stt[w] = NAN;
+        } else if (stalta) {
             int    lo  = w - (lta - 1) / 2 < 0 ? 0 : w - (lta - 1) / 2;
             int    hi  = w + lta / 2 > nwin - 1 ? nwin - 1 : w + lta / 2;
             double avg = 0.0;
-            int    k;
+            int    k, m = 0;
 
-            for (k = lo; k <= hi; k++) avg += rms[k];
-            avg   /= (double)(hi - lo + 1);
+            for (k = lo; k <= hi; k++)
+                if (isfinite(rms[k])) { avg += rms[k]; m++; }
+            /* a sum past the range of double is summed again scaled; a float's rms is at most FLT_MAX */
+            if (isinf(avg)) {
+                double big = 0.0, s = 0.0;
+
+                for (k = lo; k <= hi; k++) if (isfinite(rms[k]) && rms[k] > big) big = rms[k];
+                for (k = lo; k <= hi; k++) if (isfinite(rms[k])) s += rms[k] / big;
+                avg = big * (s / (double)m);
+            } else {
+                avg /= (double)m;
+            }
             stt[w] = avg > 0.0 ? rms[w] / avg : 0.0;
         } else {
             stt[w] = rms[w];
         }
         rmsf[w] = (float)stt[w];
+        if (!drop[w] && isnan(stt[w]) && nnan++ == 0) fnan = w;
     }
 
     /* the diagnostic first, so a run that keeps nothing still leaves it */
@@ -414,9 +444,23 @@ int gb_tool_winselect(int argc, char **argv)
     } else {
         int nleft = 0;
 
-        for (w = 0; w < nwin; w++) if (!drop[w]) srt[nleft++] = stt[w];
-        if (nleft == 0) {
+        int ndrop = 0;
+
+        /* a nan window (a nan sample) has no rank: the comparator's
+         * order was undefined with one, so the level came from an
+         * arbitrary order (issue #630). it is left out of the level,
+         * and is never kept, since nan <= level is false. */
+        for (w = 0; w < nwin; w++) {
+            if (drop[w])              ndrop++;
+            else if (!isnan(stt[w]))  srt[nleft++] = stt[w];
+        }
+        if (nleft == 0 && ndrop == nwin) {
             rc = fail_msg("drop= excludes every window");
+            goto done;
+        }
+        if (nleft == 0) {
+            rc = fail_msg("every window left has a nan statistic, so none "
+                          "can be ranked");
             goto done;
         }
         qsort(srt, (size_t)nleft, sizeof *srt, cmp_double);
@@ -427,10 +471,11 @@ int gb_tool_winselect(int argc, char **argv)
     for (w = 0; w < nwin; w++)
         if (!drop[w] && stt[w] <= level) idx[kept++] = w;
     if (kept == 0) {
-        double quiet = stt[0];
+        double quiet = NAN;
         char   b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
-        for (w = 1; w < nwin; w++) if (stt[w] < quiet) quiet = stt[w];
+        for (w = 0; w < nwin; w++)
+            if (isnan(quiet) || stt[w] < quiet) quiet = stt[w];
         fprintf(stderr, "winselect: no window has %s at or below %s; "
                 "the quietest is %s\n", stalta ? "rms/lta" : "rms",
                 num(b1, level), num(b2, quiet));
@@ -500,6 +545,12 @@ int gb_tool_winselect(int argc, char **argv)
             goto done;
         }
     }
+    if (nnan == 1)
+        fprintf(stderr, "winselect: 1 window holds a sample that is not finite and was left "
+                "out (window %d)\n", fnan);
+    else if (nnan > 1)
+        fprintf(stderr, "winselect: %d windows hold a sample that is not finite and were left "
+                "out (the first is window %d)\n", nnan, fnan);
 
 done:
     free(data);

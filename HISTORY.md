@@ -131,7 +131,134 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ea3be2c7` (2026-12-31) Merge ci-rust-prs-skip-macos: ci: a pull request into the rust branch skips the macos workflow (#743)
+- `f8312c74` (2026-12-31) Merge rust-nan-followups: rust: one_nan is a select, and the NaN tests cover more (#756)
+- `492399f4` (2026-12-31) Merge rust-in-arrow: rust: gb in names an arrow stream on its standard input at any length, and reads a pipe to its end on windows too (#757)
+- `366f64de7` (2026-12-31) rust: gb in on windows takes a pipe on its standard input for a pipe, not a file
+- `518863db6` (2026-12-31) rust: gb in names an arrow stream on its standard input at any length, and reads a pipe to its end on windows too
+- `9864acdb` (2026-12-31) Merge rust-in-pipe: rust: gb in reads a pipe on its standard input to its end, as C does (#755)
+- `e9657b5a` (2026-12-30) Merge rust into rust-in-pipe: rust at d12968bb (#753, #754)
+- `e40d3dc3` (2026-12-30) Merge rust-main-2026-12-30: Merge main into rust: the weekly merge of 2026-12-30 (#754)
+- `910007f0` (2026-12-30) Merge rust-parity-2026-12-30: rust: zerocross refuses a d1 outside binary32's normal range and a zero lag past axis 1, and histogram a range too narrow for its bins, as C does (#753)
+- `3da9c45a7` (2026-12-30) rust: gb in reads a pipe on its standard input to its end, as C does
+- `5eb5f7344` (2026-12-30) rust: the departures of main's new checks, and the README on the C faults main fixed
+- `2ec1ddb0` (2026-12-30) Merge rust-parity-2026-12-30: zerocross refuses a d1 outside binary32's normal range and a zero lag past axis 1, and histogram a range too narrow for its bins, as C does
+- `454bbd659` (2026-12-30) rust: histogram refuses a range too narrow for its bins, as C does
+- `2aaf5fd41` (2026-12-30) rust: zerocross refuses a zero lag past axis 1, as C does
+- `844ff20ad` (2026-12-30) rust: zerocross refuses a d1 outside binary32's normal range, as C does
+- `729338af` (2026-12-30) Merge main into rust: the weekly merge of 2026-12-30
+- `4e1d97ab` (2026-12-30) Merge fix-five-followups: pickpanel, winselect, ttfield and zerocross: four places where a sample that is not finite or a number near its type's top gave a wrong number or an overflow, and the guided picker's spec (#752)
+- `819d84f5` (2026-12-30) Merge rust-five-followups: rust: winselect sums a long-term average past the range of double again scaled, and zerocross refuses a pair too far apart for velocities in float, as C does now (#751)
+- `4c701208` (2026-12-30) Merge rust-slice-lengths: rust: a kernel asserts the lengths of the slices it pairs (#741)
+- `250d13d9` (2026-12-30) Merge rust-iter-kernels: rust: the warm kernels walk their buffers as slices and iterators (#740)
+- `fe5b0810` (2026-12-30) Merge rust-nan-pattern: rust: a tool that computes samples writes every NaN as the one pattern (#739)
+- `cf21f554` (2026-12-30) Merge rust-ci-once: rust: a rust pull request asks for one macos runner (#742)
+- `0a637c9c4` (2026-12-29) ttfield: a near-field box of more nodes than the marcher's heap indexes is refused, and the memory line names the box where it is the cause
+- `b44f6df50` (2026-12-29) rust: the winselect and zerocross manuals say what the C manuals now say of a long-term average past the range of double and of a pair too far apart for velocities in float
+- `86e87b8ec` (2026-12-29) rust: zerocross refuses a pair of --recs whose distance r, 2 pi --fmax r or r over d1 passes half the largest float, unless --dmax leaves it out, as C does now
+- `c4acf7c54` (2026-12-29) zerocross: a pair whose distance, 2 pi fmax= r or r over d1 passes half the largest float is refused, so no velocity of it is inf
+- `75ac5fdf9` (2026-12-29) pickpanel: the guided maximum's spec says what a sample that is not finite does, as the code does it
+- `e7513492b` (2026-12-29) zerocross: a station pair farther apart than the largest float is refused unless dmax= leaves it out
+- `6ef2552a6` (2026-12-29) ttfield: a near-field box past 2147483647 nodes on an axis is refused, and its bytes are held to mem= in double
+- `9a0b847a2` (2026-12-29) winselect: a long-term average past the range of double is summed again scaled, so a window of finite rms never ranks 0
+- `596d5ceb6` (2026-12-29) rust: zerocross refuses a pair of --recs farther apart than the largest float, unless --dmax leaves it out, before any output is opened, as C does now
+- `763720e5c` (2026-12-29) rust: winselect under --stat=stalta sums a box of rms past the range of double again scaled by its largest rms, so its ratio is not 0, as C does now
+- `8361ff208` (2026-12-29) pickpanel: a bin bridged off the ridge reads qout= and hwout= at its nearest finite sample, and writes nan to both when it holds none
+- `0bfd2578` (2026-12-29) Merge fix-conversions: Ten C tools hold a user's number to its range before they convert it to a count or an index (#746)
+- `2359d8e1` (2026-12-29) Merge macos-own-workflow: ci: the mac's leg is a workflow of its own, not a check main requires, and its rerun keeps going for six hours (#747)
+- `31fea41f` (2026-12-29) Merge rust-winselect-nonfinite: rust: winselect leaves out a window whose rms is not finite, inf as well as nan, under either --stat, and sums a double window's squares past the range of double again scaled, as C does now (#745)
+- `10b560ba` (2026-12-29) Merge rust-winselect-nan: rust: winselect under --stat=stalta gives a nan window a nan ratio and leaves it out of its neighbours' means, as C does now (#735)
+- `0978f7c2` (2026-12-29) Merge fix-nonfinite-rank: pickpanel and winselect: an inf is left out as a nan is, by every comparison of either picker and under either stat (#744)
+- `5d21c9d8` (2026-12-29) Merge fix-nan-rank: pickpanel and winselect: a nan is left out of a bin's median and of a window's long-term average, so it adds no pick and is never kept (#734)
+- `6f9c82f2` (2026-12-29) Merge fix-store-bare-keys: io: a zarr store is version 2, as the Rust core writes it, so a bare key comes back bare (#733)
+- `d2080d061` (2026-12-29) ci: the mac's leg is a workflow of its own, not a check main requires, and its rerun keeps going for six hours
+- `3c4efbf4` (2026-12-28) Merge fix-early-interrupt: flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on (#738)
+- `f993f6921` (2026-12-28) ttfield: a cube spacing of inf, and a station whose near-field box doubles cannot hold, are refused before any index is cast (#720)
+- `53c8f3ac` (2026-12-28) fbpick: a window longer than the trace, a t0= or an o1 not finite are refused, and a far guide is placed while a double (#720)
+- `1fc753fa` (2026-12-28) zerocross: a d1 outside binary32's normal range is refused, and a far pair's window is held while a float (#720)
+- `8a1ec266` (2026-12-28) eikonal: a zero lag, a window or a cell past int is found while a double (#720)
+- `434eed44` (2026-12-28) ftan: a zero lag, a window and a noise gap past int are held while doubles (#720)
+- `6f9f88ea` (2026-12-28) pickclean: nan for dx=, aperture=, flat=, dev=, jump=, fmin= or fmax= is refused by name (#720)
+- `e0a128a5` (2026-12-28) pickphase: a record whose o1 is not finite is refused before its windows are placed (#720)
+- `3887ee5a` (2026-12-28) matchfilter: tmin=, tmax= and taper= past the traces, or nan, are refused before lround (#720)
+- `fbd419f7` (2026-12-28) histogram: a range too narrow for its bins is refused, and the bin is cut while a double (#720)
+- `f32c1f84` (2026-12-28) spike: a k= position past int, or nan, is refused before it is cast (#720)
+- `7da795e6` (2026-12-28) Merge fix-seam-root: check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are (#737)
+- `ed10d286` (2026-12-28) Merge fix-pythonpath-sep: launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback (#736)
+- `dc9a661a` (2026-12-28) pickpanel: an inf is left out as a nan is, every comparison of a sample passes over one that is not finite, and method=guided counts them too (#717)
+- `b5fc1eb6` (2026-12-28) winselect: a window holding an inf is left out as a nan one is, and a double window's squares past the range of double are summed again scaled (#718)
+- `3183ac3ee` (2026-12-28) rust: winselect leaves out a window whose rms is not finite, inf as well as nan, under either --stat, and sums a double window's squares past the range of double again scaled, as C does now (#718)
+- `58c4b9f8a` (2026-12-28) winselect: under stat=stalta a nan window's ratio is nan and is left out of its neighbours' means, so it is never kept (#718)
+- `2d5883120` (2026-12-28) pickpanel: a nan is left out of its bin's median and maximum, so it adds or removes no pick (#717)
+- `1f795d171` (2026-12-28) rust: winselect under --stat=stalta gives a nan window a nan ratio and leaves it out of its neighbours' means, as C does now (#718)
+- `5242dc284` (2026-12-28) chunkstore-v1: version 2 as the rust branch's copy says it, written by the python writer too, and the .0 decided (#724)
+- `8c70c635f` (2026-12-28) io: a zarr store is version 2 as the rust spec defines it, and a float comes back with its .0 (#724)
+- `08700a643` (2026-12-28) flow: an interrupt python drops in a callback is sent again, so an early Ctrl-C never lets gb plan run on
+- `d9aa0c9e7` (2026-12-28) chunkstore-v1: a store holds a bare number in the writer's spelling as a JSON number, and any other value as a string (#724)
+- `2b793d556` (2026-12-28) io: a zarr store holds a bare number as a JSON number, so a bare key comes back bare (#724)
+- `903f8686e` (2026-12-28) launcher and flow engine: a package directory whose path holds ':' is refused in one line, not a traceback
+- `6ba011c14` (2026-12-28) check_seam: --root reads a sibling's tree, so its python-backed tools are held to ADR 0046 as the core's are
+- `50f4a564` (2026-12-28) Merge rust-spray-origin: rust: spray's --o has an id of its own (#705)
+- `46c953a5` (2026-12-28) Merge rust-clap-errors: rust: a refusal of the parser is one line that names the tool (#704)
+- `3e3e2d08` (2026-12-28) Merge rust-agents-faer: rust: AGENTS.md drops the faer line (#711)
+- `03b79668` (2026-12-28) Merge macos-rerun-each-attempt: ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass (#732)
+- `d8e9dfb5` (2026-12-28) Merge fix-spray-stale-keys: spray: a key past the last axis moves up too, so no two take one name (#729)
+- `a0296664` (2026-12-28) Merge fix-zerocross: zerocross and pickheatmap: a zero lag past axis 1 is refused, a ratio window past the trace holds no peak, and no pick is below reflo= (#728)
+- `29008fbf` (2026-12-28) Merge fix-docs: in, filter and the docs: gbin reads a pipe to its end, filter's manual gives pad=y's residue as measured, and the last math spans render on GitHub (#731)
+- `634121c70` (2026-12-28) ci: a macos rerun pass whose rerun someone else made first ends green
+- `ae58acde6` (2026-12-28) ci: the macos rerun reruns once a pass and does not wait, and the end of each attempt starts the next pass
+- `7d3075df` (2026-12-28) Merge copied-keys-as-read: a tool that copies a header writes each free key as it was read, bare or quoted (#708) (#725)
+- `60753c23` (2026-12-28) Merge pickclean-span-range: pickclean: an infinite or huge span= takes the whole curve, and a span= not positive or an axis 1 not finite is refused (#719)
+- `04403767` (2026-12-28) Merge fix-test-gates: tests: test_zarr passes under a TMPDIR holding e-07, and the flow gate's NEEDS_ENV self-test runs without matplotlib (#730)
+- `2f72dcd9` (2026-12-28) Merge fix-eikonal-master-cov: eikonal: a master= below 0 is refused as one past the stations is, and the anisotropy fit needs ceil(8 cov) sectors (#727)
+- `8c341fff` (2026-12-28) Merge rust-main-2026-12-27: Merge main into rust: the weekly merge of 2026-12-27 (#726)
+- `7e6ce838` (2026-12-28) Merge main into pickclean-span-range: main at a248d405 (#716, #721); HISTORY keeps both sides
+- `47ac41db` (2026-12-28) Merge main into copied-keys-as-read: main at a248d405 (#721); HISTORY keeps both sides
+- `1ff6f91a` (2026-12-28) Merge site-ci-wait: site: a commit ci never ran on deploys at once, not after 90 minutes (#721)
+- `e3bdd9c6` (2026-12-27) Merge main into copied-keys-as-read: main at 6fe23cb8 (#710, #716); HISTORY keeps both sides
+- `b40722399` (2026-12-27) rsf-v1: a copied key keeps the same value, as read, bare or quoted, and an axis number a tool renumbers is its own (#708)
+- `a0dd01a24` (2026-12-27) an axis number a tool renumbers is written bare, and one whose axis stays is copied as read (#708)
+- `c8cca2dce` (2026-12-27) tests: the smoke suite runs #655's pair, so ci's sanitizer build catches a read past zerocross's buffers
+- `7e924f348` (2026-12-27) site: a commit ci never ran on deploys at once, not after 90 minutes
+- `c3cb8d0e` (2026-12-27) Merge main into rust-main-2026-12-27: main at 6fe23cb8 (#710, #716); HISTORY keeps both sides
+- `d03c54b6` (2026-12-27) Merge rust into rust-main-2026-12-27: rust at 96099ba4 (#715); HISTORY keeps both sides
+- `f93a1ff1` (2026-12-27) Merge adr-0083-nan-bits: ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN (#716)
+- `53f1af4e3` (2026-12-27) docs: the last math spans GitHub showed wrong render, so every tracked markdown file holding a dollar renders whole on GitHub
+- `8325b0e38` (2026-12-27) codegen: the registry and the page of pickclean as scripts/codegen.py writes them after its Frequency and span
+- `3070f8860` (2026-12-27) pickclean: an infinite or huge span= takes the whole curve, and a span= not positive or an axis 1 not finite is refused
+- `7972b9b0b` (2026-12-27) in: a header on a pipe is followed by reading the rest of the pipe, so its writer is never stopped by SIGPIPE
+- `ffb5da7c2` (2026-12-27) filter: the manual gives pad=y's residue as about a thousandth, and up to about a hundredth for a response large near Nyquist
+- `28acf7bf4` (2026-12-27) scripts: the flow gate's NEEDS_ENV self-test asks for no plotting package, so it runs without matplotlib
+- `b17ae4915` (2026-12-27) tests: test_zarr looks for an exponent form past the temp folder's path, so a TMPDIR whose path holds "e-07" fails no check
+- `9c52cdc46` (2026-12-27) spray: a key past the last axis moves up too, so no two take one name
+- `3a10b43b1` (2026-12-27) pickheatmap: no pick of either kind is below reflo=, and the parabola moves a pick at most half a cell
+- `08003423` (2026-12-27) Merge rust-put-digits: rust: gb put keeps a typed number as typed when a double cannot hold its digits (#715)
+- `e8b0640e7` (2026-12-27) zerocross: a zero lag past axis 1 is refused, and a ratio window past the trace holds no peak
+- `b3b90fa68` (2026-12-27) eikonal: a master= below 0 is refused as one past the stations is, and the anisotropy fit needs ceil(8 cov) sectors
+- `f381fbd2d` (2026-12-27) rust: the README says matchfilter checks --green first, and agc, deco and slant refuse in their own words
+- `1092169dd` (2026-12-27) rust: departures lists agc's, deco's, slant's and matchfilter's refusals in the port's words
+- `1580c044b` (2026-12-27) rsf-v1: a quoted number is text to the reference programs, and a copied key is written as it was read (#708)
+- `7731edb54` (2026-12-27) the python writer writes a key carried from RsfFile.header as it was read (#708)
+- `0eea683fa` (2026-12-27) a C tool writes each free key it copies as the input read it, bare or quoted (#708)
+- `c21ebc485` (2026-12-27) rust: the README says which C faults it names main has since fixed
+- `3e8307c62` (2026-12-27) rust: departures lists main's new checks the port fails on purpose
+- `4f5261b1d` (2026-12-27) ADR 0083: a tool that computes samples writes every NaN as one pattern, and a comparison of values counts a NaN equal to a NaN
+- `11286ab2` (2026-12-27) Merge nightly-report-waits: ci: the nightly's report files no issue for an attempt the macos rerun is about to run again (#710)
+- `8edc0e4e` (2026-12-27) Merge main into rust: main at 2ddbe898 (#585 to #702); HISTORY keeps both sides
+- `7ee56fe16` (2026-12-27) docs: the chunk store spec says what an integer past int64 is in a store
+- `e87dbba88` (2026-12-27) docs: ADR 0006's amendment shows the Rust core's own spelling and words the rule as it is
+- `d710da4ac` (2026-12-27) rust: the README says what gb put does with a kept value after a blank, and words the rule as the code keeps it
+- `92ae4d03b` (2026-12-27) rust: the comments say what gb put keeps as typed, in the rule's own words
+- `b912fba74` (2026-12-27) rust: gb put's help says which numbers it keeps as typed, and three more cases go through gb
+- `6956e2346` (2026-12-27) docs: the chunk store spec says how far an integer key is exact
+- `df568c3e4` (2026-12-27) docs: ADR 0006 is amended for a typed value a double cannot hold
+- `329e7a9ea` (2026-12-27) rust: the README records the digits gb put keeps as a departure from C's put
+- `d0744e3f1` (2026-12-27) rust: gb put keeps a typed float as typed when a double does not hold its digits
+- `df9d044a0` (2026-12-27) rust: two decimal tokens are compared as numbers, digit by digit
+- `22813af97` (2026-12-27) ci: the nightly's report files no issue for an attempt the macos rerun is about to run again
+- `bfe02e7f` (2026-12-27) Merge adr-0083-cpu-features: ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken (#702)
 - `25cf7c3c4` (2026-12-27) rust: the descriptor test takes linux's refusal too, where /dev/fd/3 is a link to the input
+- `122e99346` (2026-12-27) ADR 0083: the CPU in the machine record is its name, the features the build dispatches on and the path taken
 - `4130cd41` (2026-12-27) Merge rust into rust-zarr-arrow-guards: rust at a17d6886 (#684, #695 to #699); the merged code is formatted
 - `0c4f0d87d` (2026-12-27) rust: small corrections around the descriptor rule and the row of chunks
 - `fcdc424d2` (2026-12-27) rust: a report named as one of gb's own descriptors is written through it too
@@ -167,12 +294,14 @@ Newest entries appear at the top of each section.
 - `941906cf2` (2026-12-26) rust: tests pin the output bytes of dip, pwd and pwsmooth
 - `36a9b0c0c` (2026-12-26) rust: a free key's float is written positionally, a whole number with .0, by one function
 - `807bed9de` (2026-12-26) rust: a bare free key that is not a number as the writer spells it is kept as read
+- `eb8e5485` (2026-12-26) Merge macos-rerun-first-attempt: ci: the macos rerun starts on a run's first attempt only, and holds no concurrency group (#700)
 - `a9ae5def9` (2026-12-26) rust: the README and lanes.rs say what the fixed-order sums changed, and a leftover of the feature goes
 - `955e2360f` (2026-12-26) rust: tests hold the version's lanes suffix and that a plain multiply-add is not fused
 - `0d8f499d1` (2026-12-26) rust: the README, firstmotion's help and four comments say what the Positive type changed
 - `05ba899b5` (2026-12-26) rust: tests hold the header's interval check in stretch, resamp and matchfilter
 - `859ebf44c` (2026-12-26) rust: detrend ignores --knot under --type=gauss again, and deburst takes --ratio=inf
 - `efbdf3cd1` (2026-12-26) rust: an option held as a Positive is stamped in the history line as a float is
+- `f52624f8e` (2026-12-26) ci: the macos rerun starts on a run's first attempt only, and holds no concurrency group
 - `34ddacf68` (2026-12-26) rust: the README says the /dev/stdout run was made on macOS only
 - `341efa49` (2026-12-26) Merge rust-iter: rust: the plane-wave kernels walk their traces as slices (#698)
 - `38805e17f` (2026-12-26) rust: the zarr budget test holds every case to its budget, and the 600 MiB row has a test of its own
@@ -200,14 +329,52 @@ Newest entries appear at the top of each section.
 - `2648f7ee` (2026-12-24) rust: no output overwrites the --green gather matchfilter reads as it runs
 - `899b0f3b8` (2026-12-24) rust: zerocross leaves out and counts a trace holding a sample that is not finite, as the C tool does
 - `8bab2f0cf` (2026-12-24) zerocross: a trace holding a sample that is not finite is left out and counted
+- `412cf030` (2026-12-24) Merge wave-suite-w2-merged: wave-suite: the explosion, elastic2d's cuda backend and the five additions for the adjoints merged in gabbro-wave (#692)
+- `669e6827` (2026-12-24) Merge zerocross-nonfinite: zerocross: a trace holding a sample that is not finite is left out and counted (#691)
+- `13a04fc2` (2026-12-24) Merge pickheatmap-ref-zero-bins: pickheatmap: a zero bin of ref= is outside the curve and left out (#690)
+- `420b9c64` (2026-12-24) Merge eikonal-source-count: eikonal: hitsout= and nmin= count sources, not station fits (#689)
 - `c2597455` (2026-12-24) Merge rust into rust-zarr-arrow-guards: rust at 297c8069 (#687); ZarrIn::open takes #687's finished and chunk-count checks and this branch's read_rows; HISTORY keeps both sides
 - `1d93919f` (2026-12-24) Merge rust-zarr-finished: io: the zarr writer keeps its finished state out of the history and counts its chunks, as on main (#687)
+- `b4b8ba20` (2026-12-24) Merge ultrareview-fixes: fixes from the ultrareview of 2026-12-24: zarr completeness, the macos rerun, side outputs on stdout, agc (#686)
+- `99052b4f` (2026-12-24) Merge main into wave-suite-w2-merged: main at 346b20be (#686); HISTORY keeps both sides
+- `527dba85` (2026-12-24) Merge main into wave-suite-w2-merged: main at 12658e68 (#688); HISTORY keeps both sides
+- `594c0abf` (2026-12-24) Merge adr-0083-repro-machines: ADR 0083: gb repro promises the same bytes on the same machine and build, and a declared comparison on another (#688)
+- `fd920dc9` (2026-12-24) ADR 0083: gb repro promises the same bytes on the same machine and build, and a declared comparison on another (#685)
+- `eeb47e6c` (2026-12-24) wave-suite: the explosion, elastic2d's cuda backend and the five additions for the adjoints merged in gabbro-wave (#7 to #14)
+- `b4b8ba20` (2026-12-24) Merge ultrareview-fixes: fixes from the ultrareview of 2026-12-24: zarr completeness, the macos rerun, side outputs on stdout, agc (#686)
 - `9230eed8` (2026-12-24) rust: a zarr store short of the chunks its writer stored is read, with a note
+- `6ce70fa6` (2026-12-24) io: a zarr store short of the chunks its writer stored is read, with a warning
+- `652b5471` (2026-12-24) docs: the chunkstore spec says the Rust writer makes the same two keys
 - `3e074c1e` (2026-12-24) rust: a zarr store keeps its finished state out of the history, and counts its chunks
+- `646d5d6a` (2026-12-24) agc, velan: one helper for the window sums from blocks
+- `01457225` (2026-12-24) agc: the manual states the memory a window on a higher axis holds
+- `bd0c859a` (2026-12-24) cli: a side output is the stdout file's only clash when the output goes to stdout
+- `048ef876` (2026-12-24) ci: the macos rerun looks at the run's whole concurrency group, and leaves a run with other failures alone
+- `31546590` (2026-12-24) io: a zarr store keeps its finished state out of the history, and counts its chunks
+- `cfb48bce` (2026-12-24) eikonal: the registry and tools.json carry the manual of 2247f292
+- `2247f292` (2026-12-24) eikonal: hitsout= and nmin= count sources, not station fits
+- `fed00e6e` (2026-12-24) pickheatmap: a zero bin of ref= is outside the curve and left out
+- `33c3f037` (2026-12-24) zerocross: a trace holding a sample that is not finite is left out and counted
+- `7b6f0a8b` (2026-12-24) Merge wave-rulings-2026-12-21: ADR 0070, ADR 0079 and wave-suite.md: the four gabbro-wave rulings of 2026-12-21 (#659)
+- `55c86b37` (2026-12-24) Merge ci-runner-comment: ci: the runner comment says the jobs run on github's runners (#675)
+- `1ba81de1` (2026-12-24) Merge c-output-forms: attr json writes a non-finite value as a string, and put keeps a long integer as typed (#674)
+- `5f371f78` (2026-12-24) Merge c-sums: detrend, velan, slant: a knot between samples, and float sums kept in double (#673)
+- `255ea05b` (2026-12-24) Merge c-nan: agc and winselect: a nan or a loud stretch reaches only the boxes and windows that hold it (#672)
+- `d3453da2` (2026-12-24) Merge c-input-checks: agc, deco, mutter, histogram, slant: refuse what wrote inf or nan, or was refused for the wrong cause (#671)
+- `eae91ef3` (2026-12-24) Merge c-stdout-side: cli: a side output may not be the file stdout is redirected to (#670)
 - `9c109797` (2026-12-24) rust: an integer past int64 is written bare, as typed, as #601 rules
 - `a1ea5af6` (2026-12-24) rust: positive_d1's test takes the refusal with expect_err, as clippy asks
 - `2990410f` (2026-12-24) rust: the steps that share positive_d1 refuse an infinite d1 too
+- `9b6eef56` (2026-12-24) cli: a side output may not be the file stdout is redirected to
+- `ca6fa976` (2026-12-24) agc, deco, mutter, histogram, slant: refuse what wrote inf or nan, or was refused for the wrong cause
+- `80e5f563` (2026-12-24) agc and winselect: a nan or a loud stretch reaches only the boxes and windows that hold it
+- `84b41798` (2026-12-24) detrend, velan, slant: a knot between samples, and float sums kept in double
+- `bb803cd6` (2026-12-24) attr json writes a non-finite value as a string, and put keeps a long integer as typed
+- `6ce66870` (2026-12-24) ci: the runner comment says the jobs run on github's runners
+- `04ba2b80` (2026-12-24) wave-suite: items 1 to 3 merged in gabbro-wave, and the head and TL;DR say the re-pin is done
+- `af1f9859` (2026-12-24) Merge main into wave-rulings-2026-12-21: main at f8c43c08 (#651); HISTORY keeps both sides, the branch's entries first
 - `93d224ea` (2026-12-24) rust: beamsteer, dd, dispersion and timeshift call cli's runners, where #658 moved them
+- `b9afc123` (2026-12-24) wave-suite: item 4's tools named, and the re-pin of sect. 6 marked done
 - `6c629ad7` (2026-12-24) Merge rust-cleanups: rust: the output held by C's whole same-file rule, and one runner in cli.rs (#658)
 - `f46112e8` (2026-12-24) Merge rust-port-fm-zc: rust: port firstmotion and zerocross (#657)
 - `7c49dd69` (2026-12-24) Merge rust-winselect-reread: rust: winselect's copying pass reads the windows it ranked (#656)
@@ -226,7 +393,27 @@ Newest entries appear at the top of each section.
 - `72c5add8` (2026-12-24) rust: the README names #655, the C issue of zerocross's reads past its buffers
 - `c7dac250` (2026-12-23) rust: the README says what zerocross does where C reads past its buffers
 - `d2e6a324` (2026-12-23) rust: firstmotion and zerocross on the rust they now join
+- `dfeca246` (2026-12-23) docs: ADR 0070, ADR 0079 and wave-suite.md record the four gabbro-wave rulings of 2026-12-21
+- `258b4700` (2026-12-24) Merge zarr-missing-chunk-fill: io: a zarr chunk never written reads as the fill value, and a store whose run didn't finish is refused (#651)
 - `a7992bd2` (2026-12-23) Merge port-zerocross: rust: zerocross, ported
+- `2dbc64d3` (2026-12-23) Merge zarr-group-refuse: io: the zarr writer refuses to replace a Zarr group (#645)
+- `3cac2c3c` (2026-12-23) io: a zarr store whose run didn't finish is refused by its mark
+- `7299716a` (2026-12-23) io: a zarr chunk never written reads as the fill value, as zarr has it
+- `3eb47f9c` (2026-12-23) io: the zarr writer refuses to replace a Zarr group
+- `e79ec518` (2026-12-22) Merge macos-rerun: ci: rerun a macos job github's hosted pool never placed (#624)
+- `27f1cf41` (2026-12-21) Merge suite-side-sentence: tests: the same-file sentences are written out, not taken from detrend's call (#615)
+- `5532fdb7` (2026-12-21) tests: the same-file sentences are written out, not taken from detrend's call
+- `dd8c5d55` (2026-12-21) ci: rerun a macos job github's hosted pool never placed
+- `970e5478` (2026-12-21) Merge adr-active-scope: adr: 0082, gabbro-active widens to the active processing of a land reflection line, and all migration and imaging go to gabbro-image (#605)
+- `ff8cb643` (2026-12-21) adr: 0082, gabbro-active widens to the active processing of a land reflection line, and all migration and imaging go to gabbro-image (the maintainer's rulings of 2026-12-21)
+- `f3fb2af2` (2026-12-21) Merge help-doi: docs: help.md cites gabbro by its Zenodo DOI (#603)
+- `0fe41ebc` (2026-12-21) Merge wave-suite-time-migration: wave-suite: post-stack time migration is built in gabbro-image (#604)
+- `1c8e34c7` (2026-12-21) wave-suite: post-stack time migration is built in gabbro-image
+- `e65896d6` (2026-12-21) docs: help.md cites gabbro by its Zenodo DOI, as README.md and CITATION.cff do, in place of "there is no DOI yet"
+- `62408e33` (2026-12-21) Merge adr-0070-time-migration: ADR 0070: the maintainer's word of 2026-12-21 puts post-stack time migration first in gabbro-image (#597)
+- `35fd2e21` (2026-12-21) ADR 0070: the maintainer's word of 2026-12-21 puts post-stack time migration first in gabbro-image
+- `0a60ad11` (2026-12-21) Merge step0-audit-repin: docs: the audit re-pinned at b355e42, the third part of ADR 0070's step 0 (#585)
+- `eaeb2d0f` (2026-12-21) Merge main into step0-audit-repin: main at 9c62b57c (#584, #594, #586); HISTORY keeps both sides, the branch's entries first; wave-suite.md takes the later Updated line
 - `c0d5e189` (2026-12-20) rust: zerocross, ported
 - `80686310` (2026-12-23) Merge port-firstmotion: rust: firstmotion, ported
 - `56e20135` (2026-12-20) rust: firstmotion, ported
@@ -272,6 +459,14 @@ Newest entries appear at the top of each section.
 - `19957559` (2026-12-22) Merge rust-minimums: rust: resamp, stretch and bandpass take a one-sample trace, and bandpass --pad is held to --mem (#626)
 - `86093029` (2026-12-21) rust: bandpass --pad is held to --mem
 - `5a066dbe` (2026-12-21) rust: resamp, stretch and bandpass take a one-sample trace
+- `2a84e7cc` (2026-12-20) docs: the audit records the ruling on the University of Texas at Austin notices, and corrects the reader's misreading of it
+- `12dcbcce` (2026-12-20) docs: the audit records the maintainer's answers of 2026-12-20 on the re-pin
+- `7e888123` (2026-12-20) docs: the audit re-pinned again at b355e42, the tree's head, with the rows of e3dtopo/
+- `76cf7bd0` (2026-12-20) docs: the audit re-pinned at 3678185 with the rows of what moved, the third part of ADR 0070's step 0
+- `d376ad3f` (2026-12-21) Merge adr-0070-placements: ADR 0070: the ruling of 2026-12-20 places what phase 11's order did not name (#586)
+- `70232ca2` (2026-12-20) ADR 0070: the maintainer's ruling of 2026-12-20 places what the order of phase 11 did not name
+- `119dfe1d` (2026-12-20) Merge nmo-corner-offset: nmo: the folded-corner line names the offset x= gives (closes #587) (#594)
+- `fb657c9a` (2026-12-20) nmo: the folded-corner line names the offset x= gives (closes #587)
 - `1212ba6d` (2026-12-20) Merge step0-wave-suite: docs: the wave suite's map and the phase 11 handoff, two of the three parts of ADR 0070's step 0 (#584)
 - `8cf22d1f` (2026-12-20) Merge main into step0-wave-suite: main at fd01ca33 (#582); the branch adds two documents and changes no file of main
 - `2fc19986` (2026-12-20) docs: the wave suite's map and the phase 11 handoff, two of the three parts of ADR 0070's step 0

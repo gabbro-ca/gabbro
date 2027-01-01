@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-12-15 21:52 MST
+Updated 2026-12-28 18:52 MST
 
 `pip install gabbro` alone gives the Python package: the RSF readers
 and writers and the plots, not the tools. The tools, `gb` and a
@@ -110,6 +110,14 @@ or the interpreter `GB_PYTHON` names: `export GB_PYTHON=$PWD/.venv/bin/python3`
 reaches this environment from any shell. A python3 older than 3.11, or
 one without a package the tool needs, is refused in one line that names
 the tool, what is missing and this page, never with a traceback.
+
+Those tools and verbs import the package from the checkout or install
+prefix above their binary, or from the directory `GB_PYTHONPATH`
+names. Neither can have a `:` in its path: `PYTHONPATH` is split at
+`:`, so python could not import the package from there, and the tools
+and the flow engine refuse such a directory in one line that names
+it. Move the checkout, or the copy `GB_PYTHONPATH` names, to a
+path without `:`.
 
 ## From PyPI
 

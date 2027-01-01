@@ -20,6 +20,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "carry.h"
 #include "fmt.h"
 #include "gbcli.h"
 #include "hdr.h"
@@ -88,6 +89,7 @@ static int moved_key(const gb_file *in, const int *to, int nto,
         ax = axis_value(*val, nto);
         if (ax == 0)           return 1;
         if (to[ax - 1] == 0)   return 0;
+        if (to[ax - 1] == ax)  return 1;
         snprintf(vbuf, vcap, "%d", to[ax - 1]);
         *val = vbuf;
         return 1;
@@ -113,11 +115,16 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out,
     for (k = 0; k < gb_history_count(in); k++) {
         if (gb_history_add(out, gb_history_at(in, k), err) != 0) return -1;
     }
+    /* each key is written as the input read it, bare or quoted, even
+     * where it follows its axis; an axis number moved_key renumbers is
+     * one the tool sets, written bare (issue #708). */
     for (k = 0; k < gb_key_count(in); k++) {
-        const char *key = gb_key_at(in, k);
+        const char *src = gb_key_at(in, k);
+        const char *key = src;
         const char *val;
         char        kbuf[GB_HDR_KEY_MAX + 8];
         char        vbuf[16];
+        int         rc;
 
         if (gb_is_own_key(key))                   continue;
         if (slen && strncmp(key, skip, slen) == 0) continue;
@@ -125,7 +132,9 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out,
         if (to != NULL && !moved_key(in, to, nto, &key, &val, kbuf,
                                      sizeof kbuf, vbuf, sizeof vbuf))
             continue;
-        if (gb_put_string(out, key, val, err) != 0) return -1;
+        rc = val == vbuf ? gb_put_text(out, key, val, err)
+                         : gb_put_carried(out, key, val, in, src, err);
+        if (rc != 0) return -1;
     }
     return 0;
 }
@@ -172,10 +181,13 @@ int gb_has_row_names(const gb_file *f)
     return 0;
 }
 
-/* a name a tool that moves rows writes: its output row and the text. */
+/* a name a tool that moves rows writes: its output row, the text, and
+ * the input and key it came from, whose form it keeps. */
 typedef struct {
-    int         row;
-    const char *name;
+    int            row;
+    const char    *name;
+    const gb_file *from;
+    const char    *src;
 } row_name;
 
 static int by_row(const void *pa, const void *pb)
@@ -219,6 +231,8 @@ static int collect_rows(gb_file *const *in, int nin, gb_row_map map,
             if (r < 1) continue;
             (*rn)[*count].row  = r;
             (*rn)[*count].name = val;
+            (*rn)[*count].from = in[i];
+            (*rn)[*count].src  = key;
             (*count)++;
         }
     return 0;
@@ -259,7 +273,7 @@ int gb_copy_meta_rows(gb_file *const *in, int nin, gb_file *out,
 
         if (strncmp(key, "key", 3) != 0 || gb_row_key(key) > 0) continue;
         if (gb_get_string(in[0], key, &val) &&
-            gb_put_string(out, key, val, err) != 0) return -1;
+            gb_put_carried(out, key, val, in[0], key, err) != 0) return -1;
     }
 
     if (collect_rows(in, nin, map, ctx, &rn, &count) != 0)
@@ -269,7 +283,7 @@ int gb_copy_meta_rows(gb_file *const *in, int nin, gb_file *out,
         char key[32];
 
         snprintf(key, sizeof key, "key%d", rn[m].row);
-        rc = gb_put_string(out, key, rn[m].name, err);
+        rc = gb_put_carried(out, key, rn[m].name, rn[m].from, rn[m].src, err);
     }
     free(rn);
     return rc;
@@ -603,14 +617,84 @@ void gbcli_python_module(const char *tail, char *buf, size_t n)
     snprintf(buf, n, "%s.%s", gbcli_python_package, tail);
 }
 
+/* a directory on PYTHONPATH cannot hold the ':' python splits the
+ * list at: the package there is never imported, and the tool ends in
+ * a traceback or runs another copy (issue #668). says so in one line,
+ * naming the tool as PY_BOOT does, and returns -1. */
+static int refuse_split(const char *what, const char *dir)
+{
+    const char *tool = getenv("GB_TOOL");
+
+    if (tool == NULL || tool[0] == '\0') tool = GB_CLI_PREFIX;
+    fprintf(stderr, "%s: %s %s, whose path holds ':'; PYTHONPATH is "
+            "split at ':', so python cannot import the package from "
+            "there: move it to a path without ':' (docs/install.md)\n",
+            tool, what, dir);
+    return -1;
+}
+
+/* the directory $GB_PYTHONPATH means when its colons are a path's
+ * and not separators: a run of two or more of its entries, joined
+ * back, that holds the core's package. NULL when one entry holds it
+ * or none of the runs does, as for any ordinary list. */
+static const char *split_package(const char *pkg, char *buf, size_t n)
+{
+    static const char tail[] = "/" GB_NAME "/__init__.py";
+    const char       *st     = pkg;
+
+    for (;;) {
+        const char *en = strchr(st, ':');
+
+        if (en == NULL) break;
+        for (;;) {
+            const char *nx  = strchr(en + 1, ':');
+            size_t      len = nx != NULL ? (size_t)(nx - st) : strlen(st);
+
+            if (len + sizeof tail <= n) {
+                memcpy(buf, st, len);
+                memcpy(buf + len, tail, sizeof tail);
+                if (access(buf, R_OK) == 0) {
+                    buf[len] = '\0';
+                    return buf;
+                }
+            }
+            if (nx == NULL) break;
+            en = nx;
+        }
+        st = strchr(st, ':') + 1;
+    }
+    return NULL;
+}
+
+/* whether one entry of $GB_PYTHONPATH holds the core's package */
+static int entry_has_package(const char *pkg, char *buf, size_t n)
+{
+    static const char tail[] = "/" GB_NAME "/__init__.py";
+    const char       *st     = pkg;
+
+    for (;;) {
+        const char *en  = strchr(st, ':');
+        size_t      len = en != NULL ? (size_t)(en - st) : strlen(st);
+
+        if (len > 0 && len + sizeof tail <= n) {
+            memcpy(buf, st, len);
+            memcpy(buf + len, tail, sizeof tail);
+            if (access(buf, R_OK) == 0) return 1;
+        }
+        if (en == NULL) return 0;
+        st = en + 1;
+    }
+}
+
 /* prepend the package directory to PYTHONPATH so a clean checkout
  * works with nothing installed: $GB_PYTHONPATH wins, else walk up
  * from the binary's real location looking for the package in either
  * layout, <root>/python (a checkout) or <prefix>/lib/<name>/python
  * (make install, cmake --install). quietly does nothing when neither
  * is found; a pip-installed package serves. a sibling's launcher
- * (gbcli_python_package set) is read below. */
-static void pkg_pythonpath(void)
+ * (gbcli_python_package set) is read below. a directory whose path
+ * holds ':' is refused (refuse_split): -1, else 0. */
+static int pkg_pythonpath(void)
 {
     static char self[4096];
     static char root[4096];
@@ -621,6 +705,11 @@ static void pkg_pythonpath(void)
     const char *old = getenv("PYTHONPATH");
     const char *own = gbcli_python_package;
     int         depth;
+
+    if (pkg != NULL && strchr(pkg, ':') != NULL
+        && !entry_has_package(pkg, probe, sizeof probe)
+        && split_package(pkg, probe, sizeof probe) != NULL)
+        return refuse_split("GB_PYTHONPATH names", probe);
 
     /* a sibling's launcher puts its own package first, found in a
      * checkout of the sibling above its binary, and GB_PYTHONPATH
@@ -639,6 +728,9 @@ static void pkg_pythonpath(void)
                          root, own);
                 if (access(probe, R_OK) == 0) {
                     snprintf(sibdir, sizeof sibdir, "%s/python", root);
+                    if (strchr(sibdir, ':') != NULL)
+                        return refuse_split("the tool's package is in",
+                                            sibdir);
                     sib = sibdir;
                     break;
                 }
@@ -646,7 +738,7 @@ static void pkg_pythonpath(void)
         }
         if (pkg != NULL && pkg[0] == '\0') pkg = NULL;
         if (old != NULL && old[0] == '\0') old = NULL;
-        if (sib == NULL && pkg == NULL) return;
+        if (sib == NULL && pkg == NULL) return 0;
         snprintf(merged, sizeof merged, "%s%s%s%s%s",
                  sib != NULL ? sib : "",
                  sib != NULL && pkg != NULL ? ":" : "",
@@ -654,7 +746,7 @@ static void pkg_pythonpath(void)
                  old != NULL ? ":" : "",
                  old != NULL ? old : "");
         setenv("PYTHONPATH", merged, 1);
-        return;
+        return 0;
     }
     if (pkg == NULL || pkg[0] == '\0') {
         pkg = NULL;
@@ -682,13 +774,16 @@ static void pkg_pythonpath(void)
                 }
             }
         }
-        if (pkg == NULL) return;
+        if (pkg == NULL) return 0;
+        if (strchr(pkg, ':') != NULL)
+            return refuse_split("the package is in", pkg);
     }
     if (old != NULL && old[0] != '\0')
         snprintf(merged, sizeof merged, "%s:%s", pkg, old);
     else
         snprintf(merged, sizeof merged, "%s", pkg);
     setenv("PYTHONPATH", merged, 1);
+    return 0;
 }
 
 /* what the interpreter is handed in place of `-m <module>`: the same
@@ -781,7 +876,10 @@ int gbcli_exec_python(const char *tail, int argc, char **argv)
         setenv("GB_TOOL_VERSION", GB_VERSION, 1);
     }
 
-    pkg_pythonpath();
+    if (pkg_pythonpath() != 0) {
+        free(pargs);
+        return 1;
+    }
     execvp(py, pargs);
     fprintf(stderr, "%s: cannot exec %s: this needs a python3 on PATH "
             "(or $GB_PYTHON)\n", GB_CLI_PREFIX, py);
@@ -826,4 +924,18 @@ int gb_refuse_type(const char *prog, const gb_file *f, const char *hint,
         fprintf(stderr, " (%s)", hint);
     fputc('\n', stderr);
     return 1;
+}
+
+void gb_block_sums(const double *x, int64_t n, int64_t w, double *head,
+                   double *tail)
+{
+    int64_t b, e, i;
+
+    for (b = 0; b < n; b = e) {
+        e       = b + w < n ? b + w : n;
+        head[b] = x[b];
+        for (i = b + 1; i < e; i++)      head[i] = head[i - 1] + x[i];
+        tail[e - 1] = x[e - 1];
+        for (i = e - 2; i >= b; i--)     tail[i] = tail[i + 1] + x[i];
+    }
 }

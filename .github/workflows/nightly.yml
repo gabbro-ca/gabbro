@@ -148,6 +148,19 @@ jobs:
   ## self-hosted ubuntu24 runner while the repository is private, and
   ## github's ubuntu-latest once it is public. on a night agirard-gpu
   ## does not answer, the report waits for it with the leg it missed.
+  ##
+  ## a night whose only legs not green are macos legs github's hosted
+  ## pool never placed is the macos rerun's to run again, for up to six
+  ## hours after the run was made (.github/workflows/macos-rerun.yml;
+  ## three reruns in all until 2026-12-29). the report asks the
+  ## script that workflow runs, scripts/ci_macos_rerun.sh --ask,
+  ## whether it is about to rerun this attempt, and files nothing on a
+  ## yes: the issue comes from the last attempt, if that one is not
+  ## green either. until 2026-12-27 the first attempt filed before the
+  ## rerun began, and #628 and #701 were nights that ended green. the
+  ## answer reads the legs' check notes, hence checks: read. anything
+  ## but a yes files as before. with the rerun workflow switched off,
+  ## such a night files nothing.
   report:
     name: a night that is not green files an issue
     needs: examples
@@ -156,6 +169,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      checks: read
       issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
@@ -170,6 +184,10 @@ jobs:
           WHO:      ${{ vars.MAINTAINER || 'aaronjgirard' }}
         run: |
           python3 scripts/nightly_report.py --self-test
+          if sh scripts/ci_macos_rerun.sh "$GH_REPO" "$RUN" --ask; then
+            echo "the macos rerun runs this attempt again: no issue from it"
+            exit 0
+          fi
           gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
           gh label create nightly --color e99695 --force \
             --description "a nightly run that failed or was cancelled (.github/workflows/nightly.yml)"

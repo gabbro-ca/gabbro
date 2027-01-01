@@ -173,6 +173,33 @@ int main(void)
     CHECK_INT(gb_hdr_value_plain("a\nb"), 0);
     CHECK_INT(gb_hdr_value_plain(NULL), 0);
 
+    /* a value is bare when the reader reads it back from a bare token
+     * as itself: no whitespace in it and no quote to open it. every
+     * value a bare token gives is one, and the reader marks it so
+     * (issue #708). */
+    CHECK_INT(gb_hdr_value_bare("42"), 1);
+    CHECK_INT(gb_hdr_value_bare("0.50"), 1);
+    CHECK_INT(gb_hdr_value_bare("007"), 1);
+    CHECK_INT(gb_hdr_value_bare("a=b"), 1);
+    CHECK_INT(gb_hdr_value_bare("it's"), 1);
+    CHECK_INT(gb_hdr_value_bare("two words"), 0);
+    CHECK_INT(gb_hdr_value_bare("a\tb"), 0);
+    CHECK_INT(gb_hdr_value_bare("a\fb"), 0);
+    CHECK_INT(gb_hdr_value_bare("a\nb"), 0);
+    CHECK_INT(gb_hdr_value_bare("\"42\""), 0);
+    CHECK_INT(gb_hdr_value_bare("'42'"), 0);
+    CHECK_INT(gb_hdr_value_bare(""), 0);
+    CHECK_INT(gb_hdr_value_bare(NULL), 0);
+    parse("z=42 w=a=b h=0.50 q=\"42\" s='two words'\n");
+    CHECK_INT(gb_dict_quoted(&d, "z"), 0);
+    CHECK_INT(gb_dict_quoted(&d, "w"), 0);
+    CHECK_INT(gb_dict_quoted(&d, "q"), 1);
+    CHECK_INT(gb_dict_quoted(&d, "s"), 1);
+    CHECK_INT(gb_hdr_value_bare(gb_dict_get(&d, "z")), 1);
+    CHECK_INT(gb_hdr_value_bare(gb_dict_get(&d, "w")), 1);
+    CHECK_INT(gb_hdr_value_bare(gb_dict_get(&d, "h")), 1);
+    CHECK_STR(gb_dict_get(&d, "w"), "a=b");
+
     /* the writer escapes exactly what the reader would otherwise pair,
      * so any value survives a full trip out through the quoter and
      * back in through the parser; a plain one is written as it is. */

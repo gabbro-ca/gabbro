@@ -6,6 +6,7 @@
 // Provenance: original work, after gbcli_input, gbcli_output, gbcli_output_named,
 // same_file and gbcli_stamp in src/cli/gbcli.c.
 
+use std::fmt::Write as _;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 
@@ -190,7 +191,47 @@ impl Common {
 /// A tool's typed arguments from its matches (which the history stamp
 /// also reads, for the order the options were given in).
 pub fn parse<T: FromArgMatches>(m: &ArgMatches) -> Result<T> {
-    T::from_arg_matches(m).map_err(|e| Error::new(e.to_string()))
+    T::from_arg_matches(m).map_err(|e| Error::new(clap_line(&e)))
+}
+
+/// Whether clap's "error" is text to show (help, the version), not a
+/// refusal.
+pub fn shows_text(e: &clap::Error) -> bool {
+    use clap::error::ErrorKind::{
+        DisplayHelp, DisplayHelpOnMissingArgumentOrSubcommand, DisplayVersion,
+    };
+    matches!(
+        e.kind(),
+        DisplayHelp | DisplayHelpOnMissingArgumentOrSubcommand | DisplayVersion
+    )
+}
+
+/// A refusal of clap's as one line, the way a tool's own refusal reads:
+/// clap's message without its `error: `, its usage line and its pointer
+/// to `--help`, a continuation line (a missing argument of several) after
+/// a blank, and a tip in parentheses (`unrecognized subcommand 'nosie'
+/// (a similar subcommand exists: 'noise')`). A value is left as it was
+/// given. Help and the version come back whole.
+pub fn clap_line(e: &clap::Error) -> String {
+    let text = e.render().to_string();
+    if shows_text(e) {
+        return text.trim_end().to_string();
+    }
+    let mut line = String::new();
+    let mut tips = String::new();
+    for l in text.lines() {
+        if l.starts_with("Usage:") || l.starts_with("For more information") {
+            break;
+        }
+        if let Some(tip) = l.trim_start().strip_prefix("tip: ") {
+            write!(tips, " ({tip})").expect("a String takes a write");
+        } else if let Some(head) = l.strip_prefix("error: ") {
+            line.push_str(head);
+        } else if !l.trim().is_empty() {
+            write!(line, " {}", l.trim_start()).expect("a String takes a write");
+        }
+    }
+    line + &tips
 }
 
 /// A per-axis value, `AXIS=VALUE` with AXIS counted from 1 (window's
@@ -584,10 +625,25 @@ fn dash(p: &Path) -> Option<PathBuf> {
 }
 
 /// The history line: "# <tool> <version> <key>:<value> ... < <inputs>",
-/// parameters in the order given, floats as the header carries them, and
+/// parameters in the order given, each by its option's long name (so
+/// `--key=value` types it back), floats as the header carries them, and
 /// nothing from a clock or the environment.
 pub fn stamp(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>]) -> String {
     let sane = |s: &str| s.replace('=', ":").replace(['\n', '\r', '\t', '\x0c'], " ");
+    let longs: Vec<(String, String)> = crate::tools::find(tool)
+        .map(|t| {
+            t.cli()
+                .get_arguments()
+                .filter_map(|a| Some((a.get_id().to_string(), a.get_long()?.to_string())))
+                .collect()
+        })
+        .unwrap_or_default();
+    let name = |id: &str| {
+        longs
+            .iter()
+            .find(|(i, _)| i == id)
+            .map_or(id.to_string(), |(_, l)| l.clone())
+    };
     let mut given: Vec<(usize, String)> = m
         .ids()
         .filter(|id| !ROUTING.contains(&id.as_str()))
@@ -608,7 +664,7 @@ pub fn stamp(tool: &str, m: &ArgMatches, inputs: &[Option<PathBuf>]) -> String {
                     .collect::<Vec<_>>()
                     .join(",")
             };
-            Some((at, format!("{}:{}", sane(id), sane(&val))))
+            Some((at, format!("{}:{}", sane(&name(id)), sane(&val))))
         })
         .collect();
     given.sort();

@@ -127,6 +127,7 @@ impl Taper {
     /// once, so a float sample tapered on two axes is not rounded twice.
     pub fn apply<T: Real>(&self, v: &mut [T], first: usize) {
         let n1 = self.counts.first().copied().unwrap_or(1).max(1);
+        assert!(v.len().is_multiple_of(n1), "a partial trace");
         let a1 = self.axes.first().and_then(Option::as_ref);
         let mut slow = Vec::new();
         for (k, tr) in v.chunks_exact_mut(n1).enumerate() {

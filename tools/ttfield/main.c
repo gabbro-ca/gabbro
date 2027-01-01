@@ -190,6 +190,15 @@ static int station_field(const tf_grid *g, tf_work *w, tf_fine *f, const double 
         fg->d1 = fg->d2 = fg->d3 = fg->cx[1] - fg->cx[0];
         fg->h1 = fg->h2 = fg->h3 = hf;
         fg->dshell = hf;
+        /* the box's nodes are finite and apart before any is read: a node
+         * past the largest double, or a spacing that rounds to 0 at the
+         * station's coordinates, made an index of nan, a cast without a
+         * value (C11 6.3.1.4). the nodes run monotone along each axis, so
+         * the ends hold for the rest */
+        if (!isfinite(fg->cx[0]) || !isfinite(fg->cx[fg->n2 - 1]) || !isfinite(fg->cy[0]) ||
+            !isfinite(fg->cy[fg->n3 - 1]) || !isfinite(fg->cz[0]) || !isfinite(fg->cz[fg->n1 - 1]))
+            return 8;
+        if (!(fg->d1 > 0)) return 7;
         for (j = 0; j < fg->n3; j++)
             for (i = 0; i < fg->n2; i++)
                 for (k = 0; k < fg->n1; k++) {
@@ -288,6 +297,11 @@ static const char *why_refused(int rc)
     case 4:  return "the near-field box has no ground below the station";
     case 5:  return "no node of the near-field box's sides or bottom was reached";
     case 6:  return "no coarse node lies inside the near-field isochron: widen the box";
+    case 7:  return "its near-field box's spacing, fine= metres, rounds to 0 at its coordinates, where a double's "
+                    "step is wider: give a larger fine=, or the cube and stations= in a local frame (fine= in the manual)";
+    case 8:  return "its near-field box reaches past the largest double, about 1.8e308 m: the box is boxh= fine= "
+                    "spacings to each side, boxup= above and boxdown= below; give a smaller fine= or box, or the "
+                    "cube and stations= in a local frame (fine= in the manual)";
     case 9:  return "out of memory";
     default: return "the march failed";
     }
@@ -309,8 +323,8 @@ int gb_tool_ttfield(int argc, char **argv)
     tf_par         p;
     gb_axis        ax[3];
     const char    *spath;
-    double         air, t0;
-    int64_t        n, q, nfill_all = 0, nout, budget, shared, per;
+    double         air, t0, box = 0.0;
+    int64_t        n, q, nfill_all = 0, nout, budget, shared, per, nb1 = 0, nb2 = 0;
     long           nfall_all = 0;
     int            nsta, step, m1, m2, m3, s, k, nthr = 1, nthr_max = 1, rc = 0, ndone = 0, tty, dbl = 0;
 
@@ -362,6 +376,29 @@ int gb_tool_ttfield(int argc, char **argv)
         rc = fail_msg("with fine=, need boxh at least 2, boxup at least 1, boxdown at least 2, r0f positive and 0 < frac <= 1");
         goto done;
     }
+    /* the box's axis lengths in int64: in int, 2 boxh + 1 and boxup + boxdown + 1 overflowed past about 1e9 */
+    if (p.fine > 0) {
+        nb1 = (int64_t)p.boxup + p.boxdown + 1;
+        nb2 = 2 * (int64_t)p.boxh + 1;
+        if (nb1 > INT_MAX || nb2 > INT_MAX) {
+            fprintf(stderr, "ttfield: boxh=%d, boxup=%d and boxdown=%d make a near-field box of %lld nodes across and "
+                    "%lld down: the box is boxh= fine= spacings to each side, boxup= above and boxdown= below, each "
+                    "axis must hold at most 2147483647 nodes, and the whole box must fit mem= (fine= in the manual)\n",
+                    p.boxh, p.boxup, p.boxdown, (long long)nb2, (long long)nb1);
+            rc = 1;
+            goto done;
+        }
+        /* the box's nodes, as the cube's, are held to the marcher's int32 heap indexes; nb2 * nb2 fits int64,
+         * and nb1 nb2 nb2 > INT32_MAX exactly when nb2 nb2 > INT32_MAX / nb1 */
+        if (nb2 * nb2 > INT32_MAX / nb1) {
+            fprintf(stderr, "ttfield: boxh=%d, boxup=%d and boxdown=%d make a near-field box of %lld by %lld by %lld "
+                    "nodes, more than the marcher's heap indexes (2^31): the box is boxh= fine= spacings to each side, "
+                    "boxup= above and boxdown= below; give a smaller box (fine= in the manual)\n",
+                    p.boxh, p.boxup, p.boxdown, (long long)nb2, (long long)nb2, (long long)nb1);
+            rc = 1;
+            goto done;
+        }
+    }
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("ttfield", &e); goto done; }
@@ -383,6 +420,18 @@ int gb_tool_ttfield(int argc, char **argv)
     for (k = 0; k < 3; k++)
         if (!(ax[k].d > 0) || !isfinite(ax[k].o)) {
             fprintf(stderr, "ttfield: axis %d needs a positive d%d and a finite o%d (depth increases down)\n", k + 1, k + 1, k + 1);
+            rc = 1;
+            goto done;
+        }
+    /* an interval of inf passes the test above, and a node's index
+     * (x - o) / d was then inf / inf, a cast of nan (C11 6.3.1.4) */
+    for (k = 0; k < 3; k++)
+        if (!isfinite(ax[k].d)) {
+            char b[GB_NUM_MAX];
+
+            if (gb_fmt_double(b, sizeof b, ax[k].d) < 0) snprintf(b, sizeof b, "?");
+            fprintf(stderr, "ttfield: axis %d has d%d=%s: the cube's spacings are the metres between its nodes, "
+                    "each positive and finite (the manual's description says what the cube holds)\n", k + 1, k + 1, b);
             rc = 1;
             goto done;
         }
@@ -460,17 +509,28 @@ int gb_tool_ttfield(int argc, char **argv)
     if (budget < 0) { rc = 1; goto done; }
     shared = n * (int64_t)(4 + 8 + 8 + 1) + nout * nsta * (dbl ? 8 : 4);
     per    = n * (int64_t)(8 + 8 + 1 + 4 + 4);
-    if (p.fine > 0) per += (int64_t)(p.boxup + p.boxdown + 1) * (2 * p.boxh + 1) * (2 * p.boxh + 1) * (int64_t)(8 * 5 + 1 + 1 + 8);
+    /* the near-field box's bytes, and the budget they are held to, in double */
+    if (p.fine > 0) box = (double)nb1 * (double)nb2 * (double)nb2 * (double)(8 * 5 + 1 + 1 + 8);
 #ifdef _OPENMP
     nthr_max = omp_get_max_threads();
 #endif
     if (nthr_max > nsta) nthr_max = nsta;
-    if (budget < shared + per) {
-        fprintf(stderr, "ttfield: the cube needs about %.1f GB, more than the %.1f GB budget; raise mem= or use a coarser cube\n",
-                (double)(shared + per) / 1e9, (double)budget / 1e9);
+    if ((double)budget < (double)(shared + per) + box) {
+        const double need = (double)(shared + per) + box;
+
+        /* the box named where it is what passes the budget, or half of what is needed */
+        if (box > 0.0 && ((double)(shared + per) <= (double)budget || box >= 0.5 * need))
+            fprintf(stderr, "ttfield: the cube and its near-field box need about %.1f GB, the box %.1f GB of it, more "
+                    "than the %.1f GB budget; raise mem=, or give a smaller box (boxh=, boxup=, boxdown=) or a coarser "
+                    "cube (fine= in the manual)\n", need / 1e9, box / 1e9, (double)budget / 1e9);
+        else
+            fprintf(stderr, "ttfield: the cube needs about %.1f GB, more than the %.1f GB budget; raise mem= or use a coarser cube\n",
+                    need / 1e9, (double)budget / 1e9);
         rc = 1;
         goto done;
     }
+    /* within the budget the box's bytes are an int64; held below its largest */
+    per = box < (double)(INT64_MAX - per) ? per + (int64_t)box : INT64_MAX;
     /* the quotient is held to the threads there are before it is an
      * int: cast first, a budget past 2^31 threads wrapped (issue #218) */
     nthr = nthr_max;

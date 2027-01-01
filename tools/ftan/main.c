@@ -520,7 +520,9 @@ int gb_tool_ftan(int argc, char **argv)
         rc = fail_msg("axis 1 must be lag with o1 < 0 and d1 > 0, as xcorr domain=time writes");
         goto done;
     }
-    it0 = (int)lround(-ax1.o / ax1.d);
+    /* a zero lag past the axis is refused while it is a double: lround
+     * of one past long, or of nan, is unspecified (C11 7.12.9.7) */
+    it0 = -ax1.o / ax1.d < (double)nt ? (int)lround(-ax1.o / ax1.d) : nt;
     if (it0 <= 0 || it0 >= nt - 1) { rc = fail_msg("the zero lag lies outside axis 1"); goto done; }
     npos = nt - it0;
     if (!(f_hi < 0.5 / ax1.d)) {

@@ -211,3 +211,33 @@ pub const TOOLS: &[Tool] = &[
     tool::<winselect::Args>(),
     tool::<zerocross::Args>(),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_two_arguments_of_a_tool_share_an_id_or_a_name() {
+        // clap checks this itself only in a debug build, and ci tests a
+        // release one; two arguments that share an id or a name take each
+        // other's values (spray's --o took -o's)
+        use std::collections::HashSet;
+        for t in TOOLS {
+            let mut cmd = t.cli();
+            cmd.build();
+            let (mut ids, mut longs, mut shorts) = (HashSet::new(), HashSet::new(), HashSet::new());
+            for a in cmd.get_arguments() {
+                let id = a.get_id().as_str();
+                assert!(ids.insert(id), "{}: two arguments have the id {id}", t.name);
+                let aliases = a.get_all_aliases().unwrap_or_default();
+                for l in a.get_long().into_iter().chain(aliases) {
+                    assert!(longs.insert(l), "{}: two arguments are --{l}", t.name);
+                }
+                let aliases = a.get_all_short_aliases().unwrap_or_default();
+                for c in a.get_short().into_iter().chain(aliases) {
+                    assert!(shorts.insert(c), "{}: two arguments are -{c}", t.name);
+                }
+            }
+        }
+    }
+}

@@ -710,6 +710,10 @@ pub fn window(sels: Vec<AxisSel>, names: Option<Vec<String>>, squeeze: bool) -> 
 }
 
 impl StepSpec for WindowSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let rows: Option<Vec<usize>> = match &self.names {
             None => None,
@@ -949,6 +953,10 @@ pub fn transp_step(plane: Plane) -> Step {
 }
 
 impl StepSpec for TranspSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let mut counts = m.counts();
         counts.resize(counts.len().max(self.plane.hi()), 1);
@@ -1124,6 +1132,10 @@ pub fn cut(sels: Vec<AxisSel>) -> Step {
 }
 
 impl StepSpec for CutSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("cut", dtype)?;
         let run = CutRun(Cut::new(m, &self.0)?);
@@ -1173,6 +1185,10 @@ pub fn pad(asked: Vec<AxisPad>) -> Step {
 }
 
 impl StepSpec for PadSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let pad = Pad::new(m, &self.0)?;
         let meta = pad.meta(m);
@@ -1241,6 +1257,10 @@ pub fn spray(s: Spray) -> Step {
 }
 
 impl StepSpec for SpraySpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         self.0.check(m)?;
         let n1 = m.axes.first().map_or(0, |a| a.n);
@@ -1597,6 +1617,10 @@ pub fn rotate(rot: Vec<Option<i64>>) -> Step {
 }
 
 impl StepSpec for RotateSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let r = Rotate::new(m, &self.0)?;
         if holds_nothing(m) {
@@ -1685,6 +1709,7 @@ struct ResampRun(Grid);
 impl ResampRun {
     fn traces<T: Real>(&self, v: &[T]) -> Vec<T> {
         let g = &self.0;
+        assert!(v.len().is_multiple_of(g.nin), "a partial trace");
         let mut out = vec![T::zero(); v.len() / g.nin * g.n];
         for (tr, o) in v.chunks_exact(g.nin).zip(out.chunks_exact_mut(g.n)) {
             g.trace(tr, o);
@@ -1922,6 +1947,10 @@ pub fn reverse(which: usize, opt: bool) -> Step {
 }
 
 impl StepSpec for ReverseSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let flip = flips(self.which, m.axes.len())?;
         let counts = m.counts();
@@ -2024,6 +2053,11 @@ pub fn sort_step(order: Order, absolute: bool) -> Step {
 }
 
 impl StepSpec for SortSpec {
+    /// A sort moves samples; --abs clears their signs first.
+    fn moves(&self, _: Dtype) -> bool {
+        !self.absolute
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         real_only("sort", dtype)?;
         if holds_nothing(m) {
@@ -2071,6 +2105,10 @@ pub fn segment(s: Segment) -> Step {
 }
 
 impl StepSpec for SegmentSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let nd = m.axes.len();
         if nd >= crate::MAX_AXES {
@@ -2641,6 +2679,10 @@ pub fn cp() -> Step {
 }
 
 impl StepSpec for CpSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         Ok(Started {
             meta: m.clone(),
@@ -2678,6 +2720,11 @@ pub fn dd(to: Option<Dtype>, notes: Notes) -> Step {
 }
 
 impl StepSpec for DdSpec {
+    /// Same-type samples pass as they are; a conversion computes.
+    fn moves(&self, input: Dtype) -> bool {
+        self.to.is_none_or(|t| t == input)
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let to = self.to.unwrap_or(dtype);
         if dtype.is_complex() && !to.is_complex() {
@@ -2740,6 +2787,10 @@ pub fn put(p: Put) -> Result<Step> {
 }
 
 impl StepSpec for PutSpec {
+    fn moves(&self, _: Dtype) -> bool {
+        true
+    }
+
     fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
         let meta = self.0.apply(m)?;
         let same_traces = meta.axes.first().map(|a| a.n) == m.axes.first().map(|a| a.n);
@@ -3165,9 +3216,10 @@ impl SlantRun {
         use rayon::prelude::*;
         let nout = if self.inv { self.x.len() } else { self.p.len() };
         let (gin, gout) = (self.n1 * self.nin, self.n1 * nout);
+        assert!(v.len().is_multiple_of(gin), "a partial gather");
         let mut out = vec![T::zero(); v.len() / gin * gout];
-        v.par_chunks(gin)
-            .zip(out.par_chunks_mut(gout))
+        v.par_chunks_exact(gin)
+            .zip(out.par_chunks_exact_mut(gout))
             .for_each(|(g, o)| {
                 if self.inv {
                     slant::adjoint(g, &self.p, &self.x, self.n1, self.d1, o);
@@ -3965,6 +4017,7 @@ impl CorrelateRun {
     fn traces<T: Real, U: Real>(&self, v: &[T], first: usize) -> Vec<U> {
         use rayon::prelude::*;
         let (na, nb, nl) = (self.na, self.nb, self.lags.len());
+        assert!(v.len().is_multiple_of(na), "a partial trace");
         let mut out = vec![U::zero(); v.len() / na * nl];
         out.par_chunks_exact_mut(nl)
             .zip(v.par_chunks_exact(na))
@@ -4158,6 +4211,7 @@ impl TimeshiftRun {
     /// in parallel.
     fn traces<T: Real>(&self, v: &[T], first: usize) -> Vec<T> {
         use rayon::prelude::*;
+        assert!(v.len().is_multiple_of(self.n), "a partial trace");
         let mut out = vec![T::zero(); v.len()];
         out.par_chunks_exact_mut(self.n)
             .zip(v.par_chunks_exact(self.n))
@@ -5294,8 +5348,9 @@ pub struct Correlations {
 
 /// The checks `gb zerocross` makes of its volume `name` (a file, or
 /// stdin) once it is open, in C's order: real samples, the three axes,
-/// every station a master, a lag axis of 2 to 2^26 samples d1 apart,
-/// fmax below its Nyquist frequency; then the block (by name or index in
+/// every station a master, d1 in binary32's normal range (#720), a lag
+/// axis of 2 to 2^26 samples d1 apart, the zero lag on it (#683), fmax
+/// below its Nyquist frequency; then the block (by name or index in
 /// xcorr_blocks=, issues #270 and #368) and its kernel and fold (ADR
 /// 0072).
 pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Result<Correlations> {
@@ -5311,8 +5366,27 @@ pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Res
     if !a1.o.is_finite() {
         bail!("axis 1 must be lag, with a finite o1");
     }
+    // the lags are binary32: a d1 it holds as 0 or inf made every window nan
+    let d = d1.get();
+    if !(d >= f64::from(f32::MIN_POSITIVE) && d <= f64::from(f32::MAX)) {
+        bail!(
+            "d1={} is outside the normal range of binary32, 2^-126 to below 2^128 s: the lags are the program's \
+             binary32 arithmetic (the manual's description says what the input holds)",
+            token::double(d)
+        );
+    }
     if a1.n < 2 || a1.n > 1 << 26 {
         bail!("the lag axis is too short or too long");
+    }
+    // as ftan refuses it; it was taken as the last sample (#683). o1 is finite
+    // and d1 normal, so -o1/d1 is never nan
+    if a1.o < 0.0 && -a1.o / d >= a1.n as f64 - 0.5 {
+        bail!(
+            "the zero lag lies outside axis 1: -o1/d1 = {:.0} is past its {} samples; axis 1 is the lag, with the \
+             zero lag on it, as xcorr domain=time writes it (the manual's description says what the input holds)",
+            -a1.o / d,
+            a1.n
+        );
     }
     let nyq = 0.5 / d1.get();
     if z.fmax.is_nan() || z.fmax >= nyq {
@@ -5350,8 +5424,14 @@ pub fn zerocross_input(m: &Meta, dtype: Dtype, name: &str, z: &Zerocross) -> Res
 
 /// zerocross's `--recs`, `path`: the x and y in metres of each of the
 /// `nrec` stations (n1 = 2), float or double and held in double, every
-/// one finite; and the pairs between `z.dmin` and `z.dmax`.
-pub fn zerocross_recs(path: &Path, nrec: usize, z: &Zerocross) -> Result<(Vec<f64>, Pairs)> {
+/// one finite; and the pairs between `z.dmin` and `z.dmax`, each one's
+/// velocities finite in float at `z.fmax` and the lag interval `d1`.
+pub fn zerocross_recs(
+    path: &Path,
+    nrec: usize,
+    d1: Positive,
+    z: &Zerocross,
+) -> Result<(Vec<f64>, Pairs)> {
     let s = side::read_real("recs", path)?;
     if s.meta.axes.first().map_or(1, |a| a.n) != 2 || s.values.len() != 2 * nrec {
         bail!("--recs must hold n1 = 2 and n2 = {nrec} stations");
@@ -5361,7 +5441,7 @@ pub fn zerocross_recs(path: &Path, nrec: usize, z: &Zerocross) -> Result<(Vec<f6
     {
         bail!("station {k} of --recs is not finite");
     }
-    let pairs = Pairs::of(&s.values, z.dmin, z.dmax)?;
+    let pairs = Pairs::of(&s.values, z.dmin, z.dmax, z.fmax, d1)?;
     Ok((s.values, pairs))
 }
 
@@ -5399,7 +5479,7 @@ impl StepSpec for ZerocrossSpec {
         if let Some(note) = &vol.note {
             self.notes.say(note.clone());
         }
-        let (_, pairs) = zerocross_recs(&self.recs, vol.nrec, &self.z)?;
+        let (_, pairs) = zerocross_recs(&self.recs, vol.nrec, vol.d1, &self.z)?;
         if pairs.same > 0 {
             self.notes.say(zerocross::same_note(pairs.same));
         }
@@ -6023,5 +6103,119 @@ mod tests {
                 .unwrap_or_default(),
             "--recs must be given"
         );
+    }
+
+    #[test]
+    fn zerocross_refuses_a_double_recs_pair_too_far_apart_for_velocities_in_float() {
+        use crate::io::Sink;
+        use crate::io::rsf::{Layout, RsfOut};
+        // a double --recs: stations 0 and 1 are 1e39 m apart, 0 and 2 1e38 m,
+        // and 3 is 500 m from 0, which --dmax=1e3 keeps alone
+        let dir = std::env::temp_dir().join(format!("gb-zerocross-far-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |name: &str, xy: Vec<f64>| {
+            let path = dir.join(name);
+            let mut out = RsfOut::create(Some(&path), Layout::Packed).unwrap();
+            out.start(&Meta::of_shape(&[2, xy.len() / 2]), Dtype::F64)
+                .unwrap();
+            out.write_block(Block::F64(xy)).unwrap();
+            out.finish().unwrap();
+            path
+        };
+        let far = |i2: usize, i3: usize| {
+            format!(
+                "stations {i2} and {i3} of --recs are too far apart for velocities in float: their distance r must \
+                 keep r, 2 pi --fmax r and r over d1 below half the largest float, about 1.7e38, or a velocity of \
+                 the pair is inf; --recs holds x and y in metres, and --dmax leaves out longer pairs (--recs in the \
+                 manual)"
+            )
+        };
+        let err = |path: &Path, n: usize, d1: f64| {
+            zerocross_recs(path, n, pos(d1), &Zerocross::default())
+                .unwrap_err()
+                .to_string()
+        };
+        let recs = write("recs.rsf", vec![0.0, 0.0, 1e39, 0.0, 1e38, 0.0, 500.0, 0.0]);
+        assert_eq!(err(&recs, 4, 0.01), far(0, 1));
+        // 1e38 m alone, at the default --fmax and d1 = 1 s
+        let r38 = write("r38.rsf", vec![0.0, 0.0, 1e38, 0.0]);
+        assert_eq!(err(&r38, 2, 1.0), far(0, 1));
+        let z = Zerocross {
+            dmax: 1e3,
+            ..Zerocross::default()
+        };
+        let (_, pairs) = zerocross_recs(&recs, 4, pos(0.01), &z).unwrap();
+        assert_eq!(
+            (pairs.master, pairs.receiver, pairs.dist),
+            (vec![3], vec![0], vec![500.0])
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn zerocross_refuses_a_d1_outside_the_normal_range_of_binary32() {
+        // C's checks: 1e-50 is 0 in binary32, 1e-40 a denormal, 1e39 inf
+        let z = Zerocross {
+            fmin: 1e-60,
+            fmax: 2e-60,
+            ..Zerocross::default()
+        };
+        let vol = |d1: f64| {
+            let mut m = Meta::of_shape(&[401, 2, 2]);
+            (m.axes[0].d, m.axes[0].o) = (d1, -200.0 * d1);
+            zerocross_input(&m, Dtype::F32, "v.rsf", &z)
+        };
+        let line = |said: &str| {
+            format!(
+                "d1={said} is outside the normal range of binary32, 2^-126 to below 2^128 s: the lags are the \
+                 program's binary32 arithmetic (the manual's description says what the input holds)"
+            )
+        };
+        let err = |d1: f64| vol(d1).unwrap_err().to_string();
+        assert_eq!(err(1e-50), line(&format!("0.{}1", "0".repeat(49))));
+        assert_eq!(err(1e-40), line(&format!("0.{}1", "0".repeat(39))));
+        assert_eq!(err(1e39), line(&format!("1{}", "0".repeat(39))));
+        // the ends of the range are taken, the doubles just past them refused
+        let (lo, hi) = (f64::from(f32::MIN_POSITIVE), f64::from(f32::MAX));
+        assert!(vol(lo).is_ok() && vol(hi).is_ok());
+        for d1 in [lo.next_down(), hi.next_up()] {
+            assert_eq!(err(d1), line(&token::double(d1)));
+        }
+    }
+
+    #[test]
+    fn zerocross_refuses_a_zero_lag_past_axis_1() {
+        let z = Zerocross {
+            fmin: 0.5,
+            fmax: 2.0,
+            ..Zerocross::default()
+        };
+        let vol = |n1: usize, o1: f64, d1: f64| {
+            let mut m = Meta::of_shape(&[n1, 2, 2]);
+            (m.axes[0].d, m.axes[0].o) = (d1, o1);
+            zerocross_input(&m, Dtype::F32, "v.rsf", &z)
+        };
+        let line = |at: &str, n1: usize| {
+            format!(
+                "the zero lag lies outside axis 1: -o1/d1 = {at} is past its {n1} samples; axis 1 is the lag, with \
+                 the zero lag on it, as xcorr domain=time writes it (the manual's description says what the input \
+                 holds)"
+            )
+        };
+        // C's check: o1=-30 on 2001 samples of 0.01 s, the zero lag at sample 3000; o1=-10 runs
+        assert_eq!(
+            vol(2001, -30.0, 0.01).unwrap_err().to_string(),
+            line("3000", 2001)
+        );
+        assert!(vol(2001, -10.0, 0.01).is_ok());
+        // the last of 11 samples is on the axis, half a sample past it is not,
+        // and the half is printed as C's %.0f prints it, to the even 10
+        assert!(vol(11, -1.25, 0.125).is_ok());
+        assert_eq!(
+            vol(11, -1.3125, 0.125).unwrap_err().to_string(),
+            line("10", 11)
+        );
+        // a zero lag before the axis is the first sample, as before
+        assert!(vol(11, 0.5, 0.125).is_ok());
     }
 }

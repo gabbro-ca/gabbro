@@ -31,7 +31,10 @@ use crate::tools::disfil::{report_begin, report_files};
                   anything else quoted, each at its last binding), and the element and byte counts. --json gives \
                   one object a file, with the free keys under \"keys\" and the history lines under \"history\". \
                   Only the header is read; the binary is measured, never loaded, and one that is missing or not \
-                  the size the header declares is said after the report, with exit status 1. A zarr store or an \
+                  the size the header declares is said after the report, with exit status 1. A header on a pipe \
+                  is followed by reading the rest of the pipe, dropped, before the exit, so the \
+                  program writing it finishes instead of being stopped by SIGPIPE or a broken pipe, and a pipeline \
+                  under pipefail keeps its status of 0. A zarr store or an \
                   arrow file is described from its metadata, its type by its numpy name, its form zarr or arrow, \
                   and its bytes the samples' uncompressed size. The report is text on the standard output, or in \
                   the file --out (-o) names."
@@ -54,7 +57,9 @@ struct HeaderText {
     file_len: Option<u64>,
 }
 
-/// Header text from `r` up to the binary separator or the end.
+/// Header text from `r` up to the binary separator or the end; of an
+/// arrow stream, only the bytes read when its marker shows, so it is
+/// refused by name at any length, not by the header's cap.
 fn read_header(r: &mut dyn Read) -> Result<(Vec<u8>, bool)> {
     let mut buf = Vec::with_capacity(8192);
     let mut chunk = vec![0u8; 65536];
@@ -65,6 +70,9 @@ fn read_header(r: &mut dyn Read) -> Result<(Vec<u8>, bool)> {
         }
         let from = buf.len().saturating_sub(SEP.len() - 1);
         buf.extend_from_slice(&chunk[..got]);
+        if buf.starts_with(&MAGIC) {
+            return Ok((buf, false));
+        }
         if let Some(at) = buf[from..].windows(SEP.len()).position(|w| w == SEP) {
             buf.truncate(from + at);
             if buf.len() > HDR_MAX {
@@ -104,6 +112,73 @@ fn stdin_file() -> Option<File> {
     None
 }
 
+/// Whether `f` is a pipe or a socket.
+#[cfg(unix)]
+fn is_pipe(f: &File) -> bool {
+    use std::os::unix::fs::FileTypeExt;
+    f.metadata().is_ok_and(|m| {
+        let ft = m.file_type();
+        ft.is_fifo() || ft.is_socket()
+    })
+}
+
+/// What kind of object `f` is, by kernel32's GetFileType, a system
+/// library of every windows target: 1 a disk file, 2 a console or
+/// another character device, 3 a pipe or a socket.
+#[cfg(windows)]
+fn windows_type(f: &File) -> u32 {
+    use std::os::windows::io::AsRawHandle;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetFileType(handle: *mut std::ffi::c_void) -> u32;
+    }
+    // SAFETY: the handle is f's own and open for the call; GetFileType
+    // only reads what kind of object it names
+    unsafe { GetFileType(f.as_raw_handle()) }
+}
+
+/// Whether `f` is a pipe or a socket.
+#[cfg(windows)]
+fn is_pipe(f: &File) -> bool {
+    windows_type(f) == 3
+}
+
+/// Whether `f` is a regular file, whose length is the bytes it holds:
+/// windows says a pipe is a file too, so there it must be a disk file.
+fn is_regular(f: &File) -> bool {
+    #[cfg(windows)]
+    if windows_type(f) != 1 {
+        return false;
+    }
+    f.metadata().is_ok_and(|m| m.is_file())
+}
+
+/// The rest of a pipe on the standard input, read and dropped before the
+/// exit: the report needs only the header, and a program still writing
+/// the binary was stopped by SIGPIPE or a broken pipe when this exited,
+/// which a shell's pipefail made the pipeline's status (issue #583). A
+/// file or a terminal on the standard input is left alone, as C's
+/// drain_pipe leaves it.
+#[cfg(any(unix, windows))]
+fn drain_pipe() {
+    let Some(mut f) = stdin_file() else { return };
+    if !is_pipe(&f) {
+        return;
+    }
+    let mut buf = vec![0u8; 65536];
+    loop {
+        match f.read(&mut buf) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(_) => break,
+        }
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn drain_pipe() {}
+
 /// The header of `path` (the standard input for None), read alone.
 fn open_text(path: Option<&Path>) -> Result<HeaderText> {
     let file = match path {
@@ -121,7 +196,7 @@ fn open_text(path: Option<&Path>) -> Result<HeaderText> {
             file_len: None,
         });
     };
-    let regular = f.metadata().is_ok_and(|m| m.is_file());
+    let regular = is_regular(&f);
     let start = if regular { f.stream_position()? } else { 0 };
     let (text, packed) = read_header(&mut f)?;
     let file_len = if regular {
@@ -424,6 +499,9 @@ impl ToolArgs for Args {
             if let Some(problem) = d.problem {
                 eprintln!("in: {problem}");
                 failed = true;
+            }
+            if input.is_none() {
+                drain_pipe();
             }
         }
         if failed {

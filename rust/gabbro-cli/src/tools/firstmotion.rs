@@ -65,8 +65,8 @@ use crate::tools::ToolArgs;
                   among them), or that names an event, a station or a start the record does not hold, the row \
                   named; an --after shorter than one sample; an --nmin below 1; a --frac outside (0.5, 1]. A \
                   --before, --after or --snr that is not finite and above zero is refused as the command line is \
-                  read, before --up and the tables are looked at, in the lines every option's value is refused \
-                  in (error: invalid value ..., then a line pointing to --help) at status 2. One trace is held at a \
+                  read, before --up and the tables are looked at, in the one line every option's value is \
+                  refused in, at status 1. One trace is held at a \
                   time; as a step of gb chain the record is held whole, and --polout is refused.\n\n\
                   Which sign is up. A wrong --up turns every blast into one that is not, with frac near 0, so --up \
                   has no default: a run without it, or with a value other than 1 or -1, is refused with a line that \

@@ -13,9 +13,10 @@
 ChunkStore: the hypercube on Zarr v3, chunked and compressed.
 
 One store is one Zarr v3 array holding exactly what one RSF file
-holds: the samples, the axes (numbers as JSON numbers), the free
-keys (numbers or strings), and the provenance lines, all
-under a single attribute named after the project. The mapping and
+holds: the samples, the axes (numbers as JSON numbers that read back
+as the same double), the free keys (a bare number a JSON number,
+anything else a string), and the provenance lines, all under a
+single attribute named after the project. The mapping and
 its round-trip guarantee are docs/specs/chunkstore-v1.md; RSF stays
 the canonical interchange format, and this backend is where chunked
 access, compression, and object stores live (PLAN sect. 4.4).
@@ -34,17 +35,28 @@ zarr (MIT) is an optional dependency: only this module imports it,
 so the core package works without it and the converter names it
 when a zarr pair is asked for without it installed.
 '''
+import json
+import math
+import numbers
+import re
+import warnings
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
 
-import math
-import numbers
+from ..header import Bare, is_bare
+from .rsf import INT64_MAX, Axis, RsfError
 
-from .rsf import Axis, RsfError
-
-PKG = __name__.split('.')[0]
+PKG           = __name__.split('.')[0]
 STORE_VERSION = 2
+INT64_MIN     = -INT64_MAX - 1
+
+## a bare value the store holds as a json number: an integer as its
+## digits, or a float laid out positionally with a decimal point (the
+## spec, The mapping)
+_INT   = re.compile(r'-?(0|[1-9][0-9]*)')
+_FLOAT = re.compile(r'-?(0|[1-9][0-9]*)\.[0-9]+')
 
 
 def _zarr():
@@ -58,23 +70,13 @@ def _zarr():
     return zarr
 
 
-def _json_float(v):
-    '''a float as JSON holds it: the number, or for nan and the
-    infinities the strings zarr uses for them (spec).'''
-    f = float(v)
-    if math.isfinite(f):
-        return f
-    return 'NaN' if math.isnan(f) else ('Infinity' if f > 0 else '-Infinity')
-
-
-def _json_value(v):
-    '''a free key's value as JSON: an integer as an int, a real as a
-    float, anything else (a bool included) as its str (spec).'''
-    if isinstance(v, numbers.Integral) and not isinstance(v, bool):
-        return int(v)
-    if isinstance(v, numbers.Real) and not isinstance(v, bool):
-        return _json_float(v)
-    return str(v)
+def _json_float(x):
+    '''a float as JSON: a number, or for the values JSON has no number
+    for, the strings zarr uses for them (the spec, The mapping).'''
+    x = float(x)
+    if math.isfinite(x):
+        return x
+    return 'NaN' if math.isnan(x) else 'Infinity' if x > 0 else '-Infinity'
 
 
 def _axes_meta(axes):
@@ -91,8 +93,10 @@ def _axes_meta(axes):
 
 def _axes_from_meta(path, shape, meta):
     '''axes in RSF order from the reversed shape and the attribute
-    entries; a bare array gets the RSF defaults (spec). an entry that
-    does not parse is a refusal by name, not a traceback.'''
+    entries; a bare array gets the RSF defaults (spec). an axis number
+    is a JSON number or a string: "NaN", "Infinity" or "-Infinity", or
+    a decimal string of version 1 ("nan" and "inf" among them). an
+    entry that does not parse is a refusal by name, not a traceback.'''
     ns = tuple(reversed(shape))
     entries = (meta or {}).get('axes', [])
     axes = []
@@ -111,23 +115,73 @@ def _axes_from_meta(path, shape, meta):
     return tuple(axes)
 
 
+def _spelled(x):
+    '''a float as the store's rule spells one: the shortest digits that
+    read back as it, positionally, with .0 when it holds a whole
+    number (0.004, 2.0, -0.0).'''
+    r = repr(x)
+    if 'e' in r:
+        r = format(Decimal(r), 'f')
+    return r if '.' in r else r + '.0'
+
+
+def _bare_number(tok):
+    '''the number a bare header token is, when it is spelled as the
+    writer spells that number: an int within int64 or a float; None
+    for any other token (0.50, 1e5, 007, -0, y), which is text.'''
+    if _INT.fullmatch(tok) and tok != '-0':
+        n = int(tok)
+        return n if INT64_MIN <= n <= INT64_MAX else None
+    if _FLOAT.fullmatch(tok) and _spelled(float(tok)) == tok:
+        return float(tok)
+    return None
+
+
+def _key_json(v):
+    '''a free key's value as the store holds it (spec, The mapping):
+    a JSON number for a bare value spelled as a number and for a
+    number a tool set, a string for anything else.'''
+    if is_bare(v):
+        n = _bare_number(v)
+        return str(v) if n is None else n
+    if isinstance(v, numbers.Integral) and not isinstance(v, bool):
+        n = int(v)
+        return n if INT64_MIN <= n <= INT64_MAX else str(n)
+    if isinstance(v, numbers.Real) and not isinstance(v, bool):
+        return _json_float(v)
+    return str(v)
+
+
+def _key_value(path, k, v):
+    '''a free key's value from the store: a string as itself, written
+    quoted again; a JSON number as a Bare of its digits, an integer's
+    or a float's with its decimal point (2.0), written bare; anything
+    else a refusal by name, since an RSF header holds strings and
+    numbers only.'''
+    if isinstance(v, str):
+        return v
+    if isinstance(v, int) and not isinstance(v, bool):
+        if INT64_MIN <= v <= INT64_MAX:
+            return Bare(str(v))
+        what = f'the integer {v}, past a signed 64-bit one'
+    elif isinstance(v, float) and math.isfinite(v):
+        return Bare(_spelled(v))
+    elif isinstance(v, float):
+        what = f'{v}, which JSON has no number for'
+    else:
+        what = f'a {type(v).__name__}'
+    raise RsfError(f'{path}: key {k}= holds {what}, not a string or a '
+                   f'number; not a store this reader wrote (see '
+                   f'docs/specs/chunkstore-v1.md, The mapping)')
+
+
 def _keys_from_meta(path, meta):
-    '''the free keys, each a number or a string (spec); anything else
-    is a refusal by name, since the RSF header it would go to holds
-    strings and numbers only.'''
+    '''the free keys, each a str: a Bare for a JSON number (spec).'''
     keys = (meta or {}).get('keys', {})
     if not isinstance(keys, dict):
         raise RsfError(f'{path}: the {PKG} attribute keys is not a '
                        f'mapping; not a store this reader wrote')
-    for k, v in keys.items():
-        if isinstance(v, bool) or not isinstance(v, (str, int, float)):
-            raise RsfError(f'{path}: key {k}= holds a {type(v).__name__}, '
-                           f'not a number or a string; not a store this '
-                           f'reader wrote')
-        if isinstance(v, int) and not -2**63 <= v < 2**63:
-            raise RsfError(f'{path}: key {k}= holds an integer past a '
-                           f'signed 64-bit one')
-    return dict(keys)
+    return {k: _key_value(path, k, v) for k, v in keys.items()}
 
 
 def _history_from_meta(path, meta):
@@ -137,6 +191,16 @@ def _history_from_meta(path, meta):
         raise RsfError(f'{path}: the {PKG} attribute history is not a '
                        f'list of lines; not a store this reader wrote')
     return list(lines)
+
+
+def _node_type(path):
+    '''what the zarr.json at path says the node is ('array' or
+    'group'), or None when there is none or it does not parse.'''
+    try:
+        meta = json.loads((Path(path) / 'zarr.json').read_text())
+    except (OSError, ValueError):
+        return None
+    return meta.get('node_type') if isinstance(meta, dict) else None
 
 
 class ChunkStore:
@@ -152,15 +216,11 @@ class ChunkStore:
         except zarr.errors.BaseZarrError as exc:
             raise RsfError(f'{path}: not a zarr array this reader can '
                            f'open: {exc}') from None
-        ## a chunk never written reads as the fill value, so a partial
-        ## copy or an object-store loss would convert to a cube of the
-        ## right shape with zeros where the chunk was. the spec promises
-        ## the values bit for bit, so an incomplete store is refused.
-        have, want = self._arr.nchunks_initialized, self._arr.nchunks
-        if have < want:
-            raise RsfError(f'{path}: {want - have} of {want} chunks are '
-                           f'missing; the store is incomplete and would '
-                           f'read as zeros there')
+        ## a chunk never written reads as the fill value, as zarr has
+        ## it: zarr-python leaves out a chunk that is all fill, so a
+        ## store with chunks absent is a store. a run that died is told
+        ## by finished: false and refused; fewer chunks than its writer
+        ## stored is said on stderr (the spec).
         meta = self._arr.attrs.get(PKG)
         if meta is not None and not isinstance(meta, dict):
             raise RsfError(f'{path}: the {PKG} attribute is not a mapping; '
@@ -168,6 +228,7 @@ class ChunkStore:
         self.axes = _axes_from_meta(path, self._arr.shape, meta)
         self.header = _keys_from_meta(path, meta)
         self.history = _history_from_meta(path, meta)
+        _check_complete(path, self._arr, meta)
         self.dtype = np.dtype(self._arr.dtype)
 
     @property
@@ -191,6 +252,39 @@ def open(path):
     '''open a store for reading; metadata parses now, chunks load as
     sliced.'''
     return ChunkStore(path)
+
+
+def _check_complete(path, arr, meta):
+    '''refuses a store whose writer never closed (finished: false), and
+    warns of one holding fewer chunks than its writer stored
+    (stored_chunks), since zarr-python drops a chunk another writer
+    filled with zeros as a copy loses one; a store with neither key
+    reads as zarr has it (the spec).'''
+    meta = meta or {}
+    done = meta.get('finished', True)
+    if not isinstance(done, bool):
+        raise RsfError(f'{path}: the {PKG} attribute finished is not true '
+                       f'or false; not a store this reader wrote')
+    if not done:
+        raise RsfError(f"{path}: the run writing it didn't finish (its "
+                       f"{PKG} attribute says finished: false), so samples "
+                       f"it had not written yet would read as zeros; run "
+                       f"it again (docs/specs/chunkstore-v1.md, Round trip)")
+    want = meta.get('stored_chunks')
+    if want is None:
+        return
+    if isinstance(want, bool) or not isinstance(want, int) or want < 0:
+        raise RsfError(f'{path}: the {PKG} attribute stored_chunks is not '
+                       f'a count; not a store this reader wrote')
+    have = arr.nchunks_initialized
+    if have < want:
+        warnings.warn(f'{path}: {want - have} of the {want} chunks its '
+                      f'writer stored are not there, and read as zeros: '
+                      f'lost in a partial copy or by an object store, or '
+                      f'left out by another writer that filled them with '
+                      f'zeros (zarr-python does); check a copy against '
+                      f'its source (docs/specs/chunkstore-v1.md, Round '
+                      f'trip)', stacklevel=4)
 
 
 class ChunkWriter:
@@ -219,9 +313,15 @@ class ChunkWriter:
             ## one sample on an axis of none (zarr takes no chunk of 0).
             chunks = tuple(min(c, max(n, 1)) for c, n in
                            zip(reversed(chunks), shape))
-        ## a fresh store replaces a previous one whole, but a path
-        ## that exists and is not a zarr array is somebody's data.
-        if self.path.exists() and not (self.path / 'zarr.json').exists():
+        ## a fresh store replaces a previous array whole, but a path
+        ## that exists and is not a zarr array is somebody's data, and
+        ## a zarr group may hold other arrays.
+        kind = _node_type(self.path) if self.path.exists() else 'array'
+        if kind == 'group':
+            raise RsfError(f'{path} is a zarr group (node_type "group" in '
+                           f'its zarr.json), which may hold other arrays; '
+                           f'refusing to replace it. write to another name')
+        if kind != 'array':
             raise RsfError(f'{path} exists and is not a zarr array; '
                            f'refusing to replace it')
         self._arr = zarr.create_array(
@@ -231,9 +331,12 @@ class ChunkWriter:
         self._arr.attrs[PKG] = {
             'store': STORE_VERSION,
             'axes': _axes_meta(self.axes),
-            'keys': {str(k): _json_value(v) for k, v in (keys or {}).items()},
+            'keys': {str(k): _key_json(v) for k, v in (keys or {}).items()},
             'history': ([history] if isinstance(history, str)
                         else list(history or [])),
+            ## false until close, so a reader can tell a run that died
+            ## from a store with chunks never written (the spec)
+            'finished': False,
         }
 
     @property
@@ -248,17 +351,29 @@ class ChunkWriter:
         self._arr[key] = value
 
     def close(self):
+        '''every sample is in: the store is marked finished, with the
+        count of chunks stored, so a reader can tell one lost since.'''
+        if self._arr is not None:
+            self._arr.attrs[PKG] = {
+                **self._arr.attrs[PKG], 'finished': True,
+                'stored_chunks': int(self._arr.nchunks_initialized)}
         self._arr = None
 
     def __enter__(self):
         return self
 
-    def __exit__(self, *exc):
-        self.close()
+    def __exit__(self, kind, *exc):
+        ## a write that raised keeps its mark, so the store is refused
+        if kind is None:
+            self.close()
+        else:
+            self._arr = None
         return False
 
 
 def create(path, axes, dtype='float32', keys=None, history=None,
            chunks=None):
-    '''create a store and return a writer whose .array you fill.'''
+    '''create a store and return a writer whose .array you fill; the
+    store reads back once the writer is closed (or its with block ends
+    without an error), and is refused as unfinished until then.'''
     return ChunkWriter(path, axes, dtype, keys, history, chunks)

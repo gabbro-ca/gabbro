@@ -97,28 +97,29 @@ impl Sums {
 /// sample or a NaN leaves no trace in a box without it. O(1) a sample
 /// whatever k is. `suf` holds k rows and `acc` one.
 fn boxes(u: &mut [f64], w: usize, rows: usize, k: usize, suf: &mut [f64], acc: &mut [f64]) {
+    let suf = &mut suf[..k * w];
     let mut c = 0;
     while c + k <= rows {
-        suf[(k - 1) * w..k * w].copy_from_slice(&u[(c + k - 1) * w..(c + k) * w]);
-        for i in (0..k - 1).rev() {
-            let (lo, hi) = suf.split_at_mut((i + 1) * w);
-            for ((s, &t), &x) in lo[i * w..]
-                .iter_mut()
-                .zip(&hi[..w])
-                .zip(&u[(c + i) * w..(c + i + 1) * w])
-            {
+        // the block's k rows, and the rows after it up to `rows`
+        let (head, tail) = u[..rows * w].split_at_mut((c + k) * w);
+        let block = &mut head[c * w..];
+        // suffix sums, each row the one after it plus its own
+        let (sufs, slast) = suf.split_at_mut((k - 1) * w);
+        let (xs, xlast) = block.split_at((k - 1) * w);
+        slast.copy_from_slice(xlast);
+        let mut next: &[f64] = slast;
+        for (srow, xrow) in sufs.chunks_exact_mut(w).zip(xs.chunks_exact(w)).rev() {
+            for ((s, &t), &x) in srow.iter_mut().zip(next).zip(xrow) {
                 *s = t + x;
             }
+            next = srow;
         }
-        u[c * w..(c + 1) * w].copy_from_slice(&suf[..w]);
+        block[..w].copy_from_slice(&suf[..w]);
+        // prefix sums of the next block, as far as its rows reach
         acc.fill(0.0);
-        for i in (1..k).take_while(|&i| c + i + k <= rows) {
-            let (head, tail) = u.split_at_mut((c + k) * w);
-            for ((a, &x), (o, &s)) in acc.iter_mut().zip(&tail[(i - 1) * w..i * w]).zip(
-                head[(c + i) * w..(c + i + 1) * w]
-                    .iter_mut()
-                    .zip(&suf[i * w..(i + 1) * w]),
-            ) {
+        let rest = block[w..].chunks_exact_mut(w).zip(suf[w..].chunks_exact(w));
+        for ((orow, srow), xrow) in rest.zip(tail.chunks_exact(w)) {
+            for ((a, &x), (o, &s)) in acc.iter_mut().zip(xrow).zip(orow.iter_mut().zip(srow)) {
                 *a += x;
                 *o = s + *a;
             }
@@ -306,20 +307,19 @@ pub fn smooth<T: Real>(
     // each pass reads one buffer and writes the other
     let mut in_data = true;
     for _ in 0..repeat.get() {
-        for (k, r) in rect.iter().enumerate() {
+        let mut stride = 1;
+        for (r, &n) in rect.iter().zip(shape) {
             let r = r.get();
-            if r == 1 {
-                continue;
+            if r != 1 {
+                let (src, dst): (&[T], &mut [T]) = if in_data {
+                    (&*data, &mut work[..])
+                } else {
+                    (&work[..], &mut *data)
+                };
+                pass(src, dst, stride, n, r)?;
+                in_data = !in_data;
             }
-            let n = shape[k];
-            let stride: usize = shape[..k].iter().product();
-            let (src, dst): (&[T], &mut [T]) = if in_data {
-                (&*data, &mut work[..])
-            } else {
-                (&work[..], &mut *data)
-            };
-            pass(src, dst, stride, n, r)?;
-            in_data = !in_data;
+            stride *= n;
         }
     }
     if !in_data {

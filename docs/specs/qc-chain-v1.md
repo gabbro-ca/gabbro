@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-12-13 23:41 MST
+Updated 2026-12-29 23:10 MST
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -295,6 +295,17 @@ hours have no remaining windows"):
   ratio. This is the thesis's "short- versus long-term average"
   made operative, with the window's own RMS as the short term.
   `rmsout=` writes the statistic the selection used.
+  *Added 2026-12-29 23:10 MST, on the maintainer's instruction of 2026-12-29
+  ("fix the five noticed issues").* $\overline{\rho}_k$ is the
+  mean of the finite $\rho$ of the box, $m$ of them, summed in
+  window order and divided by $m$. A double input's $\rho$ can be
+  finite and near the largest double, and the sum then passed it:
+  the mean was inf and the window's ratio 0, so a window of finite
+  $\rho$ ranked quietest. A sum that is inf is taken again as
+  $b\,(\sum \rho/b)/m$, $b$ the largest finite $\rho$ of the box,
+  each quotient summed in window order; every other box gives the
+  bytes it gave. A float input's $\rho$ is at most about
+  $3.4 \times 10^{38}$, so its sum never passes the range of double.
 
 Output: the surviving windows in their original order, compacted
 along the window axis, so $n_3$ becomes the survivor count and the

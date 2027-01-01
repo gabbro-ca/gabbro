@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-12-27 00:49 MST
+Updated 2027-01-01 12:30 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -41,22 +41,35 @@ holds:
   - `keys`: a mapping of the free header keys, each value a JSON
     number or a string: a number a tool set is a number
     (`{"fft1_n": 500}`), and text is a string (`{"segy_lino": "41"}`).
-    A key read from an RSF header is a string in a store the
-    pure-python writer makes (`gabbro.io.zarr_store`, on `main`).
-    The Rust port (branch `rust`) makes a JSON number of a key the
-    header carries bare and in that port's own spelling of the
-    number: an integer as its digits (`z=42`), a float positionally
-    with a decimal point (`dt=0.004`, `gain=2.0`). The `.0` on a
-    float that holds a whole number is the port's spelling alone.
-    Any other value is a string of its characters in the port's
-    store too: a quoted one (`line="41"`), and a bare one that is a
-    number in another spelling or no number at all (`0.50`, `1e5`,
-    `007`, `inf`, `y`). A non-finite float a tool set is written as
-    for `d` and `o`, and reads back as that string. Added
-    2026-12-26 22:56 MST, amended 2026-12-26 23:39 MST: until then
-    every key read from an RSF header was a string in every store.
+    A key read from an RSF header is a JSON number when the header
+    carries it bare and in the writer's own spelling of the number:
+    an integer as its digits (`z=42`), a float positionally with a
+    decimal point (`dt=0.004`, `gain=2.0`). Any other value is a
+    string of its characters: a quoted one (`line="41"`), and a bare
+    one that is a number in another spelling or no number at all
+    (`0.50`, `1e5`, `007`, `-0`, `inf`, `y`). The Rust port (branch
+    `rust`) and the pure-python writer (`gabbro.io.zarr_store`, on
+    `main`) make a store the same way. An integer is a JSON number
+    through the whole int64 range (one past it is kept as its text,
+    a string of its digits), and this project's readers (the Rust
+    core and Python) read it back exactly. A reader that holds JSON
+    numbers as doubles rounds one past $2^{53}$, so a count that
+    large is exact only to readers that keep integers. A non-finite
+    float a tool set is written as for `d` and `o`, and reads back
+    as that string. Added 2026-12-26 22:56 MST on branch `rust`,
+    amended 2026-12-26 23:39 MST: until then every key read from an
+    RSF header was a string in every store. The two sentences on how
+    far an integer is exact were added 2026-12-27 21:09 MST, and the
+    clause on one past int64 21:40 MST. Changed 2026-12-28 19:21 MST
+    on `main` (issue #724): the pure-python writer made version 1
+    stores until then, so a bare `z=42` came back from a store as
+    `z="42"`.
   - `history`: a list of the provenance lines, each a `# tool
     version params < inputs` stamp, oldest first.
+  - `finished`: `false` while a writer runs, `true` once it has
+    closed (the round-trip section below).
+  - `stored_chunks`: the count of chunks the writer stored, set
+    when it closes.
 - **Chunking and compression** are the store's own business, set at
   write time (`chunk=` on the converter, in RSF axis order;
   unstated means the library's automatic chunking) and invisible to
@@ -67,10 +80,12 @@ A Zarr array without the project attribute is readable (its shape
 is a fact); every axis then defaults to `d=1`, `o=0`, no label, as
 an RSF header with bare `n` keys would.
 
-Version 1 (2026-09-07 to 2026-12-05) wrote `d` and `o` as
+Version 1 (2026-09-07 to 2026-12-05 in the Rust port, and to
+2026-12-28 in the pure-python writer on `main`) wrote `d` and `o` as
 positional decimal strings (ADR 0006) and every key as a string. A
 reader still takes a version 1 store: an axis number may be a
-decimal string, and those keys read as text.
+decimal string (`"inf"` and `"nan"` among them), and those keys
+read as text.
 
 ## Round trip
 
@@ -86,23 +101,66 @@ datapath rules govern the destination as for every writer.
 A free key that is a string in the store comes back with every
 character, in quotes, from every writer: the store does not record
 whether the header carried the value bare, so `ver=1.10` comes back
-`ver="1.10"`. A free key that is a JSON number comes back as the
-token the header had when the Rust port makes both conversions.
-Across implementations it need not: the C and pure-python writers
-on `main` spell a float that holds a whole number as its digits
-alone, so a store the port wrote comes back through
-`gabbro.io.convert` with `gain=2.0` as `gain=2`, which the port
-then reads as an integer, and with `-0.0` as `-0`, which it reads
-as text. As of 2026-12-26 23:39 MST, whether the writers on `main`
-take the `.0` spelling for a free key's float has not been decided
-yet.
+`ver="1.10"`, and a version 1 store holds every key as a string, so
+each comes back quoted. A free key that is a JSON number comes back
+as the token the header had, from the Rust port and from
+`gabbro.io.convert` alike: an integer as its digits, and a float
+positionally with a decimal point, with `.0` when it holds a whole
+number, so `gain=2.0` comes back `gain=2.0` and stays a float on
+every later trip. Decided 2026-12-28 19:21 MST (issue #724), where
+the text of 2026-12-26 23:39 MST on branch `rust` said it had not
+been decided yet whether the writers on `main` take the `.0`
+spelling for a free key's float: `gabbro.io.convert` takes it for a
+float it reads from a store. A float a C tool or
+`gabbro.io.rsf.create` sets in an RSF header is still written as its
+digits alone when it holds a whole number (`2`, ADR 0006), and a
+store holds that token as an integer.
 
-"Bit for bit" holds only for a store whose every chunk is present:
-a chunk that was never written, or was lost in a partial copy,
-reads back from Zarr as the fill value, so the reader counts the
-initialized chunks against the chunk grid and refuses an incomplete
-store by name rather than convert it to a cube with zeros where the
-chunk was.
+A chunk that was never written reads as the array's fill value, as
+Zarr has it. zarr-python leaves out a chunk whose samples are all
+the fill value (zero, for a store this writer makes), and it reads
+back as those same bytes, so a store with chunks absent is a store
+and converts bit for bit. Changed 2026-12-23 14:20 MST: the reader
+refused a store with a chunk absent (the 2026-09-26 review, F7),
+and so refused one this writer had made whenever a chunk was all
+zeros.
+
+A chunk lost after the store was finished (a partial copy, or an
+object store's loss) reads as the fill value too, so when it closes
+the writer sets `stored_chunks` to the chunks it holds, and a reader
+that finds fewer says so on stderr and reads the store:
+
+    <path>: <k> of the <n> chunks its writer stored are not there, and
+    read as zeros: lost in a partial copy or by an object store, or
+    left out by another writer that filled them with zeros
+    (zarr-python does); check a copy against its source
+    (docs/specs/chunkstore-v1.md, Round trip)
+
+It is a warning, not a refusal: zarr-python deletes a chunk that
+another writer fills with the fill value (`a[:6] = 0` muting
+traces), and the store is then whole, so the count cannot tell that
+from a loss. A store without `stored_chunks` (one another program
+wrote) reads as Zarr has it, and a copy of it is checked against its
+source. Changed 2026-12-24 11:54 MST: the short count was a refusal, which
+refused a store zarr-python had edited.
+
+A run that dies part way leaves chunks it had not written yet, and
+those read as the fill value too, so a writer sets `finished` to
+`false` when it creates the store and to `true` when it closes. A
+write that raises leaves it `false`. A reader refuses a store whose
+`finished` is `false`:
+
+    <path>: the run writing it didn't finish (its <project> attribute
+    says finished: false), so samples it had not written yet would
+    read as zeros; run it again (docs/specs/chunkstore-v1.md, Round
+    trip)
+
+A store without `finished` reads as finished. Changed 2026-12-24 10:46 MST
+(the ultrareview of 2026-12-24): the writer marked the last history
+line ` (unfinished)` instead, so a finished store whose last line
+ended that way was refused, and a store that lost chunks after it was
+finished read as zeros. The Rust writer on the rust branch writes
+and reads the same two keys (branch rust-zarr-finished).
 
 An axis of zero samples is a store of no samples, as it is an RSF
 file of none (`rsf-v1.md`): a table of no rows, as `pickphase
@@ -155,8 +213,10 @@ at a time.
   type; it converts to SEG-Y where a format code exists for it.
 - A `chunk=` list that does not match the axis count, or a chunk
   of zero, is refused before anything is written.
-- A store with a chunk missing is refused, naming how many of the
-  grid are absent (the round-trip section above).
+- A store whose `finished` is `false` is refused: the run writing
+  it died (the round-trip section above). A store holding fewer
+  chunks than its `stored_chunks` is read, with a line on stderr
+  naming how many are not there.
 - A Zarr group, or an array the library cannot open, is refused by
   name; so is a project attribute whose `keys` hold anything but
   numbers and strings (or an integer past a signed 64-bit one),

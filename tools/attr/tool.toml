@@ -75,4 +75,4 @@ doc  = "print one statistic bare: rms, mean, norm, variance, stddev, min, max, n
 name = "json"
 type = "bool"
 default = "false"
-doc  = "emit a json object instead"
+doc  = "emit a json object instead; a statistic that is nan or infinite is the string \"nan\", \"inf\" or \"-inf\", since json has no such number"
