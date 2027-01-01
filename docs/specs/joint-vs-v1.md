@@ -1,6 +1,6 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-12-18 16:52 MST
+Updated 2027-01-01 06:28 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
 option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); the functionals (`funcs=`) added 2026-11-29; Vp held fixed (`vpfix=`, `kfloor=`) added 2026-11-30; a fourth tool, `vsgate` (the gates), added 2026-11-29; the tool `volgrid` (the volumes) added 2026-11-29; `rayleigh solver=fe` and `kernelout=` added 2026-11-30, on numpy alone 2026-12-04; D4 amended 2026-11-29 (the `startrule=` and `alphav=` options), its point 1 ruled 2026-12-03 and its point 2 ruled 2026-12-04 (the Kilauea start column fits the array rows of 2026-10-07); written on the maintainer's instruction of 2026-11-16 to put
@@ -108,6 +108,27 @@ wavelengths).
   parabola in $\log f$ through the log magnitudes of the three samples
   about the largest, the grid's first step as the parabola's step (the
   program's rule); the sample itself at an end of the grid.
+- **What the H/V is not.** The ellipticity is of one wave. A measured
+  H/V also holds higher Rayleigh modes, Love waves and body waves, and
+  a diffuse-field H/V (Sanchez-Sesma et al. 2011) computed with all of
+  them stands for it here. *The height:* where $W$ passes through zero
+  $|U/W|$ is unbounded, and the other waves fill that gap in the full
+  H/V; in 24 of 40 random soils of four layers, Vs rising with depth,
+  the ellipticity's peak was more than five times as high. So the
+  height is not to be compared with a measured one. *The frequency:*
+  by the contrast, the largest Vs of the column over the top layer's,
+  the peak's frequency against the full H/V's was
+
+  | contrast | a layer over a half space | the 40 random soils |
+  |---|---|---|
+  | 2 or less | 16 to 49 per cent low | 27 low (one soil) |
+  | 2.5 to 5.5 | up to 36 high | typically 24 high, up to 72 |
+  | 6 or more | within 3 | typically 1, up to 13 |
+
+  so it stands for the full H/V's peak for a contrast of about 6 or
+  more. Where $W$ vanishes at two frequencies, as in 8 of the 40, both
+  peaks are unbounded and the grid decides which sample is larger. None
+  of this was tested on a measured H/V.
 - **Batches.** Every function takes many columns at once (one row of
   layer parameters per point), so the finite-difference columns of a
   cell are solved together: column 0 by the scan, every other by the
@@ -626,6 +647,11 @@ methods, tested against disba as a black box").
 - Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion
   curves of surface waves on multi-channel record: SEG Expanded
   Abstracts, 1377-1380.
+- Sanchez-Sesma, F. J., Rodriguez, M., Iturraran-Viveros, U., Luzon,
+  F., Campillo, M., Margerin, L., Garcia-Jerez, A., Suarez, M.,
+  Santoyo, M. A., and Rodriguez-Castellanos, A., 2011, A theory for
+  microtremor H/V spectral ratio: application for a layered medium:
+  Geophys. J. Int., 186, 221-225.
 - Telford, W. M., Geldart, L. P., and Sheriff, R. E., 1990, Applied
   Geophysics, 2nd edition: Cambridge University Press.
 - Thomson, W. T., 1950, Transmission of elastic waves through a

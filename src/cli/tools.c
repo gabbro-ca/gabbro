@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated December 2026.
+ * Updated January 2027.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -6569,6 +6569,11 @@ static const char desc_rayleigh[] =
     "refined by a parabola in log frequency through the log magnitudes of\n"
     "the three samples about the largest (the largest sample itself at\n"
     "either end of the grid), which is the H/V datum of the inversion.\n"
+    "Both describe one wave. A measured H/V also holds higher modes, Love\n"
+    "and body waves, so do not compare its height with this curve's, which\n"
+    "is unbounded where the vertical motion vanishes, and trust the peak's\n"
+    "frequency only where the fastest Vs is about six times the top\n"
+    "layer's or more (docs/specs/joint-vs-v1.md sect. 2).\n"
     "\n"
     "solver=fe computes the fundamental mode's phase or group velocity by\n"
     "finite elements instead, an independent check of the method below\n"
