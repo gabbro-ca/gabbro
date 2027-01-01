@@ -3005,7 +3005,6 @@ fn in_describes_a_store_and_an_arrow_file_from_their_header() {
 /// gb in reads a pipe on its standard input to its end, so the program
 /// writing a binary far past a pipe's buffer finishes (issue #583): 8 MB
 /// after the header, where gb in was done after its first 64 KiB.
-#[cfg(unix)]
 #[test]
 fn in_reads_a_pipe_to_its_end_so_its_writer_finishes() {
     let dir = workdir("in_pipe");
@@ -3031,6 +3030,38 @@ fn in_reads_a_pipe_to_its_end_so_its_writer_finishes() {
         String::from_utf8_lossy(&o.stdout).contains("n1=2000000"),
         "{err}"
     );
+}
+
+/// An arrow stream on gb in's standard input is refused by name at any
+/// length: one past 1 MiB was refused as a header over the cap, before
+/// its marker was looked at.
+#[test]
+fn in_names_an_arrow_stream_on_its_standard_input_at_any_length() {
+    let dir = workdir("in_arrow_stdin");
+    for n in ["100", "400000"] {
+        let arrow = ok(gb(&dir, &["spike", &format!("--n=1={n}")])
+            .output()
+            .unwrap())
+        .stdout;
+        assert_eq!(&arrow[..4], &[0xff; 4]);
+        let mut child = gb(&dir, &["in"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        // gb in stops reading once it refuses, so the write may break
+        let _ = stdin.write_all(&arrow);
+        drop(stdin);
+        let o = child.wait_with_output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success(), "{n} samples: {err}");
+        assert!(
+            err.contains("'stdin' is an arrow stream"),
+            "{n} samples: {err}"
+        );
+    }
 }
 
 #[test]
