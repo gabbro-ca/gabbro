@@ -40,6 +40,7 @@ pub mod r#in;
 pub mod inmo;
 pub mod mask;
 pub mod matchfilter;
+pub mod math;
 pub mod mutter;
 pub mod nmo;
 pub mod noise;
@@ -178,6 +179,7 @@ pub const TOOLS: &[Tool] = &[
     tool::<histogram::Args>(),
     tool::<inmo::Args>(),
     tool::<mask::Args>(),
+    tool::<math::Args>(),
     tool::<matchfilter::Args>(),
     tool::<mutter::Args>(),
     tool::<nmo::Args>(),

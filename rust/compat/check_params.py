@@ -45,6 +45,7 @@ PORT_ONLY = {
     ('fft3', '--mem'): 'the slabs and each thread\'s line and scratch are held to it, where C takes no mem=',
     ('convolve', '--filter'): 'the filter, for a step of gb chain or a call from python, which name no positional',
     ('correlate', '--with'): 'the second input, for a step of gb chain or a call from python, which name no positional',
+    ('math', '--bind'): 'a file bound to a name, which C takes as any key it does not declare (open params)',
 }
 OPTION = re.compile(r'^\s+(?:-\w, )?(--[a-z0-9][a-z0-9-]*)')
 

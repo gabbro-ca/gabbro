@@ -19,6 +19,7 @@ use super::{
     WholeRun,
 };
 use crate::axis::{Axis, snap};
+use crate::expr::{Eval, Expr, Kind};
 use crate::io::dtype::{Dtype, Precision};
 use crate::io::rsf::{value_ok, value_plain};
 use crate::io::{Sink, Writer};
@@ -46,6 +47,7 @@ use crate::kernels::gain::Gain;
 use crate::kernels::histogram::{Histogram, Range};
 use crate::kernels::mask::Mask;
 use crate::kernels::matchfilter::{self, Params as MatchParams};
+use crate::kernels::math::{self, Math, Name};
 use crate::kernels::mutter::{self, Mutter, Weight};
 use crate::kernels::nmo::{Correction, Inmo, Moveout, Nmo};
 use crate::kernels::noise::{Draws, Noise};
@@ -4458,6 +4460,317 @@ impl TraceRun for MatchfilterRun {
             Dtype::F32 => Block::F32(w.iter().map(|&v| v as f32).collect()),
             _ => Block::F64(w),
         })
+    }
+}
+
+// ---- math --------------------------------------------------------------------
+
+/// What `gb math` is asked: the formula, and what each of its other
+/// names is bound to.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MathArgs {
+    pub expr: String,
+    pub bind: Vec<(String, Bind)>,
+}
+
+/// What a name of a math formula is bound to: a file, or samples a
+/// source hands over (an array of Python's, for a cube's operators), each
+/// read beside the input a block at a time.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Bind {
+    File(PathBuf),
+    Source(Streamed),
+}
+
+/// Samples of `dtype` under `meta`, read from a source once: the step
+/// takes the source when it starts, so a pipeline holding it runs once.
+/// `files` are the files the source reads (a store's directory), which no
+/// output may overwrite. Clones share the one source.
+#[derive(Clone)]
+pub struct Streamed {
+    pub meta: Meta,
+    pub dtype: Dtype,
+    pub files: Vec<PathBuf>,
+    source: Arc<Mutex<Option<Box<dyn Source + Send>>>>,
+}
+
+impl Streamed {
+    pub fn new(
+        meta: Meta,
+        dtype: Dtype,
+        files: Vec<PathBuf>,
+        source: Box<dyn Source + Send>,
+    ) -> Streamed {
+        Streamed {
+            meta,
+            dtype,
+            files,
+            source: Arc::new(Mutex::new(Some(source))),
+        }
+    }
+
+    fn take(&self) -> Result<Box<dyn Source + Send>> {
+        self.source
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+            .ok_or_else(|| Error::new("a bound array is read once, and this one has been"))
+    }
+}
+
+impl std::fmt::Debug for Streamed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Streamed")
+            .field("dtype", &self.dtype)
+            .field("counts", &self.meta.counts())
+            .finish_non_exhaustive()
+    }
+}
+
+impl PartialEq for Streamed {
+    /// One source is equal to itself only.
+    fn eq(&self, other: &Streamed) -> bool {
+        Arc::ptr_eq(&self.source, &other.source)
+    }
+}
+
+/// A bound name's samples as the run reads them.
+enum BoundSrc {
+    File(Box<crate::io::Reader>),
+    Source {
+        source: Box<dyn Source + Send>,
+        files: Vec<PathBuf>,
+    },
+}
+
+impl Source for BoundSrc {
+    fn read(&mut self, buf: &mut [u8]) -> Result<()> {
+        match self {
+            BoundSrc::File(r) => r.read(buf),
+            BoundSrc::Source { source, .. } => source.read(buf),
+        }
+    }
+
+    fn end(&mut self) -> Result<()> {
+        match self {
+            BoundSrc::File(r) => r.end(),
+            BoundSrc::Source { source, .. } => source.end(),
+        }
+    }
+}
+
+impl BoundSrc {
+    fn files(&self) -> Vec<PathBuf> {
+        match self {
+            BoundSrc::File(r) => r.files(),
+            BoundSrc::Source { files, .. } => files.clone(),
+        }
+    }
+}
+
+/// A math step: the formula parsed, what each of its names means, and
+/// what each of its files is bound to, in the order of [`Name::File`].
+struct MathSpec {
+    expr: Expr,
+    names: Vec<Name>,
+    files: Vec<(String, Bind)>,
+}
+
+/// `gb math`: the formula at every sample of the input, the input, its
+/// coordinates and the bound files streamed in step, a block at a time.
+/// The formula is parsed here, and every name of it that is not `input`,
+/// `x1`..`x9` or `pi` must be bound, and every binding used, before any
+/// file is opened.
+pub fn math(a: MathArgs) -> Result<Step> {
+    let expr = Expr::parse(&a.expr)?;
+    let names = math::classify(expr.names());
+    let mut files = Vec::new();
+    for (name, meaning) in expr.names().iter().zip(&names) {
+        if let Name::File(_) = meaning {
+            let Some((_, bind)) = a.bind.iter().find(|(n, _)| n == name) else {
+                bail!(
+                    "'{name}' in the expression is not the input, a coordinate, or pi; bind it with --bind={name}=FILE"
+                );
+            };
+            files.push((name.clone(), bind.clone()));
+        }
+    }
+    for (k, (name, _)) in a.bind.iter().enumerate() {
+        if a.bind[..k].iter().any(|(n, _)| n == name) {
+            bail!("--bind names {name} twice");
+        }
+        if !files.iter().any(|(n, _)| n == name) {
+            bail!("--bind={name}: the expression has no file named {name} to bind");
+        }
+    }
+    Ok(Box::new(MathSpec { expr, names, files }))
+}
+
+/// Whether the formula `expr` names the input: math refuses it when it
+/// generates a cube without one. A formula that does not parse is
+/// refused as [`math`] refuses it.
+pub fn math_uses_input(expr: &str) -> Result<bool> {
+    Ok(Expr::parse(expr)?.names().iter().any(|n| n == "input"))
+}
+
+impl StepSpec for MathSpec {
+    fn start(&self, m: &Meta, dtype: Dtype) -> Result<Started> {
+        if !matches!(dtype, Dtype::F32 | Dtype::F64 | Dtype::C32 | Dtype::C64) {
+            bail!(
+                "math takes float, double or complex data, and this input is {}; run dd first",
+                dtype.name()
+            );
+        }
+        let nd = m.axes.len();
+        math::check_coords(&self.names, nd)?;
+        let mut readers = Vec::with_capacity(self.files.len());
+        for (name, bind) in &self.files {
+            let (r, fm, ftype, what) = match bind {
+                Bind::File(path) => {
+                    let r = crate::io::Reader::open(Some(path))?;
+                    let (fm, ftype) = (r.meta(), r.dtype());
+                    (
+                        BoundSrc::File(Box::new(r)),
+                        fm,
+                        ftype,
+                        path.display().to_string(),
+                    )
+                }
+                Bind::Source(st) => (
+                    BoundSrc::Source {
+                        source: st.take()?,
+                        files: st.files.clone(),
+                    },
+                    st.meta.clone(),
+                    st.dtype,
+                    "an array".to_string(),
+                ),
+            };
+            if !matches!(ftype, Dtype::F32 | Dtype::F64 | Dtype::C32 | Dtype::C64) {
+                bail!(
+                    "{name} ({what}) is {}, and a bound file must be float, double or complex",
+                    ftype.name()
+                );
+            }
+            for ax in 0..nd.max(fm.axes.len()) {
+                let (nf, ni) = (
+                    fm.axes.get(ax).map_or(1, |a| a.n),
+                    m.axes.get(ax).map_or(1, |a| a.n),
+                );
+                if nf != ni {
+                    bail!("{name} has n{}={nf}, the frame has {ni}", ax + 1);
+                }
+            }
+            readers.push(Bound {
+                name: name.clone(),
+                reader: r,
+                dtype: ftype,
+            });
+        }
+        let kinds: Vec<Kind> = self
+            .names
+            .iter()
+            .map(|n| match *n {
+                Name::Input => math::kind_of(dtype),
+                Name::Coord(_) => Kind::Real,
+                Name::File(j) => math::kind_of(readers[j].dtype),
+            })
+            .collect();
+        let prog = self.expr.program(&kinds)?;
+        // the input's precision counts whether the formula names it or not,
+        // as C's does
+        let double = std::iter::once(dtype)
+            .chain(readers.iter().map(|r| r.dtype))
+            .any(|t| matches!(t, Dtype::F64 | Dtype::C64));
+        let out = math::out_dtype(prog.kind(), double);
+        let math = Math::new(Eval::new(prog), self.names.clone(), &m.axes, out);
+        let total = m.counts().iter().product();
+        Ok(Started {
+            meta: m.clone(),
+            dtype: out,
+            run: Run::Trace(Box::new(MathRun {
+                state: Mutex::new(MathState {
+                    next: 0,
+                    done: 0,
+                    ended: false,
+                    readers,
+                    math,
+                }),
+                total,
+            })),
+        })
+    }
+}
+
+/// A file bound to a name of the formula, open, and its samples' type.
+struct Bound {
+    name: String,
+    reader: BoundSrc,
+    dtype: Dtype,
+}
+
+/// Where a math run is: the next trace expected, the samples done, the
+/// bound files read up to them (and whether they have been ended), and
+/// the formula with its registers.
+struct MathState {
+    next: usize,
+    done: usize,
+    ended: bool,
+    readers: Vec<Bound>,
+    math: Math,
+}
+
+struct MathRun {
+    state: Mutex<MathState>,
+    /// The samples of the frame.
+    total: usize,
+}
+
+impl TraceRun for MathRun {
+    /// The bound files, which no output may overwrite while they are read.
+    fn reads(&self) -> Vec<PathBuf> {
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .readers
+            .iter()
+            .flat_map(|b| b.reader.files())
+            .collect()
+    }
+
+    fn block(&self, first: usize, b: Block) -> Result<Block> {
+        let mut st = self
+            .state
+            .lock()
+            .map_err(|_| Error::new("an earlier block failed"))?;
+        if first != st.next {
+            bail!(
+                "math was handed trace {first} where it expected trace {}",
+                st.next
+            );
+        }
+        let n = b.len();
+        let mut files = Vec::with_capacity(st.readers.len());
+        for b in &mut st.readers {
+            files.push(Block::read(&mut b.reader, b.dtype, n).map_err(|e| {
+                if e.message() == "the input ended early" {
+                    Error::new(format!("{} ended early", b.name))
+                } else {
+                    e.from_step(&b.name)
+                }
+            })?);
+        }
+        let out = st.math.block(first, &b, &files);
+        let n1 = st.math.n1();
+        st.next += n.checked_div(n1).unwrap_or(0);
+        st.done += n;
+        if st.done == self.total && !st.ended {
+            st.ended = true;
+            for b in &mut st.readers {
+                b.reader.end().map_err(|e| e.from_step(&b.name))?;
+            }
+        }
+        Ok(out)
     }
 }
 
