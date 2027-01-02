@@ -1,10 +1,11 @@
 # Reproducible examples
 
-Updated 2026-12-18 22:33 MST
+Updated 2026-12-30 01:44 MST
 
 Each directory here is a flow that makes its own small synthetic
-data (all but one, `quarry_blast`, which reads a real record kept
-outside the repository), runs in a few seconds, and carries a `check.py` that holds its
+data (all but two, `quarry_blast` and `kylylahti_array`, which read
+real records kept outside the repository), runs in a few seconds, and
+carries a `check.py` that holds its
 outputs to a known answer: a recovered velocity, a peak frequency, a
 dip, a byte-identical round trip. A gate runs every one of them and
 requires each to pass its own check and to reproduce bit for bit
@@ -30,6 +31,7 @@ under `gb repro`.
 | [das_node_picks](das_node_picks/README.md) | P and S picks on a fibre down a hole and back up and on 3C nodes, each with the SNR around it and a class (good, nominal, bad) that says how far it can be trusted; detection taking the S for a weak P; the same flow on real records from a directory | bandpass, math, stalta, pickphase | side outputs read by later tasks, python actions writing trigger tables, csv tables and a png, `f.fetch` of real records when an environment variable is set |
 | [line_masw](line_masw/README.md) | a synthetic 2D line of shots and nodes from SEG-Y to a Vs section by roll-along MASW, held to the model's phase velocities and its time-averaged Vs, and on to an FWI start model and shots prepared for the misfit | rayleigh, convert, put, window, reverse, dispersion, cat, stack, pickpanel, jointvs, smooth, math, convolve, bandpass, mutter, scale, wavelet, grey, wiggle, graph | pipelines (a spread cut and transformed in one pipe), side outputs read by later tasks (`topout=`, `predout=`), python actions writing rsf files and drawing a png |
 | [quarry_blast](quarry_blast/README.md) | a real record: a catalogued quarry blast on 144 nodes, its loud windows, spectra, and first arrival against the catalogue; needs `GB_EXAMPLE_DATA` | taper, bandpass, envelope, segment, transp, winselect, psd, smooth, scale, window | `f.fetch` of a raw input outside the flow, side outputs, python actions drawing pngs |
+| [kylylahti_array](kylylahti_array/README.md) | a real array: two minutes of openly licensed ambient noise on 994 stations over a mine, on the map and in frequency, a vehicle followed along a road, the beam of the whole array, and one line correlated with its first station; needs `GB_EXAMPLE_DATA` | stack, segment, transp, psd, bandpass, envelope, smooth, scale, beamsteer, window, spray, correlate | `f.fetch` of a raw input outside the flow and of tables beside it, named results, a second input read through a parameter (`recs=`), python actions writing an rsf file and drawing pngs |
 
 Many of the flows have a python function as a task, the "python
 action" of the last column, which draws a figure or picks a curve;
@@ -151,7 +153,9 @@ An example on a real record is the exception: its `flow.py` fetches
 the record from a directory an environment variable names, and names
 that variable in a module-level `NEEDS_ENV`, so the gate skips it out
 loud where the variable is unset (`--require-data` fails it instead).
-The record stays out of the repository until it is published.
+The record stays out of the repository: until it is published
+(`quarry_blast`), or because the published files are large and the
+example's page says how to cut it from them (`kylylahti_array`).
 
 Run the gate on it with `--only NAME` before anything else. An
 example that needs a cluster, or more than a few seconds, is a case
