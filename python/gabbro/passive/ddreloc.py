@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
-# Updated December 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -65,6 +65,7 @@ from .. import ToolError, cliargs
 from ..io import rsf
 from ..io import store
 from . import hypocore as hc
+from . import vref
 from .hypoloc import data_type, getf, geti, input_paths, loc_par, refusals, typed
 
 PROG    = 'ddreloc'
@@ -159,6 +160,9 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
         model = hc.open_model(opt, typed, air)
         pk    = hc.read_picks(path(picks, 'picks'), model)
         tab   = hc.read_table(path(hypo, 'hypo'), 4, 'hypo=')
+        ## what the depths are counted from: the tables that say must agree, and the output says it (#713)
+        ref   = vref.gather([('ground', ground), ('ttp', ttp), ('tts', tts), ('hypo', hypo), ('pairhypo', pairhypo)],
+                            hc.fail)
         n_ev  = len(tab)
         if pk['iev'].max() >= n_ev:
             hc.fail(f'the picks name event {pk["iev"].max()}, beyond the {n_ev} of hypo=')
@@ -197,7 +201,8 @@ def run(picks, *, ttp=None, tts=None, vpvs=None, ground=None, hypo=None, maxsep=
         hc.finite_rows(row)
     line = cliargs.stamp_call(PROG, call, [picks])
     axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
-    keys = {'ddreloc_columns': 'x,y,depth,tau,active,ndt', 'ddreloc_rms': f'{dc["rms_dt"]:.6g}', 'ddreloc_pairs': str(prs['n_pairs'])}
+    keys = {'ddreloc_columns': 'x,y,depth,tau,active,ndt', 'ddreloc_rms': f'{dc["rms_dt"]:.6g}', 'ddreloc_pairs': str(prs['n_pairs']),
+            'vertical': 'depth', **vref.keys(ref)}
     if boot is not None:
         keys['ddreloc_boot'] = str(boot)
     n_off = int(dc['off'].sum())

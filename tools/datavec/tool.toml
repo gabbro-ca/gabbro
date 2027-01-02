@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
-# Updated December 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -218,7 +218,7 @@ doc  = "one plane of eik='s grid, 1 where a cell without a station may enter on 
 name = "recs"
 type = "string"
 file = "in"
-doc  = "the stations: n1 = 3 (x m, y m, elevation m, positive up) in the grid's frame, n2 = stations; must be given; vertical=elevation in its header says the third column is elevation (put vertical=elevation sets it), a table that says vertical=depth is refused, and one that says neither is taken for elevation, with one line on stderr"
+doc  = "the stations: n1 = 3 (x m, y m, elevation m, positive up) in the grid's frame, n2 = stations; must be given; vertical=elevation in its header says the third column is elevation (put vertical=elevation sets it), a table that says vertical=depth is refused, and one that says neither is taken for elevation, with one line on stderr; a vertical_from= it says must be ground, sealevel, ellipsoid or datum (the spec's \"Where a depth or an elevation is counted from\")"
 
 [[param]]
 name = "hv"

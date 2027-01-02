@@ -131,6 +131,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cf696716` (2027-01-01) Merge main into vertical-from: main at 5da64524 (#768); HISTORY keeps both sides
+- `040af194` (2027-01-01) Merge main into vertical-from: main at 68ea9e53 (#750); HISTORY keeps both sides
+- `bab916079` (2027-01-01) location: a table says what its depth or elevation is counted from, and two inputs that say different things are refused
 - `de3dfa16` (2027-01-01) Merge geometry-datum: geometry: a change of datum takes the most accurate transformation for the positions, says which, and is refused where its grid is missing (#768)
 - `0818acb5` (2027-01-01) Merge main into geometry-datum: main at 68ea9e53 (#750); HISTORY keeps both sides
 - `67ea57446` (2027-01-01) geometry: a change of datum takes the most accurate transformation for the positions, says which, and is refused where its grid is missing

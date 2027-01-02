@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
-# Updated December 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -131,7 +131,7 @@ refuses = true
 name = "stations"
 type = "string"
 file = "in"
-doc  = "the station coordinates: float or double, n1 = 3 (x, y, depth in metres, positive down), n2 = stations; must be given; vertical=depth in its header says the third column is depth (put vertical=depth sets it), a table that says vertical=elevation is refused, and one that says neither is taken for depth, with one line on stderr"
+doc  = "the station coordinates: float or double, n1 = 3 (x, y, depth in metres, positive down), n2 = stations; must be given; vertical=depth in its header says the third column is depth (put vertical=depth sets it), a table that says vertical=elevation is refused, and one that says neither is taken for depth, with one line on stderr; vertical_from= says what the depths are counted from (ground, sealevel, ellipsoid, or datum with vertical_datum= in m above sea level), and one that differs from the cube's is refused, the one either says riding on the fields (the spec's \"Where a depth or an elevation is counted from\")"
 
 [[param]]
 name    = "air"

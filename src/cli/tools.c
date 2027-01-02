@@ -1117,7 +1117,10 @@ static const gb_param params_datavec[] = {
       "vertical=elevation in its header says the third column is "
       "elevation (put vertical=elevation sets it), a table that "
       "says vertical=depth is refused, and one that says neither is "
-      "taken for elevation, with one line on stderr", NULL, "in" },
+      "taken for elevation, with one line on stderr; a "
+      "vertical_from= it says must be ground, sealevel, ellipsoid "
+      "or datum (the spec's \"Where a depth or an elevation is "
+      "counted from\")", NULL, "in" },
     { "hv",       "string", NULL,
       "per station, in recs='s order: n1 = 2 (site peak Hz, nan "
       "where none; 1 inside the reference set, 0 outside); no H/V "
@@ -1343,7 +1346,11 @@ static const gb_param params_ddreloc[] = {
       "y, depth in m, origin shift in s), one column per event, as "
       "hypoloc writes; must be given; an event off the grid of the "
       "fields, or over a column of ground= with no ground, is left "
-      "out, written as given and counted on stderr", NULL, "in" },
+      "out, written as given and counted on stderr; a "
+      "vertical_from= it, pairhypo=, ttp=, tts= or ground= says "
+      "must agree with the others that say one, and rides on the "
+      "output beside vertical=depth (the spec's \"Where a depth or "
+      "an elevation is counted from\")", NULL, "in" },
     { "maxsep",   "float",  "2000",
       "a neighbour farther than this is not paired, m", NULL, NULL },
     { "maxngh",   "int",    "10",
@@ -3626,7 +3633,10 @@ static const gb_param params_hypoloc[] = {
       "decide the type, n1 at least 3 (x, y, depth in metres), one "
       "column per event, or one column for every event, said in one "
       "line; each on the grid of ttp= or above it and over a column "
-      "with ground; must be given", NULL, "in" },
+      "with ground; must be given; a vertical_from= it, ttp=, tts= "
+      "or ground= says must agree with the others that say one, and "
+      "rides on the output beside vertical=depth (the spec's \"Where "
+      "a depth or an elevation is counted from\")", NULL, "in" },
     { "zstarts",  "string", "none",
       "a comma list of start depths in metres, none below the last "
       "depth node of ttp=; each event keeps the converged start of "
@@ -8186,7 +8196,12 @@ static const gb_param params_ttfield[] = {
       "given; vertical=depth in its header says the third column is "
       "depth (put vertical=depth sets it), a table that says "
       "vertical=elevation is refused, and one that says neither is "
-      "taken for depth, with one line on stderr", NULL, "in" },
+      "taken for depth, with one line on stderr; vertical_from= "
+      "says what the depths are counted from (ground, sealevel, "
+      "ellipsoid, or datum with vertical_datum= in m above sea "
+      "level), and one that differs from the cube's is refused, the "
+      "one either says riding on the fields (the spec's \"Where a "
+      "depth or an elevation is counted from\")", NULL, "in" },
     { "air",      "float",  "0",
       "a node whose velocity is at most this, or not finite, is "
       "air, m/s", NULL, NULL },

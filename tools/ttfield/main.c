@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, November 2026.
- * Updated December 2026.
+ * Updated January 2027.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -43,6 +43,62 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "ttfield: %s\n", msg);
     return 1;
+}
+
+/* what a table's depth or elevation is counted from, the key
+ * vertical_from beside vertical (docs/specs/earthquake-location-v1.md
+ * sect. 2, issue #713, ruled 2026-12-28): from is NULL where the table
+ * says nothing, and datum the level's height above sea level where from
+ * is "datum". */
+typedef struct {
+    const char *from;
+    double      datum;
+} vref;
+
+#define VREF_DOC "the section \"Where a depth or an elevation is counted from\" of " \
+                 "docs/specs/earthquake-location-v1.md"
+
+static const char *vref_words(const vref *r, char *buf, size_t cap)
+{
+    char num[GB_NUM_MAX];
+
+    if (strcmp(r->from, "ground") == 0)    return "from the ground surface";
+    if (strcmp(r->from, "sealevel") == 0)  return "from sea level";
+    if (strcmp(r->from, "ellipsoid") == 0) return "from the ellipsoid";
+    if (gb_fmt_double(num, sizeof num, r->datum) < 0) snprintf(num, sizeof num, "?");
+    snprintf(buf, cap, "from a datum %s m above sea level", num);
+    return buf;
+}
+
+/* the reference what (stations= or the cube) says into r; 1 refused,
+ * its line written */
+static int vref_read(const gb_file *f, const char *what, vref *r)
+{
+    const char *v = NULL;
+
+    r->from  = NULL;
+    r->datum = 0.0;
+    if (!gb_get_string(f, "vertical_from", &v) || v[0] == '\0') return 0;
+    if (strcmp(v, "ground") != 0 && strcmp(v, "sealevel") != 0 && strcmp(v, "ellipsoid") != 0 &&
+        strcmp(v, "datum") != 0) {
+        fprintf(stderr, "ttfield: %s says vertical_from=\"%s\", which is none of \"ground\" (the ground surface at "
+                "each point), \"sealevel\" (mean sea level), \"ellipsoid\" (the ellipsoid of the horizontal "
+                "datum) and \"datum\" (a level vertical_datum metres above sea level) (" VREF_DOC ")\n", what, v);
+        return 1;
+    }
+    r->from = v;
+    if (strcmp(v, "datum") == 0 && (!gb_get_float(f, "vertical_datum", &r->datum) || !isfinite(r->datum))) {
+        fprintf(stderr, "ttfield: %s says vertical_from=\"datum\" and gives no finite vertical_datum, the datum's "
+                "height in metres above sea level (" VREF_DOC ")\n", what);
+        return 1;
+    }
+    return 0;
+}
+
+/* whether two references that both say something differ */
+static int vref_differ(const vref *a, const vref *b)
+{
+    return strcmp(a->from, b->from) != 0 || (strcmp(a->from, "datum") == 0 && a->datum != b->datum);
 }
 
 /* coordinate k of stations= held as float (f) or as double (d), the
@@ -322,6 +378,7 @@ int gb_tool_ttfield(int argc, char **argv)
     tf_grid        g;
     tf_par         p;
     gb_axis        ax[3];
+    vref           vsta = { NULL, 0.0 }, vcube = { NULL, 0.0 }, vsaid = { NULL, 0.0 };
     const char    *spath;
     double         air, t0, box = 0.0;
     int64_t        n, q, nfill_all = 0, nout, budget, shared, per, nb1 = 0, nb2 = 0;
@@ -472,6 +529,26 @@ int gb_tool_ttfield(int argc, char **argv)
             goto done;
         }
     }
+    /* what the stations' depths and the cube's depth axis are counted
+     * from: two that say different things are refused, naming both, and
+     * the one said rides on the fields for hypoloc and ddreloc (issue
+     * #713, ruled 2026-12-28) */
+    if (vref_read(sf, "stations=", &vsta) || vref_read(in, "the cube", &vcube)) { rc = 1; goto done; }
+    if (vsta.from != NULL && vcube.from != NULL && vref_differ(&vsta, &vcube)) {
+        char b1[GB_NUM_MAX + 64], b2[GB_NUM_MAX + 64], num[GB_NUM_MAX] = "";
+
+        if (strcmp(vcube.from, "datum") == 0 && gb_fmt_double(num, sizeof num, vcube.datum) < 0)
+            snprintf(num, sizeof num, "?");
+        fprintf(stderr, "ttfield: stations= counts its depths %s (vertical_from=\"%s\") and the cube its depth "
+                "axis %s (vertical_from=\"%s\"), so the stations would be placed in the cube off by the "
+                "difference; shift the depths of stations= to the cube's reference and set its key with gb put "
+                "vertical_from=%s%s%s (" VREF_DOC ")\n",
+                vref_words(&vsta, b1, sizeof b1), vsta.from, vref_words(&vcube, b2, sizeof b2), vcube.from,
+                vcube.from, num[0] != '\0' ? " vertical_datum=" : "", num);
+        rc = 1;
+        goto done;
+    }
+    vsaid = vsta.from != NULL ? vsta : vcube;
     nsta = (int)(gb_size(sf) / 3);
     if (gb_real_kind(sf) == GB_REAL_DOUBLE) dsta = malloc((size_t)nsta * 3 * sizeof *dsta);
     else                                    sta  = malloc((size_t)nsta * 3 * sizeof *sta);
@@ -588,7 +665,10 @@ int gb_tool_ttfield(int argc, char **argv)
         }
         oa.n = nsta; oa.d = 1.0; oa.o = 0.0; oa.label = "Station"; oa.unit = NULL;
         if (gb_axis_set(out, 4, oa, &e) != 0 ||
-            gb_put_string(out, "ttfield_unit", "s", &e) != 0) {
+            gb_put_string(out, "ttfield_unit", "s", &e) != 0 ||
+            (vsaid.from != NULL && gb_put_string(out, "vertical_from", vsaid.from, &e) != 0) ||
+            (vsaid.from != NULL && strcmp(vsaid.from, "datum") == 0 &&
+             gb_put_float(out, "vertical_datum", vsaid.datum, &e) != 0)) {
             rc = gbcli_fail("ttfield", &e);
             goto done;
         }
