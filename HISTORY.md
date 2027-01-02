@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `040af194` (2027-01-01) Merge main into vertical-from: main at 68ea9e53 (#750); HISTORY keeps both sides
 - `bab916079` (2027-01-01) location: a table says what its depth or elevation is counted from, and two inputs that say different things are refused
 - `218ae12f` (2027-01-01) Merge kylylahti-examples: examples: the Kylylahti array, two minutes of openly licensed ambient noise on 994 stations over a mine (#750)
 - `e22a6f9d` (2027-01-01) Merge main into kylylahti-examples: main at d31c4f8b (#748, #749); HISTORY keeps both sides
