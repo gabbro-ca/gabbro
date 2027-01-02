@@ -133,6 +133,9 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `040af194` (2027-01-01) Merge main into vertical-from: main at 68ea9e53 (#750); HISTORY keeps both sides
 - `bab916079` (2027-01-01) location: a table says what its depth or elevation is counted from, and two inputs that say different things are refused
+- `de3dfa16` (2027-01-01) Merge geometry-datum: geometry: a change of datum takes the most accurate transformation for the positions, says which, and is refused where its grid is missing (#768)
+- `0818acb5` (2027-01-01) Merge main into geometry-datum: main at 68ea9e53 (#750); HISTORY keeps both sides
+- `67ea57446` (2027-01-01) geometry: a change of datum takes the most accurate transformation for the positions, says which, and is refused where its grid is missing
 - `218ae12f` (2027-01-01) Merge kylylahti-examples: examples: the Kylylahti array, two minutes of openly licensed ambient noise on 994 stations over a mine (#750)
 - `e22a6f9d` (2027-01-01) Merge main into kylylahti-examples: main at d31c4f8b (#748, #749); HISTORY keeps both sides
 - `d54f5e67` (2027-01-01) Merge mat5-reader: gabbro.io.mat5 reads MATLAB level 5 MAT-files from python: numbers, logicals, text, cell arrays and structs (#749)

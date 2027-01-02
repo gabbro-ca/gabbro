@@ -17111,6 +17111,71 @@ def test_geometry(build, work):
         check('geometry G4 a geographic system to measure in is refused, naming the manual section',
               pr.returncode == 1 and 'is geographic, in degrees' in pr.stderr
               and 'Coordinates in another reference system' in pr.stderr, pr.stderr)
+        geometry_datums(build, work)
+
+
+def geometry_datums(build, work):
+    '''G5 and G6, issue #712: a change of datum takes the most accurate
+    transformation for the positions' extent, and the output says which
+    and how accurate it is, or the run is refused naming the grid it lacks'''
+    import pyproj
+    from pyproj import CRS, network
+    from pyproj.aoi import AreaOfInterest
+    from pyproj.transformer import TransformerGroup
+    from gabbro import ToolError, geometry
+
+    ## G5: Tokyo to WGS 84 / UTM 54N over Tokyo has three transformations, the best (9 m) a Helmert with no grid,
+    ## so every installation takes it; the second (13 m) puts the stations metres away
+    tk = work / 'gm_tokyo.csv'
+    tk.write_text('name,lon,lat,z\n1,139.70,35.68,40\n2,139.75,35.69,20\n')
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        tg = TransformerGroup(CRS.from_epsg(4301), CRS.from_epsg(32654), always_xy=True,
+                              area_of_interest=AreaOfInterest(139.70, 35.68, 139.75, 35.69))
+    pr  = run(build, 'geometry', 'epsg=4301', 'to=32654', tk, out=work / 'gm_tokyo.rsf')
+    got = rsf.RsfFile(work / 'gm_tokyo.rsf') if pr.returncode == 0 else None
+    t0, t1 = tg.transformers[0], tg.transformers[1]
+    want = np.array(t0.transform([139.70, 139.75], [35.68, 35.69]))
+    other = np.array(t1.transform([139.70, 139.75], [35.68, 35.69]))
+    xy   = read_output(work / 'gm_tokyo.rsf').astype('=f8')[:, :2].T if got is not None else None
+    check('geometry G5 a pair of datums with three transformations takes the most accurate for the positions, and '
+          'the output and stderr name it and its accuracy',
+          got is not None and len(tg.transformers) >= 3 and 'Tokyo to WGS 84' in t0.description
+          and got.header.get('transformation', '').strip('"') == t0.description
+          and float(got.header.get('transformation_accuracy', 'nan')) == t0.accuracy
+          and f'by "{t0.description}", accurate to {t0.accuracy:g} m' in pr.stderr
+          and np.allclose(xy, want, atol=1e-3) and np.abs(other - want).max() > 1.0, pr.stderr)
+
+    ## G6: Old Hawaiian to WGS 84 / UTM 5N is most accurate (2 m) through the grid us_noaa_hawaii.tif; with PROJ
+    ## given no grid and no network the run is refused, naming the grid and the way to fetch it, and writes nothing
+    bare = work / 'gm_proj'
+    (bare / 'data').mkdir(parents=True, exist_ok=True)
+    (bare / 'user').mkdir(exist_ok=True)
+    shutil.copy(Path(pyproj.datadir.get_data_dir()) / 'proj.db', bare / 'data')
+    ok = work / 'gm_hawaii.csv'
+    ok.write_text('name,x,y,z\nA,-155.28560,19.40990,1100\nB,-155.25000,19.41400,1100\n')
+    old = (pyproj.datadir.get_data_dir(), os.environ.get('PROJ_USER_WRITABLE_DIRECTORY'), network.is_network_enabled())
+    os.environ['PROJ_USER_WRITABLE_DIRECTORY'] = str(bare / 'user')
+    network.set_network_enabled(False)
+    pyproj.datadir.set_data_dir(str(bare / 'data'))
+    try:
+        geometry.run(str(ok), epsg=4135, to=32605)
+        msg = None
+    except ToolError as e:
+        msg = str(e)
+    finally:
+        pyproj.datadir.set_data_dir(old[0])
+        network.set_network_enabled(old[2])
+        if old[1] is None:
+            os.environ.pop('PROJ_USER_WRITABLE_DIRECTORY', None)
+        else:
+            os.environ['PROJ_USER_WRITABLE_DIRECTORY'] = old[1]
+    check('geometry G6 a most accurate transformation whose grid is missing is refused, naming the grid, the '
+          'transformation it would take instead, how to fetch the grid, and the manual section',
+          msg is not None and '"Old Hawaiian to WGS 84 (8) + UTM zone 5N" (accurate to 2 m)' in msg
+          and 'needs the grid us_noaa_hawaii.tif' in msg and 'Old Hawaiian to WGS 84 (3)' in msg
+          and 'pyproj sync --file us_noaa_hawaii.tif' in msg and 'PROJ_NETWORK=ON' in msg
+          and 'Coordinates in another reference system' in msg, msg or 'ran')
 
 def test_ftan(build, work):
     o1, dt, n1 = -16.0, 0.01, 3201

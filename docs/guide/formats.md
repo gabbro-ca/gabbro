@@ -1,6 +1,6 @@
 # Formats: what is read and written, and bringing in data of our own
 
-Updated 2026-12-30 01:18 MST
+Updated 2027-01-01 13:50 MST
 
 This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
@@ -416,6 +416,33 @@ spreadsheet's metadata; epsg.io finds one by name or by place, and the
 UTM zone of a longitude $\lambda$ (degrees east) is
 $\lfloor (\lambda + 180) / 6 \rfloor + 1$, EPSG 326 followed by the
 zone in two digits north of the equator and 327 south of it.
+
+Where `epsg=` and `to=` are on different datums (Old Hawaiian and
+WGS 84, NAD27 and NAD83), going from one to the other is a
+transformation, and PROJ often knows several for a pair, each of a
+stated accuracy and some only through a grid of corrections that is
+installed apart from pyproj. `gbgeometry` takes one transformation
+for every position, stations and sources alike: the most accurate
+PROJ knows for the extent of the two tables. It writes its name and
+its accuracy in metres (`"unknown"` where PROJ states none) as
+`transformation` and `transformation_accuracy` in every output's
+header, and says them in one line on stderr. A projection on one
+datum, 4326 into a WGS 84 UTM zone, is a transformation of accuracy
+0.
+
+When that transformation needs a grid PROJ does not have, the run is
+refused and the line names the grid. The same command would
+otherwise give positions metres apart on two machines, one with the
+grid and one without: 9.5 m apart for two stations on Kilauea in Old
+Hawaiian, taken through a transformation accurate to 2 m on one and
+to 38 m on the other.
+Fetch the grid once, or let PROJ fetch what it needs as it goes, and
+run again:
+
+```sh
+pyproj sync --file us_noaa_hawaii.tif
+PROJ_NETWORK=ON gbgeometry epsg=4135 to=32605 nodes.csv nodes.rsf
+```
 
 ## The same read inside a flow
 
