@@ -131,6 +131,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a32916eb` (2027-01-01) Merge vertical-from: location: a table says what its depth or elevation is counted from, and two inputs that say different things are refused (#769)
 - `cf696716` (2027-01-01) Merge main into vertical-from: main at 5da64524 (#768); HISTORY keeps both sides
 - `040af194` (2027-01-01) Merge main into vertical-from: main at 68ea9e53 (#750); HISTORY keeps both sides
 - `bab916079` (2027-01-01) location: a table says what its depth or elevation is counted from, and two inputs that say different things are refused
