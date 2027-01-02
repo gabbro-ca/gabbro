@@ -19,7 +19,9 @@ RUST = os.environ.get('GB_RUST', os.path.join(os.path.dirname(os.path.realpath(_
                                               '..', 'target', 'release', 'gb'))
 C = os.environ.get('GB_C', 'gb-c')
 
-PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope', 'filter', 'mutter', 'slant', 'nmo', 'inmo', 'velan', 'pwd', 'pwsmooth', 'winselect', 'psd', 'fft3', 'dd', 'dispersion', 'beamsteer', 'eventmask', 'deburst', 'detrend', 'correlate', 'convolve', 'timeshift', 'matchfilter', 'firstmotion', 'zerocross'}
+PORTED = {'window', 'smooth', 'fft1', 'bandpass', 'transp', 'clip', 'cut', 'pad', 'spray', 'stack', 'quantile', 'histogram', 'rotate', 'resamp', 'threshold', 'scale', 'gain', 'mask', 'reverse', 'noise', 'sort', 'segment', 'dix', 'taper', 'agc', 'stretch', 'deco', 'dip', 'cp', 'put', 'spike', 'wavelet', 'disfil', 'attr', 'in', 'envelope', 'filter', 'mutter', 'slant', 'nmo', 'inmo', 'velan', 'pwd', 'pwsmooth', 'winselect', 'psd', 'fft3', 'dd', 'dispersion', 'beamsteer', 'eventmask', 'deburst', 'detrend', 'correlate', 'convolve', 'timeshift', 'matchfilter', 'firstmotion', 'zerocross', 'math', 'add'}
+## a C tool the port names another way
+TOOL_NAMES = {'add': 'combine'}
 ## C bools that are flags in the rust cli: (tool, key) -> flag when true,
 ## or None for a bool on by default, whose flag is --no-<key> when false
 FLAGS = {
@@ -58,8 +60,12 @@ NEXT_WORD = {('firstmotion', 'up')}
 ## the tools that write a report, not RSF: every positional is an input,
 ## the file named as the output again among them included
 REPORTS = {'disfil', 'attr', 'in'}
+## the tools whose positionals are all inputs, the output named by -o or
+## out= or going to stdout: the file named as the output again among them
+## included, so the port refuses it
+ALL_INPUTS = {'add'}
 ## the tools that read two positional inputs ahead of the output
-INPUTS = {'correlate': 2, 'convolve': 2}
+INPUTS = {'correlate': 2, 'convolve': 2, 'add': 64}
 TRUE = {'y', 'yes', 'true', '1'}
 KEY = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)=(.*)$', re.S)
 ## C's per-axis keys (n1=, rect2=): rust takes the axis in the value
@@ -68,11 +74,22 @@ AXIS_KEYS = {'window': re.compile(r'^(n|f|j|min|max)([1-9])$'), 'smooth': re.com
              'pad': re.compile(r'^(beg(?=[1-9]$)|end(?=[1-9]$)|n(?=[1-9]out$))([1-9])(?:out)?$'),
              'rotate': re.compile(r'^(rot)([1-9])$'),
              'taper': re.compile(r'^(len)([1-9])$'), 'agc': re.compile(r'^(rect)([1-9])$'),
-             'spike': re.compile(r'^(n|d|o|label|unit|k)([1-9])$')}
+             'spike': re.compile(r'^(n|d|o|label|unit|k)([1-9])$'),
+             'math': re.compile(r'^(n|d|o|label|unit)([1-9])$')}
+## the tools whose other keys name files (C's open params): the keys they
+## declare, and any other key=file is --bind=key=file in rust
+BINDS = {'math': {'result', 'expr'}}
 
 
 def translate(tool, args):
     out = []
+    ## the names an expression uses, for a tool of BINDS
+    names = set()
+    if tool in BINDS:
+        for a in args:
+            m = KEY.match(a)
+            if m and m.group(1) in BINDS[tool]:
+                names |= set(re.findall(r'[A-Za-z_][A-Za-z0-9_]*', m.group(2)))
     for a in args:
         m = KEY.match(a)
         if not m:
@@ -101,6 +118,12 @@ def translate(tool, args):
         elif tool in AXIS_KEYS and AXIS_KEYS[tool].match(key):
             name, ax = AXIS_KEYS[tool].match(key).groups()
             out.append(f'--{name}={ax}={val}')
+            ## C binds any name of the expression to the key's value, one
+            ## it declares too: label1=y.rsf with result=input+label1
+            if tool in BINDS and key in names:
+                out.append(f'--bind={key}={val}')
+        elif tool in BINDS and key not in BINDS[tool]:
+            out.append(f'--bind={key}={val}')
         else:
             out.append(f'--{key}={val}')
     return out
@@ -191,7 +214,7 @@ def main():
             os.execv(C, [C] + argv)
         ## the C tools write RSF to any name and any pipe, and the ones
         ## downstream read nothing else
-        args = translate(tool, files_by_name(side_joined(tool, argv[1:]), tool in REPORTS))
+        args = translate(tool, files_by_name(side_joined(tool, argv[1:]), tool in REPORTS | ALL_INPUTS))
         ## the rust gb reads no GB_DATAPATH, so the C tools' rule is made
         ## here: a named output splits under it, and a pipe stays packed
         root = os.environ.get('GB_DATAPATH')
@@ -199,7 +222,7 @@ def main():
         laid = any(a.startswith('--rsf-') for a in args)
         if root and not packed and not laid and named_output(args, INPUTS.get(tool, 1)):
             args.append(f'--rsf-absdatapath={root}')
-        os.execv(RUST, [RUST, tool] + args + ['--format=rsf'])
+        os.execv(RUST, [RUST, TOOL_NAMES.get(tool, tool)] + args + ['--format=rsf'])
     os.execv(C, [C] + argv)
 
 

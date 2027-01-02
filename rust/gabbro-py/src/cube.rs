@@ -11,11 +11,13 @@ use std::path::{Path, PathBuf};
 use gabbro_core::io::rsf::{free_keys, is_reserved};
 use gabbro_core::io::zarr::{attribute_json, chunk_shape, meta_of_json};
 use gabbro_core::meta::history_line_ok;
+use gabbro_core::pipeline::Pipeline;
+use gabbro_core::pipeline::steps::{self, Bind, MathArgs, Streamed};
 use gabbro_core::{Axis, Kv, Meta, Value};
 use numpy::{PyArray1, PyUntypedArray};
 use pyo3::exceptions::{PyImportError, PyTypeError, PyUserWarning, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple, PyType};
+use pyo3::types::{PyBool, PyComplex, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple, PyType};
 
 use crate::io::{dtype_from, open, write_rsf};
 use crate::{counts_of_shape, err};
@@ -625,6 +627,271 @@ impl Cube {
         )
     }
 
+    /// Above numpy's arrays, so `ndarray + cube` is the cube's `__radd__`
+    /// (a new cube) rather than numpy's sum of two arrays.
+    #[classattr]
+    fn __array_priority__() -> f64 {
+        20.0
+    }
+
+    /// cube + other: see [`binop`].
+    fn __add__<'py>(
+        slf: &Bound<'py, Self>,
+        other: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        binop(slf, other, '+', false)
+    }
+
+    /// other + cube: see [`binop`].
+    fn __radd__<'py>(
+        slf: &Bound<'py, Self>,
+        other: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        binop(slf, other, '+', true)
+    }
+
+    /// cube - other: see [`binop`].
+    fn __sub__<'py>(
+        slf: &Bound<'py, Self>,
+        other: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        binop(slf, other, '-', false)
+    }
+
+    /// other - cube: see [`binop`].
+    fn __rsub__<'py>(
+        slf: &Bound<'py, Self>,
+        other: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        binop(slf, other, '-', true)
+    }
+
+    /// cube * other: see [`binop`].
+    fn __mul__<'py>(
+        slf: &Bound<'py, Self>,
+        other: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        binop(slf, other, '*', false)
+    }
+
+    /// other * cube: see [`binop`].
+    fn __rmul__<'py>(
+        slf: &Bound<'py, Self>,
+        other: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        binop(slf, other, '*', true)
+    }
+
+    /// cube / other: see [`binop`].
+    fn __truediv__<'py>(
+        slf: &Bound<'py, Self>,
+        other: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        binop(slf, other, '/', false)
+    }
+
+    /// other / cube: see [`binop`].
+    fn __rtruediv__<'py>(
+        slf: &Bound<'py, Self>,
+        other: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        binop(slf, other, '/', true)
+    }
+
+    /// cube ** other: see [`binop`].
+    fn __pow__<'py>(
+        slf: &Bound<'py, Self>,
+        other: &Bound<'py, PyAny>,
+        modulo: Option<&Bound<'py, PyAny>>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        if modulo.is_some() {
+            return Ok(slf.py().NotImplemented().into_bound(slf.py()));
+        }
+        binop(slf, other, '^', false)
+    }
+
+    /// other ** cube: see [`binop`].
+    fn __rpow__<'py>(
+        slf: &Bound<'py, Self>,
+        other: &Bound<'py, PyAny>,
+        modulo: Option<&Bound<'py, PyAny>>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        if modulo.is_some() {
+            return Ok(slf.py().NotImplemented().into_bound(slf.py()));
+        }
+        binop(slf, other, '^', true)
+    }
+
+    /// -cube: each sample negated, through `math --result=-input`.
+    fn __neg__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "-input")
+    }
+
+    /// abs(cube): [`Cube.abs`].
+    fn __abs__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "abs(input)")
+    }
+
+    /// abs() -> Cube
+    ///
+    /// A new cube of the modulus of each sample, real for a complex cube (also `abs(cube)`): `math --result=abs(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn abs<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "abs(input)")
+    }
+
+    /// re() -> Cube
+    ///
+    /// A new cube of the real part of each sample, the sample itself for a real cube: `math --result=re(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn re<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "re(input)")
+    }
+
+    /// im() -> Cube
+    ///
+    /// A new cube of the imaginary part of each sample, zero for a real cube: `math --result=im(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn im<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "im(input)")
+    }
+
+    /// arg() -> Cube
+    ///
+    /// A new cube of the angle of each sample in `[-pi, pi]`, real; 0 or pi for a real cube: `math --result=arg(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn arg<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "arg(input)")
+    }
+
+    /// conj() -> Cube
+    ///
+    /// A new cube of the conjugate of each sample, the sample itself for a real cube: `math --result=conj(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn conj<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "conj(input)")
+    }
+
+    /// sqrt() -> Cube
+    ///
+    /// A new cube of the square root of each sample, the principal one for a complex cube (NaN for a negative real sample): `math --result=sqrt(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn sqrt<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "sqrt(input)")
+    }
+
+    /// exp() -> Cube
+    ///
+    /// A new cube of e to the power of each sample: `math --result=exp(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn exp<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "exp(input)")
+    }
+
+    /// log() -> Cube
+    ///
+    /// A new cube of the natural log of each sample, the principal one for a complex cube (NaN for a negative real sample): `math --result=log(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn log<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "log(input)")
+    }
+
+    /// log10() -> Cube
+    ///
+    /// A new cube of the base-10 log of each sample, the principal one for a complex cube: `math --result=log10(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn log10<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "log10(input)")
+    }
+
+    /// sin() -> Cube
+    ///
+    /// A new cube of the sine of each sample: `math --result=sin(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn sin<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "sin(input)")
+    }
+
+    /// cos() -> Cube
+    ///
+    /// A new cube of the cosine of each sample: `math --result=cos(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn cos<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "cos(input)")
+    }
+
+    /// tan() -> Cube
+    ///
+    /// A new cube of the tangent of each sample: `math --result=tan(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn tan<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "tan(input)")
+    }
+
+    /// asin() -> Cube
+    ///
+    /// A new cube of the arcsine of each sample, the principal one for a complex cube: `math --result=asin(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn asin<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "asin(input)")
+    }
+
+    /// acos() -> Cube
+    ///
+    /// A new cube of the arccosine of each sample, the principal one for a complex cube: `math --result=acos(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn acos<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "acos(input)")
+    }
+
+    /// atan() -> Cube
+    ///
+    /// A new cube of the arctangent of each sample, the principal one for a complex cube: `math --result=atan(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn atan<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "atan(input)")
+    }
+
+    /// sinh() -> Cube
+    ///
+    /// A new cube of the hyperbolic sine of each sample: `math --result=sinh(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn sinh<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "sinh(input)")
+    }
+
+    /// cosh() -> Cube
+    ///
+    /// A new cube of the hyperbolic cosine of each sample: `math --result=cosh(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn cosh<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "cosh(input)")
+    }
+
+    /// tanh() -> Cube
+    ///
+    /// A new cube of the hyperbolic tangent of each sample: `math --result=tanh(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn tanh<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "tanh(input)")
+    }
+
+    /// floor() -> Cube
+    ///
+    /// A new cube of the largest integer not above each sample; a complex cube is refused: `math --result=floor(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn floor<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "floor(input)")
+    }
+
+    /// ceil() -> Cube
+    ///
+    /// A new cube of the smallest integer not below each sample; a complex cube is refused: `math --result=ceil(input)`, in double,
+    /// rounded once to the cube's precision.
+    fn ceil<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        math_of(slf, "ceil(input)")
+    }
+
     /// The cube as pickle and copy rebuild it: the constructor's
     /// arguments, then the names of the keys that are bare tokens, which
     /// the `keys` dict holds as str like any text (None when there are
@@ -658,6 +925,158 @@ impl Cube {
             }
         }
     }
+}
+
+/// Whether a cube's samples are single precision (float32 or complex64).
+fn single_of(data: &Bound<'_, PyAny>) -> PyResult<bool> {
+    let dt = data.getattr("dtype")?.str()?.to_string();
+    Ok(dt == "float32" || dt == "complex64")
+}
+
+/// `cube op other` (or `other op cube`, `reflected`) through `gb math`,
+/// as a new cube with the cube's header, each operation in double and
+/// rounded once to the output (the cube operators). A real number is
+/// written into the expression. Anything else is a cube over the cube's
+/// axes, taken lazily: another cube as it is, or any array with a shape
+/// and a dtype (numpy, a zarr array, dask), streamed beside the cube a
+/// slab at a time, never loaded whole. A numpy array (or a complex
+/// number) broadcasts to the cube's shape as numpy would, and an int or
+/// bool array is read as float of the cube's precision. What is no array
+/// of numbers gives NotImplemented, so Python raises its TypeError. A
+/// Python number that is no literal (complex, inf, nan) takes the cube's
+/// precision, as numpy's rule for Python scalars has it.
+fn binop<'py>(
+    slf: &Bound<'py, Cube>,
+    other: &Bound<'py, PyAny>,
+    op: char,
+    reflected: bool,
+) -> PyResult<Bound<'py, PyAny>> {
+    let py = slf.py();
+    let order = |b: &str| {
+        if reflected {
+            format!("{b}{op}input")
+        } else {
+            format!("input{op}{b}")
+        }
+    };
+    if (other.is_instance_of::<PyInt>() || other.is_instance_of::<PyFloat>())
+        && !other.is_instance_of::<PyBool>()
+        && let Ok(v) = other.extract::<f64>()
+        && v.is_finite()
+    {
+        // the shortest token that reads back as v
+        return math_of(slf, &order(&format!("({v:?})")));
+    }
+    let np = py.import("numpy")?;
+    let (cube_data, cube_meta) = {
+        let c = slf.borrow();
+        (c.data.bind(py).clone(), c.meta.clone())
+    };
+    let (mut data, meta) = match other.cast::<Cube>() {
+        Ok(o) => {
+            let o = o.borrow();
+            (o.data.bind(py).clone(), o.meta.clone())
+        }
+        Err(_) => {
+            let arraylike = other.hasattr("shape")? && other.hasattr("dtype")?;
+            let data = if arraylike {
+                other.clone()
+            } else if other.is_instance_of::<PyComplex>()
+                || (other.is_instance_of::<PyFloat>() && !other.is_instance_of::<PyBool>())
+            {
+                // a Python number takes the cube's precision, as numpy gives
+                // it (NEP 50): a float cube times 1j is complex64
+                let complex = other.is_instance_of::<PyComplex>();
+                let dt = match (complex, single_of(&cube_data)?) {
+                    (true, true) => "complex64",
+                    (true, false) => "complex128",
+                    (false, true) => "float32",
+                    (false, false) => "float64",
+                };
+                np.call_method1("asarray", (other, dt))?
+            } else {
+                match np.call_method1("asarray", (other,)) {
+                    Ok(a) => a,
+                    Err(_) => return Ok(py.NotImplemented().into_bound(py)),
+                }
+            };
+            (data, cube_meta.clone())
+        }
+    };
+    let kind: String = np
+        .call_method1("dtype", (data.getattr("dtype")?,))?
+        .getattr("kind")?
+        .extract()?;
+    if !"biufc".contains(kind.as_str()) || kind.is_empty() {
+        return Ok(py.NotImplemented().into_bound(py));
+    }
+    let shape = cube_data.getattr("shape")?;
+    if data.cast::<PyUntypedArray>().is_ok() && !data.getattr("shape")?.eq(&shape)? {
+        // a view: nothing is copied
+        data = np.call_method1("broadcast_to", (&data, &shape))?;
+    }
+    meta.check_counts(&counts_of(&data)?).map_err(err)?;
+    let single = single_of(&cube_data)?;
+    let itemsize: usize = np
+        .call_method1("dtype", (data.getattr("dtype")?,))?
+        .getattr("itemsize")?
+        .extract()?;
+    let convert = match kind.as_str() {
+        "b" | "i" | "u" => Some(if single { "float32" } else { "float64" }),
+        "f" if itemsize < 4 => Some("float32"),
+        _ => None,
+    };
+    let convert = convert.map(|c| pyo3::types::PyString::new(py, c).into_any());
+    let s = crate::slabs::source_as(py, &data, &meta.counts(), convert.as_ref())?;
+    let named = s
+        .store
+        .as_ref()
+        .map_or_else(|| "array".to_string(), |p| p.display().to_string());
+    let bound = Streamed::new(meta, s.dtype, s.store.into_iter().collect(), s.source);
+    let expr = order("b");
+    let words = [
+        "math".to_string(),
+        format!("--result={expr}"),
+        format!("--bind=b={named}"),
+    ];
+    let parse = |input: Option<PathBuf>| -> PyResult<Pipeline> {
+        let tool = gabbro_cli::tools::find("math").expect("math is a tool");
+        let m = tool
+            .cli()
+            .try_get_matches_from(&words)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let step = steps::math(MathArgs {
+            expr: expr.clone(),
+            bind: vec![("b".to_string(), Bind::Source(bound.clone()))],
+            grid: false,
+        })
+        .map_err(err)?;
+        let mut p = Pipeline::new();
+        p.name_steps();
+        p.push("math", step, gabbro_cli::cli::stamp("math", &m, &[input]));
+        Ok(p)
+    };
+    crate::pipeline::run_built(py, slf.as_any(), &parse)
+}
+
+/// `expr` of a cube through `gb math`, as a new cube in memory: the
+/// single-cube methods (`Cube.abs`, `Cube.sqrt`, ...). A store-backed
+/// cube is read a chunk at a time.
+fn math_of<'py>(slf: &Bound<'py, Cube>, expr: &str) -> PyResult<Bound<'py, PyAny>> {
+    let py = slf.py();
+    let options = PyDict::new(py);
+    options.set_item("result", expr)?;
+    crate::pipeline::run_tool(
+        py,
+        "math",
+        slf.as_any(),
+        None,
+        None,
+        None,
+        None,
+        None,
+        Some(&options),
+    )
 }
 
 /// `keys` as a caller gave them, with this cube's own bare tokens kept: a

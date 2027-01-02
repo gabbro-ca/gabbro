@@ -26,6 +26,7 @@ scale a b output=o runs, writes the bytes of the plain call, and says in one lin
 scale a b -o o runs, writes the bytes of the plain call, and says in one line that b is not read
 scale -i x other last writes last as before, and other is not made
 scale -i a out=o b runs, writes the bytes of the plain call, and says in one line that b is not read
+math -i x other last writes last as before, and other is not made
 
 # the setup page quotes C scale's note for a positional no input reads,
 # which the port refuses instead
@@ -372,3 +373,15 @@ eventmask refuses segment's 3-d output, windows on axis 2 (#366)
 eventmask refuses segment's 3-d output from a pipe (#366)
 eventmask refuses segment's 2-d output, windows on axis 2 (#366)
 eventmask refuses segment's 2-d output from a pipe (#366)
+
+# math takes complex data and complex bound files, where C refuses them,
+# and its refusal of another type names the types it takes
+math (float or double data only): a complex file is refused with the truth, never "run dd first"
+math (float or double data only): a native_int file still gets "run dd first"
+math (y is not float or double data): a complex file is refused with the truth, never "run dd first"
+math (y is not float or double data): a native_int file still gets "run dd first"
+
+# add is the port's combine, whose refusal of a type is math's, under
+# combine's name, naming the input as the expression does (input2), with
+# the file or standard input in parentheses, and it takes double data too
+add (float or complex): an int file is refused with "run dd first"

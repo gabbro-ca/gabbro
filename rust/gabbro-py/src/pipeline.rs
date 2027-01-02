@@ -108,10 +108,11 @@ pub(crate) fn chain<'py>(
     reldatapath: Option<&Bound<'py, PyAny>>,
     absdatapath: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<Bound<'py, PyAny>> {
+    let words = words(py, &steps)?;
     run(
         py,
         src,
-        &words(py, &steps)?,
+        &|input| parse_words(&words, input),
         out_path(out)?,
         layout(reldatapath, absdatapath)?,
         None,
@@ -156,7 +157,7 @@ pub(crate) fn run_tool<'py>(
     run(
         py,
         src,
-        &words,
+        &|input| parse_words(&words, input),
         out_path(out)?,
         layout(reldatapath, absdatapath)?,
         Some(&d),
@@ -301,6 +302,9 @@ fn tool_words(name: &str, options: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<S
         let per_axis = arg
             .get_value_names()
             .is_some_and(|n| n.iter().any(|s| s.as_str().starts_with("AXIS=")));
+        let per_name = arg
+            .get_value_names()
+            .is_some_and(|n| n.iter().any(|s| s.as_str().starts_with("NAME=")));
         if matches!(arg.get_action(), ArgAction::SetTrue) {
             let on: bool = v
                 .extract()
@@ -312,18 +316,35 @@ fn tool_words(name: &str, options: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<S
             for (ax, x) in axis_items(&key, &v)? {
                 w.push(format!("{long}={ax}={}", word(&key, &x)?));
             }
+        } else if per_name {
+            // math's bind={"y": "y.rsf"}: a file for each name
+            let dict = v.cast::<PyDict>().map_err(|_| {
+                PyTypeError::new_err(format!("{key} takes a dict of names to files"))
+            })?;
+            for (k, x) in dict.iter() {
+                let name: String = k
+                    .extract()
+                    .map_err(|_| PyTypeError::new_err(format!("{key} takes names as keys")))?;
+                w.push(format!("{long}={name}={}", word(&key, &x)?));
+            }
         } else if !v.is_instance_of::<PyString>()
             && !v.is_instance_of::<PyBytes>()
             && !v.is_instance_of::<PyDict>()
             && v.try_iter().is_ok()
         {
             // any sequence of values, a list, a tuple or a numpy array, as
-            // one comma-separated word
+            // one comma-separated word, or a word each for an option given
+            // once per value (combine's --with)
             let items: Vec<String> = v
                 .try_iter()?
                 .map(|x| word(&key, &x?))
                 .collect::<PyResult<_>>()?;
-            w.push(format!("{long}={}", items.join(",")));
+            if matches!(arg.get_action(), ArgAction::Append) && arg.get_value_delimiter().is_none()
+            {
+                w.extend(items.iter().map(|x| format!("{long}={x}")));
+            } else {
+                w.push(format!("{long}={}", items.join(",")));
+            }
         } else {
             w.push(format!("{long}={}", word(&key, &v)?));
         }
@@ -331,13 +352,29 @@ fn tool_words(name: &str, options: Option<&Bound<'_, PyDict>>) -> PyResult<Vec<S
     Ok(w)
 }
 
-/// Run the pipeline `words` describe over `src`: what chain() and every
-/// tool function do. `d` and `o` set a plain array's axes.
+/// The pipeline `words` describe, its history naming `input`.
+fn parse_words(words: &[String], input: Option<PathBuf>) -> PyResult<Pipeline> {
+    gabbro_cli::tools::chain::parse(words, &[input]).map_err(err)
+}
+
+/// The pipeline `parse` makes run over `src` into a new cube or array:
+/// what the cube's operators do with a step they build themselves.
+pub(crate) fn run_built<'py>(
+    py: Python<'py>,
+    src: &Bound<'py, PyAny>,
+    parse: &dyn Fn(Option<PathBuf>) -> PyResult<Pipeline>,
+) -> PyResult<Bound<'py, PyAny>> {
+    run(py, src, parse, None, Layout::Auto, None, None)
+}
+
+/// Run the pipeline `parse` makes over `src` (given the input the history
+/// names): what chain() and every tool function do. `d` and `o` set a
+/// plain array's axes.
 #[allow(clippy::too_many_arguments, reason = "the python call's keywords")]
 fn run<'py>(
     py: Python<'py>,
     src: &Bound<'py, PyAny>,
-    words: &[String],
+    parse: &dyn Fn(Option<PathBuf>) -> PyResult<Pipeline>,
     out: Option<PathBuf>,
     layout: Layout,
     d: Option<&[(usize, f64)]>,
@@ -350,9 +387,6 @@ fn run<'py>(
         Some(src.extract()?)
     } else {
         None
-    };
-    let parse = |input: Option<PathBuf>| -> PyResult<Pipeline> {
-        gabbro_cli::tools::chain::parse(words, &[input]).map_err(err)
     };
     let p = parse(path)?;
 
