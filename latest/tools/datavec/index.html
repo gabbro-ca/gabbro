@@ -2031,7 +2031,7 @@ stations and the rows each rule removed. Runs in the python package
 <td><code>recs=</code></td>
 <td>string, file in</td>
 <td><code>-</code></td>
-<td>the stations: n1 = 3 (x m, y m, elevation m, positive up) in the grid's frame, n2 = stations; must be given; vertical=elevation in its header says the third column is elevation (put vertical=elevation sets it), a table that says vertical=depth is refused, and one that says neither is taken for elevation, with one line on stderr</td>
+<td>the stations: n1 = 3 (x m, y m, elevation m, positive up) in the grid's frame, n2 = stations; must be given; vertical=elevation in its header says the third column is elevation (put vertical=elevation sets it), a table that says vertical=depth is refused, and one that says neither is taken for elevation, with one line on stderr; a vertical_from= it says must be ground, sealevel, ellipsoid or datum (the spec's "Where a depth or an elevation is counted from")</td>
 </tr>
 <tr>
 <td><code>hv=</code></td>
@@ -2214,7 +2214,7 @@ gbdatavec<span class="w"> </span><span class="nv">recs</span><span class="o">=</
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>5da6452438e6</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>9b5b9c5fd8cf</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
