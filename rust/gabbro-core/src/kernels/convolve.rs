@@ -49,6 +49,13 @@ pub fn reversed<T: Real>(f: &[T]) -> Vec<f64> {
 /// are `fr`, its first tap at `lag` samples.
 #[multiversion(targets = "simd")]
 pub fn trace<T: Real, U: Real>(x: &[T], fr: &[f64], lag: i64, out: &mut [U]) {
+    trace_plain(x, fr, lag, out)
+}
+
+/// The body of [`trace`]: called outside it, as its test does, it is
+/// compiled for the baseline target, with no FMA on x86-64.
+#[inline(always)]
+fn trace_plain<T: Real, U: Real>(x: &[T], fr: &[f64], lag: i64, out: &mut [U]) {
     let (n, nf) = (x.len() as i64, fr.len() as i64);
     for (i, o) in out.iter_mut().enumerate() {
         // tap m of fr meets sample base + m
@@ -142,5 +149,32 @@ mod tests {
         trace(&xf, &fr, 5, &mut b);
         let got = [digest(&a), digest(&b)];
         assert_eq!(got, [0xe65cfe3c5011ed09, 0x66e2e2962319eac5], "{got:#x?}");
+    }
+
+    /// The clone the cpu picks gives the bits of the same code built for
+    /// the baseline (with the libm's fma on x86-64), on awkward lengths.
+    #[test]
+    fn the_dispatched_kernel_is_the_plain_ones_bits() {
+        use crate::lanes::testing::{assert_same, awkward, lengths};
+        for n in lengths() {
+            for nf in [1, 5, 40] {
+                for nonfinite in [false, true] {
+                    let (x, fr) = (awkward(n, 31, nonfinite), awkward(nf, 32, false));
+                    let xf: Vec<f32> = x.iter().map(|&v| v as f32).collect();
+                    for lag in [-3, 0, 2] {
+                        let what = format!("n {n} nf {nf} lag {lag} nonfinite {nonfinite}");
+                        let len = n + nf + 2;
+                        let (mut o, mut p) = (vec![0.0f64; len], vec![0.0f64; len]);
+                        trace(&x, &fr, lag, &mut o);
+                        trace_plain(&x, &fr, lag, &mut p);
+                        assert_same(&p, &o, &format!("f64 {what}"));
+                        let (mut o, mut p) = (vec![0.0f32; len], vec![0.0f32; len]);
+                        trace(&xf, &fr, lag, &mut o);
+                        trace_plain(&xf, &fr, lag, &mut p);
+                        assert_same(&p, &o, &format!("f32 {what}"));
+                    }
+                }
+            }
+        }
     }
 }

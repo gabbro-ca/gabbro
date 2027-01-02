@@ -99,6 +99,49 @@ pub(crate) mod testing {
             })
     }
 
+    /// The lengths a sum over lanes splits awkwardly at: none, one, a lane
+    /// short or over a group, and a tail after whole groups.
+    pub(crate) fn lengths() -> [usize; 7] {
+        use super::LANES;
+        [0, 1, LANES - 1, LANES, LANES + 1, 3 * LANES + 5, 257]
+    }
+
+    /// `n` samples of [`noise`] with the values a sum handles apart from
+    /// the rest spread evenly over them (each in a place of its own when
+    /// `n` is at least their number): signed zeros, subnormals and large
+    /// values (whose products overflow), and with `nonfinite` an infinity
+    /// of each sign and a nan too.
+    pub(crate) fn awkward(n: usize, seed: u64, nonfinite: bool) -> Vec<f64> {
+        let mut v = noise(n, seed);
+        let mut put = vec![0.0, -0.0, 5e-324, -2.2e-308, 1e200, -3e170];
+        if nonfinite {
+            put.extend([f64::INFINITY, f64::NEG_INFINITY, f64::NAN]);
+        }
+        let m = put.len();
+        for (k, x) in put.into_iter().enumerate() {
+            if let Some(s) = v.get_mut(k * n / m) {
+                *s = x;
+            }
+        }
+        v
+    }
+
+    /// The bits of `want` in `got`, a nan matching any nan: IEEE 754 leaves
+    /// the sign and the payload of a nan an operation makes to the cpu.
+    #[track_caller]
+    pub(crate) fn assert_same<T: crate::Real>(want: &[T], got: &[T], what: &str) {
+        assert_eq!(want.len(), got.len(), "{what}");
+        for (i, (&w, &g)) in want.iter().zip(got).enumerate() {
+            let (w, g): (f64, f64) = (w.as_(), g.as_());
+            assert!(
+                w.to_bits() == g.to_bits() || (w.is_nan() && g.is_nan()),
+                "{what}: sample {i} is {g:e} ({:#x}), plain {w:e} ({:#x})",
+                g.to_bits(),
+                w.to_bits()
+            );
+        }
+    }
+
     /// Whether this build's lanes are the default, which the pinned
     /// digests were taken with (a build of other lanes writes other bytes,
     /// as its version says), saying so on stderr when not.

@@ -78,6 +78,13 @@ fn crossing(q: f64) -> (usize, f64) {
 /// If `d` is not a trace for each offset, or `out` a trace for each slope.
 #[multiversion(targets = "simd")]
 pub fn forward<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: Positive, out: &mut [T]) {
+    forward_plain(d, x, p, n1, d1, out)
+}
+
+/// The body of [`forward`]: called outside it, as its test does, it is
+/// compiled for the baseline target, with no FMA on x86-64.
+#[inline(always)]
+fn forward_plain<T: Real>(d: &[T], x: &[f64], p: &[f64], n1: usize, d1: Positive, out: &mut [T]) {
     assert_eq!(
         d.len(),
         x.len() * n1,
@@ -250,5 +257,31 @@ mod tests {
         adjoint(&d[..21], &ps, &xs, 7, pos(0.5), &mut f);
         adjoint(&dd[..21], &ps, &xs, 7, pos(0.5), &mut g);
         assert!(f.iter().zip(&g).all(|(&a, &b)| a == b as f32), "{f:?}");
+    }
+
+    /// The clone the cpu picks gives the bits of the same code built for
+    /// the baseline (with the libm's fma on x86-64), on awkward lengths.
+    #[test]
+    fn the_dispatched_kernel_is_the_plain_ones_bits() {
+        use crate::lanes::testing::{assert_same, awkward, lengths};
+        let x = [-300.0, -10.0, 0.0, 250.0];
+        let p = [-0.002, 0.0, 0.0013];
+        let d1 = crate::positive::pos(0.004);
+        for n1 in lengths().into_iter().filter(|&n| n > 0) {
+            for nonfinite in [false, true] {
+                let what = format!("n1 {n1} nonfinite {nonfinite}");
+                let d = awkward(n1 * x.len(), 51, nonfinite);
+                let len = n1 * p.len();
+                let (mut o, mut q) = (vec![0.0f64; len], vec![0.0f64; len]);
+                forward(&d, &x, &p, n1, d1, &mut o);
+                forward_plain(&d, &x, &p, n1, d1, &mut q);
+                assert_same(&q, &o, &format!("f64 {what}"));
+                let df: Vec<f32> = d.iter().map(|&v| v as f32).collect();
+                let (mut o, mut q) = (vec![0.0f32; len], vec![0.0f32; len]);
+                forward(&df, &x, &p, n1, d1, &mut o);
+                forward_plain(&df, &x, &p, n1, d1, &mut q);
+                assert_same(&q, &o, &format!("f32 {what}"));
+            }
+        }
     }
 }

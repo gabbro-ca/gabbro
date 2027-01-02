@@ -23,7 +23,8 @@
 ## (rust/compat/check_examples.py, held to example-departures.txt), and
 ## checks that each ported tool's clap options and its tool.toml
 ## [[param]] rows name the same options (rust/compat/check_params.py),
-## while both exist (ADR 0078). a second job runs cargo deny
+## while both exist (ADR 0078). a sums job runs the workspace with 32
+## lanes, and the last runs cargo deny
 ## check (rust/deny.toml): advisories, licenses, bans and sources over
 ## the whole dependency tree.
 ##
@@ -191,6 +192,35 @@ jobs:
         if: ${{ !cancelled() && matrix.reference && steps.mixed.outcome == 'success' }}
         working-directory: .
         run: python rust/compat/check_params.py
+
+  ## the sums of lanes.rs at another lane count: the workspace built and
+  ## tested with 32 lanes, where the digests skip and the version says
+  ## +lanes32. the other path, a cpu without FMA, is the tests of each
+  ## multiversioned kernel in every job above, which hold its dispatched
+  ## build to the bits of its body built for the baseline target.
+  sums:
+    name: sums (32 lanes)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: the toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+
+      - name: the workspace with 32 lanes
+        env:
+          GABBRO_SUM_LANES: '32'
+        run: |
+          cargo test --release --locked
+          ./target/release/gb --version | grep -q '+lanes32$'
 
   deny:
     name: cargo deny
