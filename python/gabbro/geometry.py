@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, December 2026.
+# Updated January 2027.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -23,9 +24,11 @@ A table is CSV with a header row: a name column and x, y and z
 columns, named by cols= (default the first four columns in order).
 With epsg= the coordinates are in that coordinate reference system
 and are projected into to= (default epsg= itself, which must then be
-projected) through pyproj, the optional extra gabbro[geo]; without
-epsg= they are taken as metres in a projected frame as they stand,
-and pyproj is not imported. The line is the least-squares line
+projected) through pyproj, the optional extra gabbro[geo], by the one
+most accurate transformation PROJ knows for the extent of every
+position, refused where it needs a grid PROJ lacks (issue #712);
+without epsg= they are taken as metres in a projected frame as they
+stand, and pyproj is not imported. The line is the least-squares line
 through the stations (fit=line, the principal axis of their
 positions) or the line from the first station to the last
 (fit=ends); along it s is measured from the first station's foot,
@@ -85,12 +88,59 @@ def read_table(path, cols, what):
     return names, a[:, 0], a[:, 1], a[:, 2]
 
 
-def project(x, y, epsg, to):
-    '''(x, y) in the projected system to= from epsg= through pyproj; as they are without epsg='''
-    if epsg is None:
-        return x, y, None
+def accuracy(a):
+    '''PROJ's accuracy of an operation in metres as the header writes it, or None where PROJ states none'''
+    return rsf._fmt(float(a)) if a is not None and a >= 0 else None
+
+
+def accurate_to(a):
+    '''PROJ's accuracy of an operation in words'''
+    return f'accurate to {accuracy(a)} m' if accuracy(a) is not None else 'of an accuracy PROJ does not state'
+
+
+def extent(src, x, y):
+    '''the AreaOfInterest, in degrees, of the points (x, y) of src, or None where it cannot be had'''
+    from pyproj import Transformer
+    from pyproj.aoi import AreaOfInterest
     try:
-        from pyproj import CRS, Transformer
+        if src.is_geographic:
+            lon, lat = np.asarray(x, '=f8'), np.asarray(y, '=f8')
+        else:
+            lon, lat = Transformer.from_crs(src, src.geodetic_crs, always_xy=True).transform(x, y)
+        lon, lat = np.asarray(lon, '=f8'), np.asarray(lat, '=f8')
+        ok = np.isfinite(lon) & np.isfinite(lat)
+        if not ok.any():
+            return None
+        return AreaOfInterest(float(lon[ok].min()), float(lat[ok].min()), float(lon[ok].max()), float(lat[ok].max()))
+    except Exception:
+        return None
+
+
+def transformation(epsg, to, x, y):
+    '''
+    The one transformation from epsg= into to= for every position given,
+    the most accurate PROJ knows for their extent.
+
+    Args:
+        epsg (int):   the EPSG code of the coordinates
+        to   (int):   the projected EPSG code to measure in; None for epsg= itself
+        x    (array): the first coordinate of every position, the stations' and the sources'
+        y    (array): the second
+
+    Returns:
+        (tuple): the pyproj Transformer, the EPSG code of to=, the header keys naming the transformation and
+        its accuracy, and the line for stderr that says them; None without epsg=
+
+    Raises:
+        ToolError: pyproj missing, an unknown code, a geographic to=, or a most accurate transformation whose
+        grid PROJ does not have
+    '''
+    if epsg is None:
+        return None
+    try:
+        import warnings
+        from pyproj import CRS
+        from pyproj.transformer import TransformerGroup
     except ImportError:
         fail_with(f'epsg= needs pyproj, the optional extra gabbro[geo] (pip install "gabbro[geo]"); without epsg= '
                   f'the coordinates are taken as metres as they stand ({GEO_DOC})')
@@ -101,9 +151,35 @@ def project(x, y, epsg, to):
     if not dst.is_projected:
         fail_with(f'EPSG:{dst.to_epsg()} ({dst.name}) is geographic, in degrees; give to= a projected system in metres, '
                   f'a UTM zone or the national grid ({GEO_DOC})')
-    t = Transformer.from_crs(src, dst, always_xy=True)
-    px, py = t.transform(x, y)
-    return np.asarray(px, '=f8'), np.asarray(py, '=f8'), dst.to_epsg()
+    pair = f'EPSG:{src.to_epsg()} ({src.name}) to EPSG:{dst.to_epsg()} ({dst.name})'
+    ## pyproj warns where the best transformation is missing; that case is refused below, in words of its own
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        tg = TransformerGroup(src, dst, always_xy=True, area_of_interest=extent(src, x, y))
+    if not tg.best_available:
+        op    = tg.unavailable_operations[0]
+        grids = [g.short_name for g in op.grids if not g.available] or ['a grid']
+        have  = (f'the best this installation has is "{tg.transformers[0].description}" '
+                 f'({accurate_to(tg.transformers[0].accuracy)})') if tg.transformers else \
+                'this installation has no other'
+        fail_with(f'{pair}: the most accurate transformation for these positions, "{op.name}" '
+                  f'({accurate_to(op.accuracy)}), needs the grid {", ".join(grids)}, which PROJ does not have here, and '
+                  f'{have}; fetch the grid with "pyproj sync --file {grids[0]}", or run with PROJ_NETWORK=ON to '
+                  f'fetch it as it goes, and run again ({GEO_DOC})')
+    if not tg.transformers:
+        fail_with(f'{pair}: PROJ knows no transformation for these positions ({GEO_DOC})')
+    t    = tg.transformers[0]
+    acc  = accuracy(t.accuracy)
+    keys = {'transformation': t.description, 'transformation_accuracy': 'unknown' if acc is None else float(t.accuracy)}
+    return t, dst.to_epsg(), keys, f'{pair} by "{t.description}", {accurate_to(t.accuracy)}'
+
+
+def project(x, y, tr):
+    '''(x, y) through the transformation tr of transformation(); as they are without one'''
+    if tr is None:
+        return x, y
+    px, py = tr[0].transform(x, y)
+    return np.asarray(px, '=f8'), np.asarray(py, '=f8')
 
 
 def fit_line(x, y, fit):
@@ -188,15 +264,23 @@ def run(stations, *, src=None, cols=None, epsg=None, to=None, fit='line', dist='
     rn, rx, ry, rz = read_table(stations, cols, 'the stations\' table')
     if len(rn) < 2:
         fail_with('a line needs two stations or more')
-    rx, ry, code = project(rx, ry, epsg, to)
+    if src is not None:
+        sn, sx, sy, sz = read_table(src, cols, 'the sources\' table')
+    ## one transformation for every position, chosen for the extent of both tables
+    tr = transformation(epsg, to, np.concatenate([rx] + ([sx] if src is not None else [])),
+                        np.concatenate([ry] + ([sy] if src is not None else [])))
+    rx, ry = project(rx, ry, tr)
     o, u = fit_line(rx, ry, fit)
     p0   = (rx[0], ry[0])
     rt   = table(rn, rx, ry, rz, o, u, p0)
     keys = {f'key{k + 1}': f'"{v}"' for k, v in enumerate(FIELDS)}
     keys.update(line_x0=rsf._fmt(float(o[0])), line_y0=rsf._fmt(float(o[1])),
                 line_ux=rsf._fmt(float(u[0])), line_uy=rsf._fmt(float(u[1])))
-    if code is not None:
-        keys['epsg'] = str(code)
+    tkeys = {} if tr is None else tr[2]
+    if tr is not None:
+        keys['epsg'] = str(tr[1])
+        keys.update(tkeys)
+        note.info(tr[3])
     across = float(np.abs(rt[4]).max())
     note.info(f'{len(rn)} stations on a line of {rsf._fmt(round(float(rt[3].max() - rt[3].min()), 3))} m '
               f'(fit={fit}), the farthest {rsf._fmt(round(across, 3))} m off it')
@@ -207,8 +291,7 @@ def run(stations, *, src=None, cols=None, epsg=None, to=None, fit='line', dist='
     res.update(srcout=None, distout=None, hdrout=None)
     if src is None:
         return res
-    sn, sx, sy, sz = read_table(src, cols, 'the sources\' table')
-    sx, sy, _ = project(sx, sy, epsg, to)
+    sx, sy = project(sx, sy, tr)
     st = table(sn, sx, sy, sz, o, u, p0)
     res['srcout'] = store.MemoryStore(st.T.astype('=f8'), tax + [rsf.Axis(len(sn), 1, 0, 'Source', 'index')],
                                       history=[line], header=keys)
@@ -217,10 +300,10 @@ def run(stations, *, src=None, cols=None, epsg=None, to=None, fit='line', dist='
         dd = np.hypot(dd, rz[None, :] - sz[:, None])
     res['distout'] = store.MemoryStore(dd.astype('=f8'), [rsf.Axis(len(rn), 1, 0, 'Station', 'index'),
                                                           rsf.Axis(len(sn), 1, 0, 'Source', 'index')],
-                                       history=[line], header={'dist': f'"{dist}"'})
+                                       history=[line], header={'dist': f'"{dist}"', **tkeys})
     if hdr is None:
         return res
-    res['hdrout'] = fill_headers(hdr, rn, rt, sn, st, skey, rkey, int(scalco), int(scalel), dist, line)
+    res['hdrout'] = fill_headers(hdr, rn, rt, sn, st, skey, rkey, int(scalco), int(scalel), dist, line, tkeys)
     return res
 
 
@@ -229,7 +312,7 @@ def scaled(v, sc):
     return np.rint(v * (-sc if sc < 0 else 1.0 / sc)).astype('=i8')
 
 
-def fill_headers(hdr, rn, rt, sn, st, skey, rkey, scalco, scalel, dist, line):
+def fill_headers(hdr, rn, rt, sn, st, skey, rkey, scalco, scalel, dist, line, extra):
     '''the header table with each trace's source and station put in by name'''
     h    = store.as_store(hdr)
     a    = np.array(h.array, dtype='=i8').reshape(-1, h.axes[0].n)    # (traces, rows)
@@ -267,6 +350,7 @@ def fill_headers(hdr, rn, rt, sn, st, skey, rkey, scalco, scalel, dist, line):
         fail_with(f'a coordinate under scalco={scalco} or scalel={scalel} does not fit the header\'s 32 bits; '
                   f'give a scalar that divides less (docs/specs/segy-v1.md, "The trace header, 240 bytes")')
     keys = {k: v for k, v in h.header.items() if k.startswith('key')}
+    keys.update(extra)
     return store.MemoryStore(out.astype('=i4').reshape(h.shape), list(h.axes), header=keys, history=[line])
 
 
