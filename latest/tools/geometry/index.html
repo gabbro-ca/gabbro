@@ -1849,7 +1849,14 @@ latitude, a national grid, a UTM zone) and are projected into to=
 through pyproj, the package's optional extra geo; without epsg= they
 are metres in a projected frame as they stand, and nothing beyond
 numpy is needed. A geographic to= is refused, since distances are in
-metres.</p>
+metres. Where epsg= and to= are on different datums, one
+transformation carries every position, stations and sources alike:
+the most accurate PROJ knows for their extent. Its name and its
+accuracy in metres (unknown where PROJ states none) ride as
+transformation and transformation_accuracy on every output, and
+one line on stderr says them. Where that transformation needs a
+grid PROJ does not have, the run is refused, naming the grid and
+how to fetch it, rather than going on with a less accurate one.</p>
 <p>fit=line takes the least-squares line through the stations (the
 principal axis of their positions), fit=ends the line from the first
 station to the last. s, the distance along the line, runs from the
@@ -1860,7 +1867,7 @@ stations, the line's length and the station farthest off it.</p>
 key6 name them, as headermath reads them) and a column per station,
 double; id is the name where it is a number, else the row. The
 line's origin and direction ride as line_x0, line_y0, line_ux,
-line_uy, and the system as epsg. srcout= writes the sources' table
+line_uy, the system as epsg, and with epsg= the transformation. srcout= writes the sources' table
 in the same frame; distout= the distance from each source to each
 station, n1 = stations and n2 = sources, horizontal (dist=2d) or
 with the elevations (dist=3d).</p>
@@ -2032,7 +2039,7 @@ gbgeometry<span class="w"> </span><span class="nv">to</span><span class="o">=</s
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>68ea9e53eb47</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>5da6452438e6</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>

@@ -2246,7 +2246,7 @@
 
 
 <h1 id="formats-what-is-read-and-written-and-bringing-in-data-of-our-own">Formats: what is read and written, and bringing in data of our own<a class="headerlink" href="#formats-what-is-read-and-written-and-bringing-in-data-of-our-own" title="Permanent link">&para;</a></h1>
-<p>Updated 2026-12-30 01:18 MST</p>
+<p>Updated 2027-01-01 13:50 MST</p>
 <p>This page says which file formats gabbro reads and writes, with which
 tool or python module, and which it does not read. It then walks the
 ways in: SEG-Y with its trace headers, by hand and inside a flow;
@@ -2671,6 +2671,29 @@ spreadsheet's metadata; epsg.io finds one by name or by place, and the
 UTM zone of a longitude <span class="arithmatex">\(\lambda\)</span> (degrees east) is
 <span class="arithmatex">\(\lfloor (\lambda + 180) / 6 \rfloor + 1\)</span>, EPSG 326 followed by the
 zone in two digits north of the equator and 327 south of it.</p>
+<p>Where <code>epsg=</code> and <code>to=</code> are on different datums (Old Hawaiian and
+WGS 84, NAD27 and NAD83), going from one to the other is a
+transformation, and PROJ often knows several for a pair, each of a
+stated accuracy and some only through a grid of corrections that is
+installed apart from pyproj. <code>gbgeometry</code> takes one transformation
+for every position, stations and sources alike: the most accurate
+PROJ knows for the extent of the two tables. It writes its name and
+its accuracy in metres (<code>"unknown"</code> where PROJ states none) as
+<code>transformation</code> and <code>transformation_accuracy</code> in every output's
+header, and says them in one line on stderr. A projection on one
+datum, 4326 into a WGS 84 UTM zone, is a transformation of accuracy
+0.</p>
+<p>When that transformation needs a grid PROJ does not have, the run is
+refused and the line names the grid. The same command would
+otherwise give positions metres apart on two machines, one with the
+grid and one without: 9.5 m apart for two stations on Kilauea in Old
+Hawaiian, taken through a transformation accurate to 2 m on one and
+to 38 m on the other.
+Fetch the grid once, or let PROJ fetch what it needs as it goes, and
+run again:</p>
+<div class="language-sh highlight"><pre><span></span><code>pyproj<span class="w"> </span>sync<span class="w"> </span>--file<span class="w"> </span>us_noaa_hawaii.tif
+<span class="nv">PROJ_NETWORK</span><span class="o">=</span>ON<span class="w"> </span>gbgeometry<span class="w"> </span><span class="nv">epsg</span><span class="o">=</span><span class="m">4135</span><span class="w"> </span><span class="nv">to</span><span class="o">=</span><span class="m">32605</span><span class="w"> </span>nodes.csv<span class="w"> </span>nodes.rsf
+</code></pre></div>
 <h2 id="the-same-read-inside-a-flow">The same read inside a flow<a class="headerlink" href="#the-same-read-inside-a-flow" title="Permanent link">&para;</a></h2>
 <p>In a flow the read is a task, and so is everything that uses its two
 files. We give the flow a directory of its own and save this there as
@@ -3029,7 +3052,7 @@ tapers or whitens a trace, so those steps come before it.</p>
 
 
                 
-  <p class="gb-stamp">Last verified against commit <code>68ea9e53eb47</code>: ci passed every check on it before this page was built.</p>
+  <p class="gb-stamp">Last verified against commit <code>5da6452438e6</code>: ci passed every check on it before this page was built.</p>
 
               </article>
             </div>
