@@ -154,3 +154,19 @@ SPDX-License-Identifier = "MIT"
 path = "tests/tools/data/lalor/*.zarr/**"
 SPDX-FileCopyrightText = "2013 Geological Survey of Canada"
 SPDX-License-Identifier = "LicenseRef-GSC-Lalor-cut"
+
+## the station positions and the outlines of two roads and the mine's
+## fence of the Kylylahti 3D passive survey, as text
+## (examples/kylylahti_array/make_tables.py wrote them from the set's
+## coordinates file): part of "Kylylahti 3D virtual seismic survey
+## (unprocessed ambient-noise recordings)", version 2, Fairdata,
+## https://doi.org/10.23729/48acb337-3be0-4e76-94f9-5e60779c26fe,
+## whose record names its creators and rights holders; used under
+## CC BY 4.0, and not under gabbro's licence.
+[[annotations]]
+path = [
+    "examples/kylylahti_array/stations.csv",
+    "examples/kylylahti_array/outlines.csv",
+]
+SPDX-FileCopyrightText = "2021 the rights holders of the Kylylahti 3D virtual seismic survey, named at https://doi.org/10.23729/48acb337-3be0-4e76-94f9-5e60779c26fe"
+SPDX-License-Identifier = "CC-BY-4.0"
